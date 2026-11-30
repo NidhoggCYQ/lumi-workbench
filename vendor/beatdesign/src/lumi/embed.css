@@ -7,3 +7,25 @@ html,body,#root{height:100%;margin:0;overflow:hidden;background:#15141c;color:#e
 .lumi-editor-surface{display:flex;flex:1;min-height:0;position:relative}.lumi-editor-surface[inert]{opacity:.72}
 .lumi-canvas-loading{display:grid;place-content:center;flex:1;font-size:13px;color:#c5bedb}
 @media(max-width:800px){.lumi-canvas-bar small{display:none}}
+
+.lumi-canvas-host.lumi-canvas-theme {
+  color: #eeedf4;
+  background: var(--lumi-canvas, #141416);
+  font-family: var(--font-ui, "Microsoft YaHei UI", sans-serif);
+  --beat-accent: var(--lumi-canvas-brand, #6e56cf);
+  --beatcanvas-accent: var(--beat-accent);
+  --beat-graph: var(--lumi-canvas-brand, #6e56cf);
+  --beat-surface: var(--lumi-canvas-node, #1e1e22);
+}
+.lumi-canvas-theme .lumi-canvas-bar {
+  background: var(--lumi-canvas-node, #1e1e22);
+  border-color: var(--lumi-canvas-border, #2e2e34);
+}
+.lumi-canvas-theme .lumi-canvas-bar button {
+  background: var(--lumi-canvas-brand, #6e56cf);
+}
+.lumi-canvas-theme .react-flow {
+  --xy-background-color: var(--lumi-canvas, #141416);
+  --xy-edge-stroke-default: var(--lumi-canvas-border, #2e2e34);
+  background: var(--lumi-canvas, #141416);
+}

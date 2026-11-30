@@ -121,6 +121,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   if (!columns.has('reviewStatus')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewStatus TEXT');
   if (!columns.has('reviewAccount')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewAccount TEXT');
   if (!columns.has('reviewBasePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewBasePath TEXT');
+  const quoteColumns = db.prepare('PRAGMA table_info(video_quotes)').all() as { name: string }[];
+  if (!quoteColumns.some(({ name }) => name === 'canvasNodeId')) db.exec('ALTER TABLE video_quotes ADD COLUMN canvasNodeId TEXT');
   // A previous process may have died between committing SENDING and recording the outcome.
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(Date.now());
 
@@ -193,11 +195,19 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       case 'video.createQuote': {
         const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
         db.prepare(
-          'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt) ' +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)",
-        ).run(id, p.projectId, p.chatId, p.assistantId, p.modelId, p.channel, p.resolution, JSON.stringify(p.items), p.totalFen, p.priceVersion, p.now, p.expiresAt);
+          'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt, canvasNodeId) ' +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?)",
+        ).run(id, p.projectId, p.chatId, p.assistantId, p.modelId, p.channel, p.resolution, JSON.stringify(p.items), p.totalFen, p.priceVersion, p.now, p.expiresAt, p.canvasNodeId ?? null);
         return quote(id);
       }
+      case 'video.canvasResults':
+        return db.prepare(`
+          SELECT j.id, j.title, q.canvasNodeId
+          FROM video_jobs j JOIN video_quotes q ON q.id = j.quoteId
+          WHERE j.projectId = ? AND j.state = 'SAVED' AND q.canvasNodeId IS NOT NULL
+            AND (j.reviewStatus IS NULL OR j.reviewStatus <> 'DISCARDED')
+          ORDER BY j.createdAt LIMIT 500
+        `).all(p.projectId);
       case 'video.getQuote':
         return quote(String(p.quoteId));
       case 'video.listQuotes':

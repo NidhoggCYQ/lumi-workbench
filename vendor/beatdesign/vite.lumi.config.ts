@@ -4,7 +4,11 @@ import react from '@vitejs/plugin-react';
 import {resolve} from 'node:path';
 export default defineConfig({
  root:resolve('src/lumi'),base:'./',
- resolve:{alias:[{find:'@/config/generation-providers',replacement:resolve('src/lumi/browser-generation-providers.ts')},{find:'@',replacement:resolve('src')}]},
+ resolve:{alias:[
+  {find:'@/config/generation-providers',replacement:resolve('src/lumi/browser-generation-providers.ts')},
+  {find:'@lumi/tokens',replacement:process.env.LUMI_CANVAS_TOKENS ?? resolve('src/lumi/embed.css')},
+  {find:'@',replacement:resolve('src')},
+ ]},
  plugins:[{
   name:'lumi-owned-static-assets',
   transform(code,id){

@@ -98,7 +98,7 @@ const CHANNEL_FOLDER: Record<VideoChannelId, string> = { seedance: 'Seedance', w
 const POSITIVE = /确认|可以|开始(整批)?生成|生成吧|同意|批准|没问题|就这样|开始吧|\bok\b|好的/i;
 const NEGATIVE = /不要|先不|别生成|暂不|暂停|不用|取消|等等|等一下|不确认|再改|先改|不行/;
 
-type Scope = { projectId: string; id: string; assistantId: string; sessionId: string };
+type Scope = { projectId: string; id: string; assistantId: string; sessionId: string; canvasNodeId?: string };
 type ChatSnapshot = { messages: { id: string; role: string; text: string }[] };
 
 export type ProductionDeps = {
@@ -204,6 +204,7 @@ export function productionService(deps: ProductionDeps) {
       projectId: scope.projectId,
       chatId: scope.id,
       assistantId: scope.assistantId,
+      canvasNodeId: scope.canvasNodeId,
       modelId: model.id,
       channel: model.channel,
       resolution: args.resolution,

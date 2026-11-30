@@ -14,6 +14,7 @@ import {
 } from '@xyflow/react';
 import {
   useCallback,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -30,6 +31,7 @@ import { AssetCardNode } from '../nodes/asset-card-node';
 import { GenerationCardNode } from '../nodes/generation-card-node';
 import { WorkflowGroupNode } from '../nodes/workflow-group-node';
 import { BeatCanvasReferenceEdge } from './beatcanvas-reference-edge';
+import { LumiResultsContext } from '@/lumi/controlled-snapshot';
 import {
   ASSET_CARD_NODE_TYPE,
   GENERATION_CARD_NODE_TYPE,
@@ -74,6 +76,7 @@ const edgeTypes = {
 };
 
 const DEFAULT_VIEWPORT = { x: 0, y: 0, zoom: 1 };
+const LUMI_RESULT_PREFIX = 'lumi-result:';
 const DEFAULT_ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
 const normalizeNodeType = (type: string): BeatCanvasNodeType | null => {
@@ -106,6 +109,7 @@ function BeatCanvasReactFlowCanvas({
   onReferenceEdgesRemoved,
   components,
 }: BeatCanvasReactFlowEditorProps) {
+  const lumiResults = useContext(LumiResultsContext);
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<
     ReactFlowInstance<BeatCanvasFlowNode, BeatCanvasFlowEdge> | null
@@ -546,7 +550,9 @@ function BeatCanvasReactFlowCanvas({
   }, [commitEdges, commitNodes, notify]);
 
   const onNodesChange = useCallback(
-    (changes: NodeChange<BeatCanvasFlowNode>[]) => {
+    (updates: NodeChange<BeatCanvasFlowNode>[]) => {
+      const changes = updates.filter((change) => !('id' in change) || !change.id.startsWith(LUMI_RESULT_PREFIX));
+      if (changes.length === 0) return;
       const hasRemovals = changes.some((change) => change.type === 'remove');
       if (hasRemovals) {
         checkpointForDelete();
@@ -801,6 +807,37 @@ function BeatCanvasReactFlowCanvas({
     };
   }, [edges, edgesVisible, nodes]);
 
+  const visibleNodes = useMemo(() => {
+    if (!lumiResults.length) return lineagePresentation.nodes;
+    const counts = new Map<string, number>();
+    const resultNodes: BeatCanvasFlowNode[] = lumiResults.map((result, fallbackIndex) => {
+      const origin = nodes.find((node) => node.id === result.canvasNodeId || node.data.meta.cardId === result.canvasNodeId);
+      const index = counts.get(result.canvasNodeId) ?? 0;
+      counts.set(result.canvasNodeId, index + 1);
+      return {
+        id: LUMI_RESULT_PREFIX + result.id,
+        type: ASSET_CARD_NODE_TYPE,
+        position: {
+          x: origin ? origin.position.x + readNodeSize(origin).w + 36 : 32,
+          y: (origin?.position.y ?? 24) + 170 * (origin ? index : fallbackIndex),
+        },
+        ...(origin?.parentId ? { parentId: origin.parentId } : {}),
+        draggable: false,
+        selectable: false,
+        deletable: false,
+        ariaLabel: '已存盘成片：' + result.title,
+        data: {
+          meta: {},
+          props: {
+            w: 245, h: 145, cardMediaType: 'video', title: result.title,
+            thumbnailUrl: 'lumi-media://job/' + result.id, fitMode: 'contain', chromeMode: 'default',
+          },
+        },
+      };
+    });
+    return [...lineagePresentation.nodes, ...resultNodes];
+  }, [lineagePresentation.nodes, lumiResults, nodes]);
+
   return (
     <CanvasEngineProvider editor={editor} revision={revision}>
       <div
@@ -808,7 +845,7 @@ function BeatCanvasReactFlowCanvas({
         className="beatcanvas-react-flow absolute inset-0 overflow-hidden"
       >
         <ReactFlow<BeatCanvasFlowNode, BeatCanvasFlowEdge>
-          nodes={lineagePresentation.nodes}
+          nodes={visibleNodes}
           edges={lineagePresentation.edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}

@@ -123,7 +123,7 @@ async function start(){
     && details.isMainFrame === true && details.requestingUrl === indexURL);
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
  const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs','revealVideo','externalAccess',
-  'videoAttachTask', 'videoMarkNotCreated', 'videoSetTitle', 'videoSetCover', 'videoReview', 'videoReviewRecord', 'videoPublishAccounts', 'videoSaveAccounts',]);let approvalBusy=false;
+  'videoAttachTask', 'videoMarkNotCreated', 'videoSetTitle', 'videoSetCover', 'videoReview', 'videoReviewRecord', 'videoPublishAccounts', 'videoSaveAccounts', 'videoCanvasQuote', 'videoCanvasResults',]);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
   if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
   if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');

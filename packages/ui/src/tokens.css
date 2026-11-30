@@ -61,6 +61,13 @@
   --dsw-idle-soft: 38 40 46;
 }
 
+.lumi-canvas-theme {
+  --lumi-canvas: #141416;
+  --lumi-canvas-node: #1e1e22;
+  --lumi-canvas-border: #2e2e34;
+  --lumi-canvas-brand: #6e56cf;
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; background: rgb(var(--dsw-bg)); color: rgb(var(--dsw-text)); font: 13.5px/1.55 var(--font-ui); -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; }

@@ -1,6 +1,8 @@
 import {createContext,useContext,useEffect,useRef,useState} from 'react';
 import type {ProjectSnapshotDocument} from '@/core/projects/project-snapshot';
 import {buildCanvasOperations} from '@/core/commands/canvas-diff';
+export type LumiResult = { id: string; canvasNodeId: string; title: string };
+export const LumiResultsContext = createContext<LumiResult[]>([]);
 export type LumiPersistence={
  documentId:string;revision:number;snapshot:ProjectSnapshotDocument;
  writable:()=>boolean;
@@ -8,6 +10,7 @@ export type LumiPersistence={
  receipt:(operationId:string)=>Promise<any>;
  status:(state:string,detail?:string)=>void;
  registerFlush:(flush:(()=>Promise<number>)|null)=>void;
+ prepareQuote:(draft:{canvasNodeId:string; title:string; prompt:string; ratio:string; duration:string|number})=>Promise<void>;
 };
 export const LumiPersistenceContext=createContext<LumiPersistence|null>(null);
 export function useLumiSnapshotLifecycle(input:{isCanvasReady:boolean;changeSignal:unknown;build:()=>ProjectSnapshotDocument;restore:(snapshot:ProjectSnapshotDocument)=>void;allowEmpty:boolean}){

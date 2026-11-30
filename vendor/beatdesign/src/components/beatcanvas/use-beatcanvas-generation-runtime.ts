@@ -174,7 +174,18 @@ export function useBeatCanvasGenerationRuntime({
   const runGenerateDraft = useCallback(
     async (draftId: string, options?: GenerateDraftOptions) => {
       if (lumi) {
-        setErrorMessage('正式生成尚未接通业务服务；当前仅保存画布草稿。');
+        const draft = canvasCardsRef.current[draftId];
+        const prompt = draft?.prompt.trim();
+        if (!draft || !prompt) {
+          setErrorMessage('请先在节点中写好完整的提示词。');
+          return null;
+        }
+        try {
+          setErrorMessage(null);
+          await lumi.prepareQuote({ canvasNodeId: draftId, title: draft.name, prompt, ratio: draft.aspectRatio, duration: draft.duration });
+        } catch (error) {
+          setErrorMessage(error instanceof Error ? error.message : '无法打开工作台的报价界面。');
+        }
         return null;
       }
       const completed = await runDraftGeneration({
@@ -219,6 +230,7 @@ export function useBeatCanvasGenerationRuntime({
     [
       buildEffectInput,
       canvasCardsRef,
+      lumi,
       onGenerationComplete,
       pollEffectUntilComplete,
       projectId,

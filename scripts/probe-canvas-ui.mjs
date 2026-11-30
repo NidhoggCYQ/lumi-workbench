@@ -47,11 +47,14 @@ try{
  const moved=await state();
  await frame.locator('.react-flow__node').first().click();await expect(prompt()).toBeVisible();
  await frame.getByRole('button',{name:'开始生成',exact:true}).click();
- await expect(frame.locator('body')).toContainText('正式生成尚未接通业务服务');
+ const canvasQuote = page.getByRole('dialog', { name: '画布视频报价' });
+ await expect(canvasQuote).toBeVisible();
+ await canvasQuote.getByRole('button', { name: '取消' }).click();
+ await expect(canvasQuote).toHaveCount(0);
  expect((await state()).snapshot.cards).toHaveLength(1);expect((await rpc('overview')).batches).toHaveLength(0);
  await frame.getByRole('button',{name:'上传素材',exact:true}).click();
  await expect(frame.locator('body')).toContainText('素材导入尚未接通受控资源库');
- checks.push('Real pointer drag and zoom persisted; unconnected generation/import produced no placeholder outputs, tasks or native file picker');
+ checks.push('Real pointer drag and zoom persisted; opening and cancelling a quote and blocking import produced no placeholder outputs, tasks or native file picker');
 
  await frame.getByRole('button',{name:'保存并交给当前对话',exact:true}).click();
  await expect(frame.locator('.lumi-canvas-bar')).toContainText('已暂停手动编辑');

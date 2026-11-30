@@ -19,7 +19,7 @@ import { materialLibrary } from './materials.js';
 import { completeChat, listModels, type RoutedRequest } from './ai/openai-compatible.js';
 import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
-import { productionService, type ProductionService } from './production/service.js';
+import { productionService, QuoteArgs, type ProductionService } from './production/service.js';
 import { videoQuality } from './production/qc.js';
 import { videoReview } from './production/review.js';
 import { externalTools, EXTERNAL_TOOLS } from './mcp/external-tools.js';
@@ -44,6 +44,11 @@ async function canvas(allowRestart=false) {
   return mediaStarting;
 }
 const MediaView = z.object({projectId:WorkspaceId,viewId:z.string().uuid()}).strict();
+const CanvasVideoQuote = QuoteArgs.extend({
+  projectId: WorkspaceId,
+  chatId: WorkspaceId,
+  canvasNodeId: z.string().regex(/^[A-Za-z0-9:_-]{1,200}$/),
+});
 async function mediaRequest(method:string,input:unknown) {
   const p = (method==='mediaSave' ? MediaView.extend({command:z.unknown()}).strict() :
     method==='mediaPause' ? MediaView.extend({chatId:WorkspaceId,revision:z.number().int().positive()}).strict() :
@@ -252,6 +257,16 @@ async function execute(method: string, input: any) {
       return production.saveSettings(input);
     case 'videoJobs':
       return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
+    case 'videoCanvasQuote': {
+      const { projectId, chatId, canvasNodeId, ...args } = CanvasVideoQuote.parse(input);
+      const chat = await ledger.call('workspace.getChat', { projectId, id: chatId });
+      return production.quote({ projectId, id: chatId, assistantId: 'canvas-' + randomUUID(), sessionId: chat.sessionId, canvasNodeId }, args);
+    }
+    case 'videoCanvasResults': {
+      const projectId = WorkspaceId.parse(input?.projectId);
+      await ledger.call('workspace.project', { projectId });
+      return ledger.call('video.canvasResults', { projectId });
+    }
     case 'mcpTools':
       return EXTERNAL_TOOLS;
     case 'mcpCall':

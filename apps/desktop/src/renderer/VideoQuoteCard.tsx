@@ -17,6 +17,7 @@ export type VideoJob = {
 };
 export type VideoQuote = {
   id: string; assistantId: string; modelId: string; resolution: string; totalFen: number; status: string; createdAt: number; expiresAt: number;
+  canvasNodeId?: string | null;
   items: { no: number; title: string; durationSeconds: number; amountFen: number; basis: string; ratio: string }[];
   jobs: VideoJob[];
   confirmations: { userText: string; amountFen: number; createdAt: number }[];
@@ -116,7 +117,9 @@ export function quickReplies(quotes: VideoQuote[] | undefined, now: number): str
   const remaining = open.items.filter((item) => !confirmed.has(item.no));
   if (!remaining.length) return [];
   const sum = remaining.reduce((total, item) => total + item.amountFen, 0);
-  const replies = [`确认 ${yuan(sum)}，开始生成`];
+  const replies = [open.canvasNodeId
+    ? `确认画布报价 ${open.id}，${yuan(sum)}，开始生成`
+    : `确认 ${yuan(sum)}，开始生成`];
   if (remaining.length > 1) replies.push(`先生成第 ${remaining[0]!.no} 条，${yuan(remaining[0]!.amountFen)} 我确认`);
   replies.push('先改一下提示词');
   return replies;

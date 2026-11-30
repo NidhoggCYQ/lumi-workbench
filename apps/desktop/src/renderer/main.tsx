@@ -391,7 +391,8 @@ function App() {
       </header>}
       {!connected && !loading && <div className="connection-notice" role="status"><Icon name="info"/><span>暂时无法连接业务服务，保留上次显示。新的提交已停用。</span><button onClick={() => void perform(boot)}>重新连接</button></div>}
       {error && <div role="alert" className="error-banner"><span><strong>操作未完成</strong><code>{error}</code></span><button className="icon-button" aria-label="关闭错误提示" onClick={() => setError('')}><Icon name="close" size={15}/></button></div>}
-      {canvasOpened && project && <CanvasPanel key={project.id} ref={canvasRef} projectId={project.id} chatId={chat?.id ?? null} visible={!settings && tab === 'canvas'}/>}
+      {canvasOpened && project && <CanvasPanel key={project.id} ref={canvasRef} projectId={project.id} chatId={chat?.id ?? null}
+        visible={!settings && tab === 'canvas'} onQuote={() => setWorkspaceTab('chat')} />}
 
       {page === 'settings' && <section className="workspace-content page-content settings-content"><SettingsPage theme={theme} onTheme={setTheme} glass={glass} onGlass={setGlass} highContrast={highContrast} onHighContrast={setHighContrast} fontScale={fontScale} onFontScale={setFontScale} paths={paths} aiView={aiView} onAiView={setAiView} onBack={() => setPage('workspace')}/></section>}
       {page === 'library' && <section className="workspace-content page-content"><LibraryPanel materials={materials}/></section>}
