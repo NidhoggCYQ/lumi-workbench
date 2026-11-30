@@ -85,6 +85,11 @@ export const ConfirmArgs = z.strictObject({
 });
 export const StatusArgs = z.strictObject({ quoteId: z.string().min(1).max(40).optional() });
 export const ExternalConfirmArgs = ConfirmArgs.extend({ userConfirmation: z.string().min(1).max(2000) });
+const AttachTaskArgs = z.strictObject({
+  jobId: z.uuid(),
+  taskId: z.string().trim().regex(/^[A-Za-z0-9_-]{1,128}$/),
+});
+const MarkNotCreatedArgs = z.strictObject({ jobId: z.uuid(), note: z.string().trim().min(1).max(500) });
 
 const QUOTE_TTL_MS = 30 * 60 * 1000;
 const CHANNEL_FOLDER: Record<VideoChannelId, string> = { seedance: 'Seedance', wan: 'Wan3.0' };
@@ -317,6 +322,34 @@ export function productionService(deps: ProductionDeps) {
     }
   }
 
+  async function attachTask(input: unknown) {
+    const args = AttachTaskArgs.parse(input);
+    const job = await deps.ledger.call('video.checkAttachTask', args);
+    const s = await settings();
+    const { endpoint } = endpointOf(s, job.channel);
+    if (!endpoint) throw new Error('VIDEO_CHANNEL_NOT_READY');
+    let status;
+    try {
+      status = await adapter(job.channel).query(endpoint, args.taskId);
+    } catch {
+      throw new Error('VIDEO_TASK_LOOKUP_FAILED');
+    }
+    if (status.state === 'unknown') {
+      await deps.ledger.call('video.recordAttachMiss', args);
+      throw new Error('VIDEO_PLATFORM_TASK_NOT_FOUND');
+    }
+    // Keep the task in UNKNOWN until the platform confirms the ID is valid.
+    const attached = await deps.ledger.call('video.attachTask', { ...args, status, pollDelayMs: s.pollIntervalMs ?? 15000 });
+    void tick();
+    return attached;
+  }
+
+  async function markNotCreated(input: unknown) {
+    const updated = await deps.ledger.call('video.markNotCreated', MarkNotCreatedArgs.parse(input));
+    void tick();
+    return updated;
+  }
+
   async function follow(job: any, s: VideoSettings) {
     const { endpoint } = endpointOf(s, job.channel);
     if (!endpoint) return;
@@ -412,7 +445,10 @@ export function productionService(deps: ProductionDeps) {
     }
   }
 
-  return { models, quote, confirm, confirmExternal, status, tick, settings, saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }) };
+  return {
+    models, quote, confirm, confirmExternal, status, tick, settings, attachTask, markNotCreated,
+    saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }),
+  };
 }
 
 export type ProductionService = ReturnType<typeof productionService>;

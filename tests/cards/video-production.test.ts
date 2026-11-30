@@ -63,6 +63,68 @@ async function drain(workflow: { call: (m: string, p?: unknown) => Promise<any> 
   throw new Error('JOBS_DID_NOT_SETTLE ' + JSON.stringify(jobs.map((j) => [j.itemNo, j.state, j.errorCode])));
 }
 
+test('a missing platform receipt can be associated with the original task without another submission', async () => {
+  const { workflow, say, platforms, model } = await setup();
+  try {
+    platforms.mode = 'drop';
+    await say('按工具替换做两条，用 Wan 3.0，480P，帮我报价');
+    await say('先生成第一条，4.50元我确认');
+    const [unknown] = await drain(workflow, (jobs) => jobs.length === 1 && jobs[0].state === 'UNKNOWN');
+    const attach = (taskId: string) => workflow.call('videoAttachTask', { jobId: unknown.id, taskId });
+    await expect(attach('not-a-real-task-id')).rejects.toThrow('VIDEO_PLATFORM_TASK_NOT_FOUND');
+    expect(await workflow.call('videoJob', { jobId: unknown.id })).toMatchObject({ state: 'UNKNOWN', taskId: null });
+    const [taskId] = platforms.tasks.keys();
+    expect(taskId).toBeTruthy();
+    await attach(taskId!);
+    const [saved] = await drain(workflow, (jobs) => jobs[0]?.state === 'SAVED');
+    expect(saved).toMatchObject({ id: unknown.id, state: 'SAVED', taskId });
+    expect(platforms.creates).toHaveLength(1);
+    await expect(attach(taskId!)).rejects.toThrow('VIDEO_JOB_STATE_CONFLICT');
+    await expect(workflow.call('videoMarkNotCreated', { jobId: saved.id, note: '人工核对' }))
+      .rejects.toThrow('VIDEO_JOB_STATE_CONFLICT');
+
+    await say('第二条也可以，开始生成');
+    const jobs = await drain(workflow, (list) => list.length === 2 && list.some((job) => job.state === 'UNKNOWN'));
+    const other = jobs.find((job) => job.state === 'UNKNOWN');
+    await expect(workflow.call('videoAttachTask', { jobId: other.id, taskId }))
+      .rejects.toThrow('VIDEO_TASK_ID_IN_USE');
+    expect(platforms.creates).toHaveLength(2);
+  } finally {
+    await workflow.close();
+    await platforms.close();
+    await model.close();
+  }
+});
+
+test('marking a verified missing task releases its slot and preserves the original record', async () => {
+  const { workflow, say, platforms, model } = await setup();
+  try {
+    const { settings } = await workflow.call('videoSettings');
+    await workflow.call('saveVideoSettings', { ...settings, concurrency: { wan: 1 } });
+    platforms.mode = 'server500';
+    await say('按工具替换做两条，用 Wan 3.0，480P，帮我报价');
+    await say('先生成第一条，4.50元我确认');
+    const [unknown] = await drain(workflow, (jobs) => jobs.length === 1 && jobs[0].state === 'UNKNOWN');
+    platforms.mode = 'ok';
+    await say('第二条也可以，开始生成');
+    const waiting = await drain(workflow, (jobs) => jobs.some((job) => job.state === 'APPROVED'));
+    expect(waiting).toHaveLength(2);
+    expect(platforms.creates).toHaveLength(1);
+    expect(platforms.tasks.size).toBe(0);
+    const note = '核对百炼业务空间的任务管理记录，确认没有这条任务。';
+    await workflow.call('videoMarkNotCreated', { jobId: unknown.id, note });
+    const jobs = await drain(workflow, (list) => list.some((job) => job.state === 'SAVED'));
+    expect(jobs).toContainEqual(expect.objectContaining({ id: unknown.id, state: 'VOID_NOT_CREATED', errorMessage: note }));
+    expect(jobs.find((job) => job.state === 'SAVED')).toMatchObject({ itemNo: 2 });
+    expect(platforms.creates).toHaveLength(2);
+    expect(platforms.tasks.size).toBe(1);
+  } finally {
+    await workflow.close();
+    await platforms.close();
+    await model.close();
+  }
+});
+
 test('quote in chat → only the user\'s real reply confirms → one submission per item → download into the folder rules', async () => {
   const { f, model, platforms, workflow, say } = await setup();
   try {

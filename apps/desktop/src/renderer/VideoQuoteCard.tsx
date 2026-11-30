@@ -4,6 +4,7 @@ import { Icon } from './ui.js';
 export type VideoJob = {
   id: string; itemNo: number; title: string; state: string; amountFen: number; modelId: string; category: string;
   filePath: string | null; errorCode: string | null; errorMessage: string | null; createdAt: number; resolution: string; durationSeconds: number;
+  channel: 'seedance' | 'wan';
 };
 export type VideoQuote = {
   id: string; assistantId: string; modelId: string; resolution: string; totalFen: number; status: string; createdAt: number; expiresAt: number;
@@ -27,7 +28,10 @@ export const JOB_STATE: Record<string, { label: string; tone: string }> = {
   EXPIRED: { label: '已过期', tone: 'idle' },
   REJECTED: { label: '平台拒绝 · 未扣费', tone: 'error' },
   UNKNOWN: { label: '结果不明 · 可能已扣费', tone: 'unknown' },
+  VOID_NOT_CREATED: { label: '已确认未创建', tone: 'idle' },
 };
+
+export const isBillableVideo = (job: VideoJob) => job.state !== 'REJECTED' && job.state !== 'VOID_NOT_CREATED';
 
 export function JobStatus({ state }: { state: string }) {
   const entry = JOB_STATE[state] ?? { label: state, tone: 'idle' };

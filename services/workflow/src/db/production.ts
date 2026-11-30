@@ -85,6 +85,14 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
     );
     CREATE INDEX IF NOT EXISTS video_jobs_by_state ON video_jobs(state);
     CREATE INDEX IF NOT EXISTS video_jobs_by_chat ON video_jobs(chatId, createdAt);
+    CREATE INDEX IF NOT EXISTS video_jobs_by_task ON video_jobs(taskId) WHERE taskId IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS video_job_actions (
+      id TEXT PRIMARY KEY,
+      jobId TEXT NOT NULL REFERENCES video_jobs(id),
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      createdAt INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS mcp_sessions (
       sessionKey TEXT PRIMARY KEY,
       client TEXT NOT NULL,
@@ -120,6 +128,36 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       id,
     );
     return job(id);
+  };
+  const recordAction = (jobId: string, action: string, detail: Record<string, unknown>) => {
+    db.prepare('INSERT INTO video_job_actions (id, jobId, action, detail, createdAt) VALUES (?, ?, ?, ?, ?)')
+      .run(randomUUID(), jobId, action, JSON.stringify(detail), Date.now());
+  };
+  const unknownJob = (jobId: string) => {
+    const current = job(jobId);
+    if (current.state !== 'UNKNOWN') throw new Error('VIDEO_JOB_STATE_CONFLICT');
+    return current;
+  };
+  const attachable = (jobId: string, taskId: string) => {
+    const current = unknownJob(jobId);
+    if (db.prepare('SELECT 1 FROM video_jobs WHERE taskId = ? AND id <> ?').get(taskId, jobId)) {
+      throw new Error('VIDEO_TASK_ID_IN_USE');
+    }
+    return current;
+  };
+  const observe = (jobId: string, status: Params, pollDelayMs: number) => {
+    const current = job(jobId);
+    if (!['ACCEPTED', 'RUNNING'].includes(current.state)) return current;
+    const next = { queued: 'ACCEPTED', running: 'RUNNING', succeeded: 'SUCCEEDED', failed: 'FAILED', cancelled: 'CANCELLED', expired: 'EXPIRED' }[status.state as string];
+    const set: Params = { nextPollAt: next === 'SUCCEEDED' ? 0 : Date.now() + pollDelayMs };
+    if (next) set.state = next;
+    if (status.videoUrl) set.videoUrl = status.videoUrl;
+    if (status.usage) set.usageJson = JSON.stringify(status.usage);
+    if (status.errorCode || status.errorMessage) {
+      set.errorCode = status.errorCode ?? null;
+      set.errorMessage = status.errorMessage ?? null;
+    }
+    return transition(jobId, ['ACCEPTED', 'RUNNING'], set);
   };
 
   return function execute(method: string, p: Params): unknown {
@@ -170,7 +208,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
           if (dailyLimitFen !== undefined) {
             const start = new Date(p.now);
             start.setHours(0, 0, 0, 0);
-            const spent = db.prepare('SELECT COALESCE(SUM(amountFen), 0) FROM video_confirmations WHERE createdAt >= ?')
+            const spent = db.prepare("SELECT COALESCE(SUM(amountFen), 0) FROM video_jobs WHERE createdAt >= ? AND state <> 'VOID_NOT_CREATED'")
               .pluck().get(start.getTime()) as number;
             if (spent + amountFen > dailyLimitFen) throw new Error('VIDEO_DAILY_LIMIT_EXCEEDED');
           }
@@ -212,6 +250,30 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db.prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500').all(p.projectId ?? null, p.projectId ?? null);
       case 'video.getJob':
         return job(String(p.jobId));
+      case 'video.checkAttachTask':
+        return attachable(p.jobId, p.taskId);
+      case 'video.recordAttachMiss':
+        return db.transaction(() => {
+          unknownJob(p.jobId);
+          recordAction(p.jobId, 'ATTACH_NOT_FOUND', { taskId: p.taskId });
+        }).immediate();
+      case 'video.attachTask':
+        return db.transaction(() => {
+          attachable(p.jobId, p.taskId);
+          transition(p.jobId, ['UNKNOWN'], {
+            state: 'ACCEPTED', taskId: p.taskId, errorCode: null, errorMessage: null, nextPollAt: 0,
+          });
+          recordAction(p.jobId, 'ATTACH_TASK', { taskId: p.taskId });
+          return observe(p.jobId, p.status, p.pollDelayMs);
+        }).immediate();
+      case 'video.markNotCreated':
+        return db.transaction(() => {
+          const updated = transition(p.jobId, ['UNKNOWN'], {
+            state: 'VOID_NOT_CREATED', errorCode: null, errorMessage: p.note, nextPollAt: 0,
+          });
+          recordAction(p.jobId, 'MARK_NOT_CREATED', { note: p.note });
+          return updated;
+        }).immediate();
 
       case 'video.markSending':
         return transition(p.jobId, ['APPROVED'], { state: 'SENDING' });
@@ -221,22 +283,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return transition(p.jobId, ['SENDING'], { state: 'REJECTED', errorCode: p.code, errorMessage: p.message });
       case 'video.markUnknown':
         return transition(p.jobId, ['SENDING'], { state: 'UNKNOWN', errorCode: p.code });
-      case 'video.observe': {
-        // Query result for an accepted task. Terminal states are never overwritten by later polls.
-        const current = job(p.jobId);
-        if (!['ACCEPTED', 'RUNNING'].includes(current.state)) return current;
-        const next = { queued: 'ACCEPTED', running: 'RUNNING', succeeded: 'SUCCEEDED', failed: 'FAILED', cancelled: 'CANCELLED', expired: 'EXPIRED' }[p.status.state as string];
-        const set: Params = { nextPollAt: Date.now() + Number(p.pollDelayMs ?? 15000) };
-        if (next) set.state = next;
-        if (next === 'SUCCEEDED') set.nextPollAt = 0; // download right away
-        if (p.status.videoUrl) set.videoUrl = p.status.videoUrl;
-        if (p.status.usage) set.usageJson = JSON.stringify(p.status.usage);
-        if (p.status.errorCode || p.status.errorMessage) {
-          set.errorCode = p.status.errorCode ?? null;
-          set.errorMessage = p.status.errorMessage ?? null;
-        }
-        return transition(p.jobId, ['ACCEPTED', 'RUNNING'], set);
-      }
+      case 'video.observe':
+        return observe(p.jobId, p.status, Number(p.pollDelayMs ?? 15000));
       case 'video.nextSequence': {
         const row = db.prepare('SELECT MAX(sequenceNo) AS n FROM video_jobs WHERE groupKey = ?').get(p.groupKey) as { n: number | null };
         return Math.max(row.n ?? 0, Number(p.minimum ?? 0)) + 1;

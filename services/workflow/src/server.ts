@@ -251,6 +251,10 @@ async function execute(method: string, input: any) {
       return external(input);
     case 'videoJob':
       return ledger.call('video.getJob', { jobId: String(input?.jobId ?? '') });
+    case 'videoAttachTask':
+      return production.attachTask(input);
+    case 'videoMarkNotCreated':
+      return production.markNotCreated(input);
     case 'videoTick':
       await production.tick();
       return { ok: true };

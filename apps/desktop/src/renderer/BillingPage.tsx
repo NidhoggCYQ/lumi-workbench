@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Icon, dateTime } from './ui.js';
-import { modelLabel, yuan as fenToYuan, type VideoJob } from './VideoQuoteCard.js';
+import { isBillableVideo, modelLabel, yuan as fenToYuan, type VideoJob } from './VideoQuoteCard.js';
 
 type UsageRow = { provider: string; model: string; calls: number; inputTokens: number; outputTokens: number; estimatedCostCny: number | null };
 type Recent = { provider: string; model: string; inputTokens: number; outputTokens: number; estimatedCostCny: number | null; at: number };
@@ -55,8 +55,7 @@ export function BillingPage({ simulatedBatches }: { simulatedBatches: number }) 
   const priced = rows.filter((row) => row.estimatedCostCny !== null);
   const totalCost = priced.reduce((sum, row) => sum + (row.estimatedCostCny ?? 0), 0);
   const maxTokens = Math.max(1, ...rows.map((row) => row.inputTokens + row.outputTokens));
-  // Rejected requests created nothing; everything else was confirmed by the user and may be billed.
-  const billable = jobs.filter((job) => job.state !== 'REJECTED');
+  const billable = jobs.filter(isBillableVideo);
   const unknown = jobs.filter((job) => job.state === 'UNKNOWN');
   const videoTotal = billable.reduce((sum, job) => sum + job.amountFen, 0);
   const byModel = new Map<string, number>();
