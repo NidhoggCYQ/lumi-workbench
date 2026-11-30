@@ -1,8 +1,8 @@
-# 噜咪工作台 · 开发协作规则（Codex 与 Claude Code 共用）
+# 噜咪工作台 · 开发协作规则（Codex、Claude Code、Gemini 共用）
 
-本文件是参与本仓库开发的 AI（Codex、Claude Code）和人工开发者的**唯一工作规则入口**。开始任何修改前先读完本文件，再读 [docs/项目总览.md](docs/项目总览.md) 和 [docs/开发日志.md](docs/开发日志.md) 最新的 3 条记录。
+本文件是参与本仓库开发的 AI（Codex、Claude Code、Gemini 等）和人工开发者的**唯一工作规则入口**。开始任何修改前先读完本文件，再读 [docs/项目总览.md](docs/项目总览.md) 和 [docs/开发日志.md](docs/开发日志.md) 最新的 3 条记录。
 
-用户在会话中的最新明确指示优先于本文件。本文件与 `docs/plan/` 下的旧计划冲突时，以本文件为准；`docs/plan/` 是原始完整设计（含 27 条不变量、43 张任务卡、35 条旧故障），用于查某个模块的详细背景。
+用户在会话中的最新明确指示优先于本文件。本文件与 `docs/归档/plan/` 下的旧计划冲突时，以本文件为准；`docs/归档/plan/` 是原始完整设计（含 27 条不变量、43 张任务卡、35 条旧故障），用于查某个模块的详细背景。
 
 ---
 
@@ -28,7 +28,9 @@
    ```
    git -c user.name="Claude Code" -c user.email="claude-code@lumi.local" commit ...
    git -c user.name="Codex"       -c user.email="codex@lumi.local"       commit ...
+   git -c user.name="Gemini"      -c user.email="gemini@lumi.local"      commit ...
    ```
+   Gemini 的提交标题前缀用 `[Gemini]`。
 4. 一次提交只做一件事。不要把不相关的改动混进同一个提交，方便单独回退。
 
 ### ③ 出问题需要回退时
@@ -58,6 +60,8 @@
 
 - 开发与测试只用**假模型、假视频平台**（`tests/fakes/`）。真实生成、真实扣费、上传、发布、推送 GitHub，都要用户在会话里明确同意。
 - 不读取、不修改用户旧版噜咪工作台的安装目录、生产数据库、真实视频、个人 Key 和聊天记录。
+- **GitHub 隐私**：不要把用户的 GitHub 账号名、邮箱、仓库地址写进代码、文档、开发日志、提交信息或任何外部请求；发布所需的仓库信息只放在发布配置一处（用户同意后填写）。在 GitHub 上只做与本项目开发相关的操作，不浏览、修改用户的其他仓库和账号设置。
+- 换了新电脑：先按 [docs/换电脑开发.md](docs/换电脑开发.md) 准备环境，再开始开发。
 - 自动化测试不能弹出或抢占前台窗口：Electron 相关测试必须设置 `LUMI_BACKGROUND_TEST=1`。不要自动双击 `启动开发版.cmd`。原生确认弹窗等前台人工验收，没有用户授权不要运行。
 - 依赖只按锁文件安装（`--frozen-lockfile`）；新增或升级依赖要在开发日志里写明原因。
 - DSH（DeepSeek Harness SDK）与 BeatDesign 使用 `build/component-lock.json` 锁定的版本。`vendor/beatdesign` 是 BeatDesign 的 fork（Apache-2.0，保留 LICENSE/NOTICE），改它要在 `vendor/beatdesign/LUMI_FORK.md` 里记录。
@@ -101,4 +105,4 @@ $node = (Get-Content -Raw .local/dev-paths.json | ConvertFrom-Json).node
 | `tests/` | 测试卡、崩溃注入、假平台 |
 | `scripts/` | 构建、验证、探针、发行检查 |
 | `tools/` | 开发环境准备脚本 |
-| `docs/` | 项目总览、开发日志、开发环境、原始计划（plan/）、验证证据（evidence/） |
+| `docs/` | 项目总览、工作流与目录规则、开发日志、开发环境、换电脑开发、设计稿（设计/）、验证证据（evidence/）、旧计划归档（归档/） |
