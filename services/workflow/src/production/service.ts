@@ -52,6 +52,8 @@ export const VideoSettings = z.strictObject({
   videoRoot: z.string().min(3).max(260).optional(),
   /** How often accepted tasks are queried (default 15 s, as the Wan docs recommend). */
   pollIntervalMs: z.number().int().min(0).max(600000).optional(),
+  /** Optional daily spending cap in fen for confirmations (off when absent). */
+  dailyLimitFen: z.number().int().min(0).max(100_000_000).optional(),
 });
 export type VideoSettings = z.infer<typeof VideoSettings>;
 
@@ -82,6 +84,7 @@ export const ConfirmArgs = z.strictObject({
   itemNumbers: z.array(z.number().int().min(1).max(20)).min(1).max(20).optional(),
 });
 export const StatusArgs = z.strictObject({ quoteId: z.string().min(1).max(40).optional() });
+export const ExternalConfirmArgs = ConfirmArgs.extend({ userConfirmation: z.string().min(1).max(2000) });
 
 const QUOTE_TTL_MS = 30 * 60 * 1000;
 const CHANNEL_FOLDER: Record<VideoChannelId, string> = { seedance: 'Seedance', wan: 'Wan3.0' };
@@ -226,9 +229,24 @@ export function productionService(deps: ProductionDeps) {
     return user;
   }
 
+  /** Built-in chat: the confirmation is the user's own message of this turn, read from the ledger. */
   async function confirm(scope: Scope, chat: ChatSnapshot, raw: unknown) {
     const args = ConfirmArgs.parse(raw);
-    const user = currentUserMessage(scope, chat);
+    return confirmFrom(scope, args, currentUserMessage(scope, chat), 'built-in-chat');
+  }
+
+  /**
+   * External AI (MCP): the user replied in that AI's own chat, which this app cannot see. The AI must
+   * pass the user's exact words; the same checks apply and the source is recorded. (User decision
+   * 2026-11-30: confirm by replying in the conversation for both built-in and external AI.)
+   */
+  async function confirmExternal(scope: Scope, raw: unknown, client: string) {
+    const args = ExternalConfirmArgs.parse(raw);
+    const { userConfirmation, ...rest } = args;
+    return confirmFrom(scope, rest, { id: 'external-' + randomUUID(), text: userConfirmation }, 'mcp:' + client);
+  }
+
+  async function confirmFrom(scope: Scope, args: z.infer<typeof ConfirmArgs>, user: { id: string; text: string }, source: string) {
     if (NEGATIVE.test(user.text) || !POSITIVE.test(user.text)) throw new Error('VIDEO_CONFIRM_NOT_EXPLICIT');
     const q = await deps.ledger.call('video.getQuote', { quoteId: args.quoteId });
     const numbers = args.itemNumbers ?? q.items.map((item: { no: number }) => item.no);
@@ -240,6 +258,13 @@ export function productionService(deps: ProductionDeps) {
     const s = await settings();
     const { missing } = endpointOf(s, q.channel);
     if (missing) throw new Error('VIDEO_CHANNEL_NOT_READY');
+    // Optional daily cap (off unless set in settings) across all confirmation sources.
+    if (s.dailyLimitFen !== undefined) {
+      const start = new Date(now());
+      start.setHours(0, 0, 0, 0);
+      const spent = await deps.ledger.call<number>('video.confirmedSince', { since: start.getTime() });
+      if (spent + expectedAmountFen > s.dailyLimitFen) throw new Error('VIDEO_DAILY_LIMIT_EXCEEDED');
+    }
     const result = await deps.ledger.call('video.confirm', {
       quoteId: q.id,
       projectId: scope.projectId,
@@ -248,7 +273,7 @@ export function productionService(deps: ProductionDeps) {
       expectedAmountFen,
       userMessageId: user.id,
       userText: user.text.slice(0, 2000),
-      source: 'built-in-chat',
+      source,
       upstreamModel: upstreamOf(s, q.modelId),
       now: now(),
     });
@@ -394,7 +419,7 @@ export function productionService(deps: ProductionDeps) {
     }
   }
 
-  return { models, quote, confirm, status, tick, settings, saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }) };
+  return { models, quote, confirm, confirmExternal, status, tick, settings, saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }) };
 }
 
 export type ProductionService = ReturnType<typeof productionService>;

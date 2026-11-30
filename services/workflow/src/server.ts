@@ -20,6 +20,7 @@ import { completeChat, listModels, type RoutedRequest } from './ai/openai-compat
 import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 import { productionService, type ProductionService } from './production/service.js';
+import { externalTools, EXTERNAL_TOOLS } from './mcp/external-tools.js';
 import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from '../../../packages/providers/src/video/catalog.js';
 
 let ledger: Ledger;
@@ -63,6 +64,7 @@ let aiKeys = new Map<AiProviderId, string>();
 // Video platform keys (Volcengine Ark for Seedance, Alibaba Model Studio for Wan), same handling.
 let videoKeys = new Map<'seedance' | 'wan', string>();
 let production: ProductionService;
+let external: ReturnType<typeof externalTools>;
 let dispatcherTimer: ReturnType<typeof setInterval> | undefined;
 
 /** Adds this chat's video quotes (with jobs) so the UI can render quote cards under their message. */
@@ -187,6 +189,7 @@ async function execute(method: string, input: any) {
       // Submits approved jobs, follows accepted tasks and saves finished videos. Restart-safe:
       // UNKNOWN jobs are never resent; accepted jobs are only queried.
       dispatcherTimer = setInterval(() => void production.tick().catch(() => undefined), 3000);
+      external = externalTools({ ledger, library, production: () => production });
       tools = readBridge(ledger, library, {
         lookup:async projectId=>mediaStarting?(await mediaStarting).call('lookup',{projectId}):null,
         apply:async(scope,command)=>{
@@ -242,6 +245,10 @@ async function execute(method: string, input: any) {
       return production.saveSettings(input);
     case 'videoJobs':
       return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
+    case 'mcpTools':
+      return EXTERNAL_TOOLS;
+    case 'mcpCall':
+      return external(input);
     case 'videoJob':
       return ledger.call('video.getJob', { jobId: String(input?.jobId ?? '') });
     case 'videoTick':

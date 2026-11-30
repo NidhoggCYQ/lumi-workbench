@@ -11,6 +11,11 @@ const materials = [
   { id: 'guga', title: '咕嘎', kind: 'image', file: 'roles/咕嘎.jpg', summary: '正式角色参考图，尚未绑定制作通道。' },
   { id: 'muscle-dog', title: '筋肉狗', kind: 'image', file: 'roles/筋肉狗.png', summary: '正式角色参考图，尚未绑定制作通道。' },
   { id: 'baseline-rules', title: '基础制作与规则绑定', kind: 'rules', file: '基础制作与规则绑定.md', summary: '基础规则与待补充规范的范围说明。' },
+  // Production rules carried over from the previous tool (user decision 2026-11-30); see docs/工作流与目录规则.md.
+  { id: 'rule-workflow', title: 'AI制作工作流', kind: 'rules', file: '../rules/AI制作工作流.md', summary: '从需求到交付的 14 步完整制作流程。' },
+  { id: 'rule-production', title: '制作要求', kind: 'rules', file: '../rules/制作要求.md', summary: '创意、角色声口、一镜到底、提示词结构、自查与报价要求。' },
+  { id: 'rule-storage', title: '存放要求', kind: 'rules', file: '../rules/存放要求.md', summary: '视频目录、序号、版本、原片/废片与命名规则。' },
+  { id: 'rule-analysis', title: '数据分析要求', kind: 'rules', file: '../rules/数据分析要求.md', summary: '数据分析资料的存放与处理。' },
 ] as const;
 
 export function materialLibrary(sourceRoot: string) {
@@ -18,7 +23,7 @@ export function materialLibrary(sourceRoot: string) {
   function load(id: unknown) {
     const item = materials.find(item => item.id === id);
     if (!item) throw new Error('MATERIAL_NOT_FOUND');
-    const relative = 'resources/materials/' + item.file;
+    const relative = path.posix.normalize('resources/materials/' + item.file);
     const expected = manifest.files.find(entry => entry.path === relative)?.sha256;
     const bytes = readFileSync(path.join(sourceRoot, relative));
     const sha256 = createHash('sha256').update(bytes).digest('hex');

@@ -2,12 +2,14 @@ import {app,BrowserWindow,ipcMain,dialog,session,safeStorage,shell} from 'electr
 import {fork,type ChildProcess} from 'node:child_process';import path from 'node:path';
 import {readFileSync,mkdirSync,writeFileSync,existsSync,renameSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';import {signProof} from '../../../../packages/domain/src/hash.js';
+import {startMcpPipe} from './mcp-pipe.js';
 const source=process.env.LUMI_SOURCE_ROOT;if(!source)throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
 const cfg=JSON.parse(readFileSync(path.join(source,'.local/dev-paths.json'),'utf8')) as {cacheRoot:string;node:string};
 const build=path.join(cfg.cacheRoot,'build'),profile=process.env.LUMI_TEST_PROFILE??path.join(cfg.cacheRoot,'profiles/desktop-m0');
 mkdirSync(profile,{recursive:true});app.setPath('userData',path.join(profile,'electron'));app.setPath('sessionData',path.join(profile,'chromium'));app.setAppUserModelId('local.lumi.workbench.m0');
 if(!app.requestSingleInstanceLock())app.exit(0);
 const approvalKey=randomBytes(32).toString('hex');let worker:ChildProcess,win:BrowserWindow,closing=false;
+let mcpPipe:ReturnType<typeof startMcpPipe>|undefined;
 const pending=new Map<string,{resolve:(v:any)=>void;reject:(e:Error)=>void}>();
 function call(method:string,params:unknown={}):Promise<any>{return new Promise((resolve,reject)=>{const id=randomUUID();pending.set(id,{resolve,reject});worker.send({id,method,params});});}
 
@@ -99,16 +101,22 @@ async function start(){
  // Desktop location comes from Windows (Known Folder), never a hard-coded drive or USERPROFILE\Desktop.
  await call('init',{home:path.join(profile,'workflow'),source,cacheRoot:cfg.cacheRoot,approvalKey,desktopDir:app.getPath('desktop')});
  await pushKeys();
+ // External AI apps (MCP) connect through a private local pipe; see mcp-pipe.ts.
+ mcpPipe=startMcpPipe(profile,call);
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
- const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs','revealVideo']);let approvalBusy=false;
+ const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs','revealVideo','externalAccess']);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
   if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
   if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');
   if(method==='paths')return {source,cache:cfg.cacheRoot,profile,production:false};
   if(method==='setAiKey')return setAiKey(p);
   if(method==='setVideoKey')return setVideoKey(p);
+  if(method==='externalAccess'){
+   // The command an external AI app runs to start the MCP bridge (no secrets in it; the token stays in the profile).
+   return {node:cfg.node,script:path.join(source!,'integrations','mcp','lumi-mcp.mjs'),connectionFile:mcpPipe?.connectionFile??null,running:Boolean(mcpPipe)};
+  }
   if(method==='revealVideo'){
    // Path comes from the ledger record of a saved job, never from the renderer.
    const job=await call('videoJob',{jobId:String(p?.jobId??'')});
@@ -134,6 +142,6 @@ async function start(){
  await win.loadFile(path.join(build,'renderer/index.html'));if(process.env.LUMI_BACKGROUND_TEST!=='1')win.show();
  app.on('second-instance',()=>{if(process.env.LUMI_BACKGROUND_TEST!=='1'){win.show();win.focus();}});
 }
-app.on('before-quit',event=>{if(closing||!worker)return;event.preventDefault();closing=true;void call('shutdown').finally(()=>app.quit());});
+app.on('before-quit',event=>{if(closing||!worker)return;event.preventDefault();closing=true;mcpPipe?.close();void call('shutdown').finally(()=>app.quit());});
 app.on('window-all-closed',()=>app.quit());
 start().catch(e=>{console.error('LUMI_STARTUP_FAILED',e);if(worker)worker.kill();app.exit(1);});

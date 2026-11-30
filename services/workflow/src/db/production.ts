@@ -85,6 +85,13 @@ export function productionCommands(db: Database.Database) {
     );
     CREATE INDEX IF NOT EXISTS video_jobs_by_state ON video_jobs(state);
     CREATE INDEX IF NOT EXISTS video_jobs_by_chat ON video_jobs(chatId, createdAt);
+    CREATE TABLE IF NOT EXISTS mcp_sessions (
+      sessionKey TEXT PRIMARY KEY,
+      client TEXT NOT NULL,
+      projectId TEXT NOT NULL,
+      chatId TEXT NOT NULL,
+      createdAt INTEGER NOT NULL
+    );
   `);
   // A previous process may have died between committing SENDING and recording the outcome.
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(Date.now());
@@ -177,6 +184,17 @@ export function productionCommands(db: Database.Database) {
           };
         }).immediate();
 
+      case 'video.confirmedSince': {
+        const row = db.prepare('SELECT COALESCE(SUM(amountFen), 0) AS n FROM video_confirmations WHERE createdAt >= ?').get(p.since) as { n: number };
+        return row.n;
+      }
+      case 'video.mcpSession': {
+        // One ledger chat per external AI session, so its quotes and jobs appear in the app.
+        return db.prepare('SELECT * FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey) ?? null;
+      }
+      case 'video.saveMcpSession':
+        db.prepare('INSERT OR IGNORE INTO mcp_sessions (sessionKey, client, projectId, chatId, createdAt) VALUES (?, ?, ?, ?, ?)').run(p.sessionKey, p.client, p.projectId, p.chatId, Date.now());
+        return db.prepare('SELECT * FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey);
       case 'video.jobsByState':
         return db.prepare(`SELECT * FROM video_jobs WHERE state IN (${(p.states as string[]).map(() => '?').join(',')}) ORDER BY createdAt`).all(...p.states);
       case 'video.listJobs':

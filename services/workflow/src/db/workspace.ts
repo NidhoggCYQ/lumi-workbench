@@ -87,7 +87,7 @@ export function workspaceCommands(db: Database.Database) {
       case 'workspace.newChat': {
         project(p.projectId);
         const id = randomUUID(), sessionId = randomUUID(), now = Date.now();
-        db.prepare('INSERT INTO workspace_chats(id,projectId,sessionId,title,createdAt,updatedAt) VALUES(?,?,?,?,?,?)').run(id, p.projectId, sessionId, '新对话', now, now);
+        db.prepare('INSERT INTO workspace_chats(id,projectId,sessionId,title,createdAt,updatedAt) VALUES(?,?,?,?,?,?)').run(id, p.projectId, sessionId, typeof p.title === 'string' && p.title.trim() ? p.title.trim().slice(0, 40) : '新对话', now, now);
         return fullChat({ projectId: p.projectId, id });
       }
       case 'workspace.getChat': return fullChat(p);

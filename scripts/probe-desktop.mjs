@@ -81,7 +81,7 @@ try {
   expect((await rpc('overview')).batches).toHaveLength(1);
   checks.push('1000 virtual rows with stable selection; presentation samples never enter ledger');
 
-  await page.getByRole('button', { name: '剧情与资料', exact: true }).click(); await expect(page.locator('.material-card')).toHaveCount(8);
+  await page.getByRole('button', { name: '剧情与资料', exact: true }).click(); await expect(page.locator('.material-card')).toHaveCount(12);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-library.png') });
   await page.locator('.material-card').filter({ has: page.getByRole('heading', { name: '工具替换', exact: true }) }).click();
   await expect(page.getByLabel('资料全文')).toContainText('工具');

@@ -42,6 +42,26 @@
       "path": "resources/materials/基础制作与规则绑定.md",
       "bytes": 921,
       "sha256": "8f94fb35b3e81eae1d81157a7e6bac256d769266b45fcd6ab1d88831db1ad647"
+    },
+    {
+      "path": "resources/rules/AI制作工作流.md",
+      "bytes": 59763,
+      "sha256": "c81269d02f35a18f2dea66b140870afdcf27fc50f53c36803e982abd5db4a161"
+    },
+    {
+      "path": "resources/rules/制作要求.md",
+      "bytes": 37097,
+      "sha256": "7a2409e235a3f89d66437c37785d20c1bed1c3f010d716f14412e00b11ac24ef"
+    },
+    {
+      "path": "resources/rules/存放要求.md",
+      "bytes": 15765,
+      "sha256": "66cdcf3bf530ac3afb4805a4453a6f36eac59542018ce3d605ee5e8e57b5fe6b"
+    },
+    {
+      "path": "resources/rules/数据分析要求.md",
+      "bytes": 23696,
+      "sha256": "ecd13c4d7e986ed5cbeb0d46385cea75b6882abdf98c42ea05fa90aa8a3009b6"
     }
   ]
 }
