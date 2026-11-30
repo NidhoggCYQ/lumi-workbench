@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { root, cacheRoot, buildRoot, evidenceRoot, devEnv } from './paths.mjs';
+import { bundleMediaWorker } from './bundle-media-worker.mjs';
 const work = path.join(cacheRoot, 'beatdesign-work'),
   node = path.join(cacheRoot, 'runtimes/node-24.22.0/node.exe');
 function run(args, env = devEnv()) {
@@ -16,6 +17,7 @@ writeFileSync(path.join(work, 'scripts/lumi-schema.sql'), ddl);
 copyFileSync(path.join(root, 'integrations/canvas/beatdesign/worker.mts'), path.join(work, 'scripts/lumi-media-worker.mts'));
 copyFileSync(path.join(root, 'services/workflow/src/db/owner.ts'), path.join(work, 'scripts/lumi-media-owner.ts'));
 copyFileSync(path.join(root, 'integrations/canvas/beatdesign/offline-boundary.mjs'), path.join(work, 'scripts/lumi-media-offline.mjs'));
+await bundleMediaWorker(work, path.join(work, 'scripts/lumi-media-worker.mjs'));
 run(['--import', 'tsx', 'scripts/prepare-paraglide.ts']);
 const translated = readFileSync(path.join(work, 'src/paraglide/messages/_index.js'), 'utf8');
 if (!translated.includes('appshell_studio_canvas_shapes_imagegeneration')) {

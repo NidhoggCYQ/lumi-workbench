@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { build as bundle } from 'esbuild';
 import { buildRoot, cacheRoot, root, settings } from './paths.mjs';
+import { bundleMediaWorker } from './bundle-media-worker.mjs';
 
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -119,17 +119,7 @@ export async function stageRelease(staging, config) {
   const mediaScripts = path.join(mediaTarget, 'scripts');
   mkdirSync(mediaScripts, { recursive: true });
   writeFileSync(path.join(mediaTarget, 'package.json'), JSON.stringify({ type: 'module' }));
-  const { metafile } = await bundle({
-    absWorkingDir: media,
-    entryPoints: ['scripts/lumi-media-worker.mts'],
-    outfile: path.join(mediaScripts, 'lumi-media-worker.mjs'),
-    bundle: true,
-    platform: 'node',
-    target: 'node24',
-    format: 'esm',
-    packages: 'external',
-    metafile: true,
-  });
+  const { metafile } = await bundleMediaWorker(media, path.join(mediaScripts, 'lumi-media-worker.mjs'));
   for (const name of ['lumi-media-offline.mjs', 'lumi-schema.sql']) copy(path.join(media, 'scripts', name), path.join(mediaScripts, name));
   const dependencies = Object.values(metafile.outputs)
     .flatMap(({ imports }) => imports)

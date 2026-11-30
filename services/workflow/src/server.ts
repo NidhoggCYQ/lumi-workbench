@@ -51,7 +51,6 @@ async function canvas(allowRestart = false) {
     const instance = new MediaClient({
       cacheRoot: config.cacheRoot,
       home: path.join(config.home, 'media'),
-      packaged: config.production === true,
     });
     media = instance;
     mediaStarting = instance.ready.then(() => instance);

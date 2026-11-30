@@ -10,13 +10,11 @@ export class MediaClient {
   get available() {
     return this.child.connected && this.child.exitCode === null && this.child.signalCode === null;
   }
-  constructor(options: { cacheRoot: string; home: string; packaged?: boolean }) {
+  constructor(options: { cacheRoot: string; home: string }) {
     const work = path.join(options.cacheRoot, 'beatdesign-work');
     const temp = process.env.TEMP ?? path.join(options.cacheRoot, 'temp');
-    const entry = options.packaged ? 'scripts/lumi-media-worker.mjs' : 'scripts/lumi-media-worker.mts';
     const imports = ['--import', pathToFileURL(path.join(work, 'scripts/lumi-media-offline.mjs')).href];
-    if (!options.packaged) imports.push('--import', pathToFileURL(path.join(work, 'node_modules/tsx/dist/loader.mjs')).href);
-    this.child = fork(path.join(work, entry), [], {
+    this.child = fork(path.join(work, 'scripts/lumi-media-worker.mjs'), [], {
       execPath: process.execPath,
       execArgv: imports,
       cwd: work,
