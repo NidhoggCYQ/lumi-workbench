@@ -97,15 +97,12 @@ const Call = z.strictObject({
 
 export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof materialLibrary>; production: () => ProductionService }) {
   async function scopeFor(sessionKey: string, client: string, project?: unknown) {
-    const existing = await deps.ledger.call<any>('video.mcpSession', { sessionKey });
-    if (existing) return { projectId: existing.projectId, id: existing.chatId };
-    const { projects } = await deps.ledger.call<any>('workspace.summary');
-    const wanted = typeof project === 'string' ? project.trim() : '';
-    const target = projects.find((p: any) => p.id === wanted || p.name === wanted) ?? projects[0];
-    if (!target) throw new Error('PROJECT_NOT_FOUND');
-    const chat = await deps.ledger.call<any>('workspace.newChat', { projectId: target.id, title: clientLabel(client) + ' · 外部 AI' });
-    const saved = await deps.ledger.call<any>('video.saveMcpSession', { sessionKey, client: clientLabel(client), projectId: target.id, chatId: chat.id });
-    return { projectId: saved.projectId, id: saved.chatId };
+    const { projectId, chatId } = await deps.ledger.call<{ projectId: string; chatId: string }>('video.openMcpSession', {
+      sessionKey,
+      client: clientLabel(client),
+      project: typeof project === 'string' ? project.trim() : '',
+    });
+    return { projectId, id: chatId };
   }
 
   return async function call(input: unknown): Promise<unknown> {

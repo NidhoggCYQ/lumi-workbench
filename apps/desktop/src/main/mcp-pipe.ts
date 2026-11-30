@@ -22,8 +22,11 @@ export function startMcpPipe(profile: string, call: (method: string, params?: un
   const dir = path.join(profile, 'mcp');
   const file = path.join(dir, 'connection.json');
   const expected = Buffer.from(token);
+  const sockets = new Set<net.Socket>();
 
   const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
     let buffer = '';
     let authed = false;
     socket.setEncoding('utf8');
@@ -73,6 +76,7 @@ export function startMcpPipe(profile: string, call: (method: string, params?: un
     connectionFile: file,
     close: () => {
       server.close();
+      for (const socket of sockets) socket.destroy();
       try { rmSync(file, { force: true }); } catch { /* best effort */ }
     },
   };

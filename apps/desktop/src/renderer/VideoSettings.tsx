@@ -12,6 +12,7 @@ type View = {
     concurrency?: { seedance?: number; wan?: number };
     videoRoot?: string;
     pollIntervalMs?: number;
+    dailyLimitFen?: number;
   };
   catalog: CatalogModel[];
   defaultPrices: Record<string, Partial<Record<Resolution, number | null>>>;
@@ -35,6 +36,7 @@ export function VideoChannels() {
   const [upstream, setUpstream] = useState<Record<string, string>>({});
   const [concurrency, setConcurrency] = useState('');
   const [videoRoot, setVideoRoot] = useState('');
+  const [dailyLimit, setDailyLimit] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -43,6 +45,7 @@ export function VideoChannels() {
     setView(next);
     setWorkspaceId(next.settings.wan?.workspaceId ?? '');
     setVideoRoot(next.settings.videoRoot ?? '');
+    setDailyLimit(next.settings.dailyLimitFen === undefined ? '' : (next.settings.dailyLimitFen / 100).toFixed(2));
     const p: Record<string, Partial<Record<Resolution, string>>> = {};
     for (const model of next.catalog) {
       p[model.id] = {};
@@ -101,6 +104,18 @@ export function VideoChannels() {
     await window.lumi.call('saveVideoSettings', videoRoot.trim() ? { ...rest, videoRoot: videoRoot.trim() } : rest);
     await load();
     return videoRoot.trim() ? '视频总目录已改为 ' + videoRoot.trim() : '已恢复默认：桌面\\噜咪-视频';
+  });
+
+  const saveDailyLimit = () => run(async () => {
+    if (!view) return '';
+    const text = dailyLimit.trim();
+    const fen = Math.round(Number(text) * 100);
+    if (text && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) || fen > 100_000_000)) {
+      throw new Error('请输入 0 至 1,000,000 元之间的数字。');
+    }
+    await window.lumi.call('saveVideoSettings', { ...view.settings, dailyLimitFen: text ? fen : undefined });
+    await load();
+    return text ? '每日生成上限已保存。' : '已取消每日生成上限。';
   });
 
   if (!view) return <p className="muted">正在读取…</p>;
@@ -181,6 +196,20 @@ export function VideoChannels() {
           <input aria-label="视频总目录" value={videoRoot} onChange={(e) => setVideoRoot(e.target.value)} placeholder="留空 = 桌面\噜咪-视频" />
           <button disabled={busy} onClick={() => void saveRoot()}>保存</button>
         </div>
+      </div></div>
+      <h5 style={{ marginTop: 20 }}>每日生成上限<span>合计内置对话和外部 AI 当天确认的金额</span></h5>
+      <div className="prov"><div className="provider-editor" style={{ padding: 16 }}>
+        <div className="inline-field">
+          <input
+            aria-label="每日生成上限（元，留空不限）"
+            inputMode="decimal"
+            value={dailyLimit}
+            onChange={(event) => setDailyLimit(event.target.value)}
+            placeholder="元，留空不限"
+          />
+          <button disabled={busy} onClick={() => void saveDailyLimit()}>保存上限</button>
+        </div>
+        {!open && message && <p className={'inline-message ' + message.tone} role="status">{message.text}</p>}
       </div></div>
     </div>
   );

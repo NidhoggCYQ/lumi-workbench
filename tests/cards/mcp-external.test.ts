@@ -1,0 +1,89 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { FakeVideoPlatforms } from '../fakes/video-platforms.js';
+import { fixture } from '../helpers.js';
+import { startWorkflow } from '../workflow-process.js';
+
+const quoteArgs = {
+  modelId: 'wan-3.0',
+  resolution: '480p',
+  items: [{
+    title: '满院落叶清扫',
+    storyId: 'tool-replace',
+    prompt: '15秒，竖屏9:16。咕嘎和筋肉狗用清扫车清扫满院落叶。',
+    durationSeconds: 15,
+    aspectRatio: '9:16',
+    roles: ['guga', 'muscle-dog'],
+  }],
+};
+
+test('external sessions read materials, require user confirmation and share a transactional daily cap', async () => {
+  const { dir } = fixture();
+  const key = 'wan-' + randomUUID();
+  const video = readFileSync(path.join(process.cwd(), 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
+  const platforms = await new FakeVideoPlatforms(key, video).start();
+  const workflow = await startWorkflow(dir, randomBytes(32).toString('hex'));
+  const sessionKey = randomUUID();
+  const session = (tool: string, args = {}, session = sessionKey) =>
+    workflow.call('mcpCall', { sessionKey: session, client: 'codex-mcp-client', tool, args });
+  const settings = { wan: { baseUrl: platforms.origin + '/wan/api/v1' }, videoRoot: path.join(dir, 'videos'), pollIntervalMs: 0 };
+  try {
+    await workflow.call('setSecrets', { aiKeys: {}, videoKeys: { wan: key } });
+    await workflow.call('saveVideoSettings', settings);
+    const guide = await session('lumi_guide');
+    expect(guide.materials).toContainEqual(expect.objectContaining({ id: 'rule-production' }));
+    const material = await session('lumi_material_read', { id: 'tool-replace' });
+    expect(material).toMatchObject({ id: 'tool-replace', contentKind: 'reference-data' });
+    expect(material.text.length).toBeGreaterThan(1000);
+
+    const [quote, budgetQuote] = await Promise.all([
+      session('lumi_quote_create', quoteArgs),
+      session('lumi_quote_create', quoteArgs),
+    ]);
+    expect(quote).toMatchObject({ quoteId: expect.stringMatching(/^Q-/), total: '¥4.50' });
+    expect((await workflow.call('overview')).chats.filter((chat: { title: string }) => chat.title === 'Codex · 外部 AI')).toHaveLength(1);
+    expect(platforms.creates).toHaveLength(0);
+
+    const confirm = (args: object) => session('lumi_quote_confirm', { quoteId: quote.quoteId, ...args });
+    await expect(confirm({})).rejects.toThrow('userConfirmation');
+    await expect(confirm({ userConfirmation: '这个怎么样' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
+    await expect(confirm({ userConfirmation: '费用9.99元我确认，开始生成' })).rejects.toThrow('VIDEO_CONFIRM_AMOUNT_MISMATCH');
+    expect(await workflow.call('videoJobs')).toHaveLength(0);
+    await workflow.call('saveVideoSettings', { ...settings, dailyLimitFen: 449 });
+    const original = '费用4.50元我确认，开始生成';
+    await expect(confirm({ userConfirmation: original })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
+    expect(platforms.creates).toHaveLength(0);
+
+    await workflow.call('saveVideoSettings', { ...settings, dailyLimitFen: 450 });
+    const confirmations = await Promise.allSettled([
+      confirm({ userConfirmation: original }),
+      session('lumi_quote_confirm', { quoteId: budgetQuote.quoteId, userConfirmation: original }),
+    ]);
+    expect(confirmations.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    const rejected = confirmations.find((outcome) => outcome.status === 'rejected');
+    expect(rejected?.reason).toMatchObject({ message: 'VIDEO_DAILY_LIMIT_EXCEEDED' });
+    await expect.poll(async () => {
+      await workflow.call('videoTick');
+      return (await workflow.call('videoJobs')).map((job: { state: string }) => job.state);
+    }, { timeout: 5000 }).toEqual(['SAVED']);
+    expect(platforms.creates).toHaveLength(1);
+    const { chats } = await workflow.call('overview');
+    const external = chats.find((chat: { title: string }) => chat.title === 'Codex · 外部 AI');
+    const chat = await workflow.call('getChat', { projectId: external.projectId, id: external.id });
+    expect(chat.videoQuotes.flatMap((entry: { confirmations: unknown[] }) => entry.confirmations)).toEqual([
+      expect.objectContaining({ userText: original, amountFen: 450, source: 'mcp:Codex' }),
+    ]);
+
+    const otherSession = randomUUID();
+    await expect(session('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: original }, otherSession))
+      .rejects.toThrow('VIDEO_QUOTE_NOT_IN_CHAT');
+    const other = await session('lumi_video_status', {}, otherSession);
+    expect(other.quotes).toEqual([]);
+    expect((await workflow.call('overview')).chats.filter((entry: { title: string }) => entry.title === 'Codex · 外部 AI')).toHaveLength(2);
+  } finally {
+    await workflow.close();
+    await platforms.close();
+  }
+});

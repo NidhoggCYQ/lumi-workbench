@@ -218,6 +218,65 @@ function ModelsSection({ view, setView }: { view: AiSettingsView | null; setView
   );
 }
 
+type ExternalAccess = { node: string; script: string; connectionFile: string | null; running: boolean };
+
+function ExternalSection() {
+  const [access, setAccess] = useState<ExternalAccess | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    void window.lumi.call('externalAccess').then((next: ExternalAccess) => {
+      if (!cancelled) setAccess(next);
+    }).catch(() => {
+      if (!cancelled) setLoadError(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const connectionFile = access?.connectionFile;
+  const commands = access?.running && connectionFile ? [
+    { client: 'Codex', command: `codex mcp add lumi -- "${access.node}" "${access.script}" --connection "${connectionFile}"` },
+    { client: 'Claude Code', command: `claude mcp add lumi -- "${access.node}" "${access.script}" --connection "${connectionFile}"` },
+    {
+      client: 'Gemini CLI',
+      command: JSON.stringify({ lumi: { command: access.node, args: [access.script, '--connection', connectionFile] } }, null, 2),
+    },
+  ] : [];
+
+  const copy = async (client: string, command: string) => {
+    try {
+      await navigator.clipboard.writeText(command);
+      setFeedback(client + ' 接入配置已复制。');
+    } catch {
+      setFeedback('无法写入剪贴板。你可以选中配置并手动复制。');
+    }
+  };
+
+  return (
+    <>
+      <h2>外部 AI 接入</h2>
+      <p className="lead">工作台需保持打开。在外部 AI 的对话里回复确认费用，它会把你的原话交给工作台核对。</p>
+      <p className="lead">只给信任的客户端接入。可在「模型与 Key」设置每日生成上限。</p>
+      {commands.length ? (
+        <div className="prov settings-card">
+          {commands.map(({ client, command }) => (
+            <div className="setting-row external-command" key={client}>
+              <div>
+                <strong>{client}</strong>
+                {client === 'Gemini CLI' && <p>将下面的配置加到 <code>~/.gemini/settings.json</code> 的 <code>mcpServers</code> 中。</p>}
+                <pre>{command}</pre>
+              </div>
+              <button aria-label={'复制 ' + client + ' 配置'} onClick={() => void copy(client, command)}>复制</button>
+            </div>
+          ))}
+        </div>
+      ) : <p role="status">{loadError || access ? '接入配置暂不可用，请重启工作台后再试。' : '正在读取接入配置…'}</p>}
+      {feedback && <p role="status">{feedback}</p>}
+    </>
+  );
+}
+
 export function SettingsPage(props: {
   theme: string; onTheme: (value: string) => void; glass: boolean; onGlass: (value: boolean) => void;
   highContrast: boolean; onHighContrast: (value: boolean) => void; fontScale: string; onFontScale: (value: string) => void;
@@ -269,13 +328,7 @@ export function SettingsPage(props: {
             </div>
           </>
         )}
-        {section === 'external' && (
-          <>
-            <h2>外部 AI 接入</h2>
-            <p className="lead">在 Codex、Claude Code、Gemini 等外部 AI 的对话里操作工作台：写剧情和提示词、报价、在对话里回复确认后生成、收片和整理。</p>
-            <div className="prov settings-card"><div className="setting-row"><div><strong>MCP 接入</strong><p>开发中。完成后在这里复制一条命令，粘贴到外部 AI 即可连接。</p></div><span className="status warn">开发中</span></div></div>
-          </>
-        )}
+        {section === 'external' && <ExternalSection />}
         {section === 'about' && (
           <>
             <h2>关于</h2>

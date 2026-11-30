@@ -336,8 +336,10 @@ function App() {
   const modelLabel = activeAi ? activeAi.label + ' · ' + (aiView!.settings.providers[activeAi.id]?.model ?? '') : '离线演示模型';
   const latestPlan = (chat?.productionPlans ?? []).at(-1);
   const videoQuotes = ((chat as any)?.videoQuotes ?? []) as VideoQuote[];
+  const messageIds = new Set(chat?.messages.map((message) => message.id));
+  const unlinkedQuotes = videoQuotes.filter((quote) => !messageIds.has(quote.assistantId));
   const latestQuote = videoQuotes.at(-1);
-  const replies = quickReplies(videoQuotes, Date.now());
+  const replies = quickReplies(videoQuotes.filter((quote) => !quote.assistantId.startsWith('mcp-')), Date.now());
   const quoteJobs = latestQuote?.jobs ?? [];
   const genState = detail?.attempt?.state;
   const steps: { label: string; note: string; state: 'done' | 'cur' | 'todo' | 'unknown' }[] = latestQuote ? [
@@ -396,13 +398,15 @@ function App() {
 
       {page === 'workspace' && <section id={tab + '-panel'} hidden={tab === 'canvas'} className={'workspace-content ' + (tab === 'chat' ? 'chat-panel' : '')} role="tabpanel" aria-labelledby={tab + '-tab'}>
         {tab === 'chat' && <div className="chat-scroll" ref={messagesRef} onScroll={() => { const el = messagesRef.current; if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64; }}>
-          {loading ? <div className="loading-panel" role="status">正在读取原会话…</div> : !chat?.messages.length ? <div className="welcome"><span className="assistant-symbol">噜</span><h2>这次，想做什么作品？</h2><p>说说你想做的剧情。剧情、提示词、报价、生成和收片，都在这个项目里完成。</p><div className="welcome-actions"><button onClick={() => updateText(sampleRequest)}><Icon name="chat"/>试做一份制作方案<Icon name="chevron" size={14}/></button><button onClick={() => setPage('library')}><Icon name="library"/>查看五套剧情<Icon name="chevron" size={14}/></button><button onClick={() => setWorkspaceTab('tasks')}><Icon name="tasks"/>跟进已有任务<Icon name="chevron" size={14}/></button></div><div className="welcome-note"><Icon name="info" size={15}/>{activeAi ? '当前对话模型：' + modelLabel + '。视频生成通道开发中，现在只会本机模拟。' : '当前是离线演示模型。到“设置 · 模型与 Key”填写 Key 后即可使用真实对话模型。'}</div></div>
+          {loading ? <div className="loading-panel" role="status">正在读取原会话…</div> : !chat || (!chat.messages.length && !unlinkedQuotes.length) ? <div className="welcome"><span className="assistant-symbol">噜</span><h2>这次，想做什么作品？</h2><p>说说你想做的剧情。剧情、提示词、报价、生成和收片，都在这个项目里完成。</p><div className="welcome-actions"><button onClick={() => updateText(sampleRequest)}><Icon name="chat"/>试做一份制作方案<Icon name="chevron" size={14}/></button><button onClick={() => setPage('library')}><Icon name="library"/>查看五套剧情<Icon name="chevron" size={14}/></button><button onClick={() => setWorkspaceTab('tasks')}><Icon name="tasks"/>跟进已有任务<Icon name="chevron" size={14}/></button></div><div className="welcome-note"><Icon name="info" size={15}/>{activeAi ? '当前对话模型：' + modelLabel + '。视频生成通道开发中，现在只会本机模拟。' : '当前是离线演示模型。到“设置 · 模型与 Key”填写 Key 后即可使用真实对话模型。'}</div></div>
           : <div className="conversation">{chat.messages.map(message => <article key={message.id} className={'message ' + message.role}>{message.role === 'assistant' && <div className="message-avatar" aria-hidden="true">噜</div>}<div className="message-content">{message.role === 'assistant' && <header><strong>噜咪</strong><span>{modelLabel}</span></header>}<div className="message-text">{message.pending ? <span className="reply-pending" role="status"><i/><i/><i/><span>正在回复…</span></span> : message.text}</div>
             {(chat.productionPlans ?? []).filter(plan => plan.assistantId === message.id).map(plan => <ProductionPlanCard key={plan.id} plan={plan} busy={confirmingPlan !== null || chatBusy} onConfirm={() => void confirmPlan(plan)} onViewBatch={() => { setSelectedTask(plan.batchId); setWorkspaceTab('tasks'); }}/>)}
             {videoQuotes.filter(quote => quote.assistantId === message.id).map(quote => <VideoQuoteCard key={quote.id} quote={quote} now={Date.now()}/>)}
             {message.role === 'assistant' && <ToolActivity traces={(chat.toolTraces ?? []).filter(trace => trace.assistantId === message.id)}/>}
             {message.role === 'assistant' && !message.pending && <details className="message-details"><summary><Icon name="check" size={12}/>已保存 · 详情</summary><dl><dt>本条消息</dt><dd className="mono">{message.id}</dd><dt>会话</dt><dd className="mono">{chat.sessionId}</dd><dt>模型</dt><dd>{modelLabel}</dd></dl></details>}
-          </div></article>)}</div>}
+          </div></article>)}
+            {unlinkedQuotes.map((quote) => <VideoQuoteCard key={quote.id} quote={quote} now={Date.now()} />)}
+          </div>}
           {detail && <div className="chat-review"><button className="bound-review-toggle" aria-expanded={reviewExpanded} aria-controls="chat-review-package" onClick={() => setReviewExpanded(value => !value)}><Icon name="review" size={16}/><span>已关联原批次 · {shortId(detail.batch.id)}</span><span className="muted">{reviewExpanded ? '收起审阅包' : '查看完整审阅包'}</span><Icon name={reviewExpanded ? 'down' : 'chevron'} size={14}/></button>{reviewExpanded && <div id="chat-review-package"><BatchCard detail={detail} ackLoss={ackLoss} setAckLoss={setAckLoss} onApprove={() => void batchOperation('approveDemo')} onReconcile={() => void batchOperation('reconcileDemo')} onRenewQuote={() => void batchOperation('renewSimulationQuote')} onReceive={() => void batchOperation('receiveSimulationResult')} onReview={() => detail && openResult(detail.batch.id)} busy={operationBusy || !connected}/></div>}</div>}
         </div>}
         {tab === 'tasks' && <VideoJobsPanel projectId={projectId} cursor={overview}/>}

@@ -258,13 +258,6 @@ export function productionService(deps: ProductionDeps) {
     const s = await settings();
     const { missing } = endpointOf(s, q.channel);
     if (missing) throw new Error('VIDEO_CHANNEL_NOT_READY');
-    // Optional daily cap (off unless set in settings) across all confirmation sources.
-    if (s.dailyLimitFen !== undefined) {
-      const start = new Date(now());
-      start.setHours(0, 0, 0, 0);
-      const spent = await deps.ledger.call<number>('video.confirmedSince', { since: start.getTime() });
-      if (spent + expectedAmountFen > s.dailyLimitFen) throw new Error('VIDEO_DAILY_LIMIT_EXCEEDED');
-    }
     const result = await deps.ledger.call('video.confirm', {
       quoteId: q.id,
       projectId: scope.projectId,

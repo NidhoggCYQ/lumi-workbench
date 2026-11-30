@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS events(sequence INTEGER PRIMARY KEY AUTOINCREMENT,eve
 if(db.prepare("SELECT value FROM meta WHERE key='schema'").pluck().get()!=='1')throw new Error('SCHEMA_RECOVERY_REQUIRED');
 const workspaceExecute=workspaceCommands(db);
 const aiExecute=aiCommands(db);
-const videoExecute=productionCommands(db);
+const videoExecute = productionCommands(db, workspaceExecute);
 const plans=productionPlans(db);
 function row(sql:string,...params:unknown[]):Row|undefined{return db.prepare(sql).get(...params) as Row|undefined;}
 function all(sql:string,...params:unknown[]):Row[]{return db.prepare(sql).all(...params) as Row[];}

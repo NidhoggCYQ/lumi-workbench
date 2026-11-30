@@ -15,7 +15,7 @@ type Params = Record<string, any>;
  * UNKNOWN is terminal for automation: it may already be charged and is never resent.
  * On worker start, any SENDING job becomes UNKNOWN (the process died mid-request).
  */
-export function productionCommands(db: Database.Database) {
+export function productionCommands(db: Database.Database, workspace: ReturnType<typeof import('./workspace.js').workspaceCommands>) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS video_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -106,6 +106,10 @@ export function productionCommands(db: Database.Database) {
     if (!row) throw new Error('VIDEO_QUOTE_NOT_FOUND');
     return { ...row, items: JSON.parse(row.itemsJson) } as Params;
   };
+  const getSettings = () => {
+    const row = db.prepare('SELECT json FROM video_settings WHERE id = 1').get() as { json: string } | undefined;
+    return row ? JSON.parse(row.json) : {};
+  };
   const transition = (id: string, from: string[], set: Params) => {
     const current = job(id);
     if (!from.includes(current.state)) throw new Error('VIDEO_JOB_STATE_CONFLICT');
@@ -120,10 +124,8 @@ export function productionCommands(db: Database.Database) {
 
   return function execute(method: string, p: Params): unknown {
     switch (method) {
-      case 'video.getSettings': {
-        const row = db.prepare('SELECT json FROM video_settings WHERE id = 1').get() as { json: string } | undefined;
-        return row ? JSON.parse(row.json) : {};
-      }
+      case 'video.getSettings':
+        return getSettings();
       case 'video.saveSettings':
         db.prepare(
           'INSERT INTO video_settings (id, json, updatedAt) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updatedAt = excluded.updatedAt',
@@ -164,6 +166,14 @@ export function productionCommands(db: Database.Database) {
           });
           const amountFen = items.reduce((sum: number, it: Params) => sum + it.amountFen, 0);
           if (amountFen !== p.expectedAmountFen) throw new Error('VIDEO_CONFIRM_AMOUNT_MISMATCH');
+          const { dailyLimitFen } = getSettings();
+          if (dailyLimitFen !== undefined) {
+            const start = new Date(p.now);
+            start.setHours(0, 0, 0, 0);
+            const spent = db.prepare('SELECT COALESCE(SUM(amountFen), 0) FROM video_confirmations WHERE createdAt >= ?')
+              .pluck().get(start.getTime()) as number;
+            if (spent + amountFen > dailyLimitFen) throw new Error('VIDEO_DAILY_LIMIT_EXCEEDED');
+          }
           const confirmationId = randomUUID();
           db.prepare(
             'INSERT INTO video_confirmations (id, quoteId, userMessageId, userText, itemNumbers, amountFen, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -184,17 +194,18 @@ export function productionCommands(db: Database.Database) {
           };
         }).immediate();
 
-      case 'video.confirmedSince': {
-        const row = db.prepare('SELECT COALESCE(SUM(amountFen), 0) AS n FROM video_confirmations WHERE createdAt >= ?').get(p.since) as { n: number };
-        return row.n;
-      }
-      case 'video.mcpSession': {
-        // One ledger chat per external AI session, so its quotes and jobs appear in the app.
-        return db.prepare('SELECT * FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey) ?? null;
-      }
-      case 'video.saveMcpSession':
-        db.prepare('INSERT OR IGNORE INTO mcp_sessions (sessionKey, client, projectId, chatId, createdAt) VALUES (?, ?, ?, ?, ?)').run(p.sessionKey, p.client, p.projectId, p.chatId, Date.now());
-        return db.prepare('SELECT * FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey);
+      case 'video.openMcpSession':
+        return db.transaction(() => {
+          const existing = db.prepare('SELECT projectId, chatId FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey);
+          if (existing) return existing;
+          const { projects } = workspace('workspace.summary', {}) as { projects: { id: string; name: string }[] };
+          const target = projects.find((project) => project.id === p.project || project.name === p.project) ?? projects[0];
+          if (!target) throw new Error('PROJECT_NOT_FOUND');
+          const chat = workspace('workspace.newChat', { projectId: target.id, title: p.client + ' · 外部 AI' }) as { id: string };
+          db.prepare('INSERT INTO mcp_sessions (sessionKey, client, projectId, chatId, createdAt) VALUES (?, ?, ?, ?, ?)')
+            .run(p.sessionKey, p.client, target.id, chat.id, Date.now());
+          return { projectId: target.id, chatId: chat.id };
+        }).immediate();
       case 'video.jobsByState':
         return db.prepare(`SELECT * FROM video_jobs WHERE state IN (${(p.states as string[]).map(() => '?').join(',')}) ORDER BY createdAt`).all(...p.states);
       case 'video.listJobs':

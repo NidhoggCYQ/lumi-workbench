@@ -86,7 +86,7 @@ async function setAiKey(input: any): Promise<unknown> {
   return (await call('aiSettings')).keys;
 }
 async function start(){
- await app.whenReady();session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));session.defaultSession.setPermissionCheckHandler(()=>false);
+ await app.whenReady();
  session.defaultSession.webRequest.onBeforeRequest((details,cb)=>{const u=new URL(details.url);
   let permitted=['devtools:','data:','blob:'].includes(u.protocol);
   if(u.protocol==='file:'){
@@ -105,6 +105,13 @@ async function start(){
  mcpPipe=startMcpPipe(profile,call);
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
+ session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) => {
+  done(permission === 'clipboard-sanitized-write' && contents === win.webContents
+    && details.isMainFrame && details.requestingUrl === indexURL);
+ });
+ session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+  permission === 'clipboard-sanitized-write' && contents === win.webContents
+    && details.isMainFrame === true && details.requestingUrl === indexURL);
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
  const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs','revealVideo','externalAccess']);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{

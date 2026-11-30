@@ -154,6 +154,18 @@ button.ghost { border-color: transparent; background: transparent; color: rgb(va
 .settings-card .setting-row + .setting-row { border-top: 1px solid rgb(var(--dsw-border)); }
 .settings-card .setting-row p { font-size: 12px; color: rgb(var(--dsw-text-3)); }
 .settings-card .path-setting code { font-size: 12px; color: rgb(var(--dsw-text-2)); text-align: right; overflow-wrap: anywhere; }
+.settings-card .external-command > div {
+  min-width: 0;
+}
+.settings-card .external-command pre {
+  margin: 6px 0 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.settings-card .external-command button {
+  flex-shrink: 0;
+}
 
 .billing-page { display: flex; flex-direction: column; gap: 16px; max-width: 1080px; }
 .page-top { display: flex; align-items: center; gap: 20px; }
