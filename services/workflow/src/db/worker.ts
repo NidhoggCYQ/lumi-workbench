@@ -5,6 +5,7 @@ import {parentPort,workerData} from 'node:worker_threads';
 import Database from 'better-sqlite3';
 import {acquireOwner} from './owner.js';
 import {workspaceCommands} from './workspace.js';
+import {aiCommands} from './ai.js';
 import {randomUUID} from 'node:crypto';
 import {Review,Quote} from '../../../../packages/contracts/src/command.js';
 import {reviewHash,quoteHash,approvalHash,verifyProof,hash} from '../../../../packages/domain/src/hash.js';
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS events(sequence INTEGER PRIMARY KEY AUTOINCREMENT,eve
 `);
 if(db.prepare("SELECT value FROM meta WHERE key='schema'").pluck().get()!=='1')throw new Error('SCHEMA_RECOVERY_REQUIRED');
 const workspaceExecute=workspaceCommands(db);
+const aiExecute=aiCommands(db);
 const plans=productionPlans(db);
 function row(sql:string,...params:unknown[]):Row|undefined{return db.prepare(sql).get(...params) as Row|undefined;}
 function all(sql:string,...params:unknown[]):Row[]{return db.prepare(sql).all(...params) as Row[];}
@@ -64,6 +66,7 @@ function execute(method:string,p:Row):unknown {
     return {...chat,productionPlans:plans.list(chat)};
   }
   if(method.startsWith('workspace.'))return workspaceExecute(method,p);
+  if(method.startsWith('ai.'))return aiExecute(method,p);
   switch(method){
     case 'create':return txn(()=>{
       const r=Review.parse(p.review);const existing=row('SELECT * FROM origins WHERE projectId=? AND sourceEventId=?',r.projectId,p.sourceEventId);

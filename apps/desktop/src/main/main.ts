@@ -1,6 +1,6 @@
-import {app,BrowserWindow,ipcMain,dialog,session} from 'electron';
+import {app,BrowserWindow,ipcMain,dialog,session,safeStorage} from 'electron';
 import {fork,type ChildProcess} from 'node:child_process';import path from 'node:path';
-import {readFileSync,mkdirSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
+import {readFileSync,mkdirSync,writeFileSync,existsSync,renameSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';import {signProof} from '../../../../packages/domain/src/hash.js';
 const source=process.env.LUMI_SOURCE_ROOT;if(!source)throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
 const cfg=JSON.parse(readFileSync(path.join(source,'.local/dev-paths.json'),'utf8')) as {cacheRoot:string;node:string};
@@ -10,6 +10,57 @@ if(!app.requestSingleInstanceLock())app.exit(0);
 const approvalKey=randomBytes(32).toString('hex');let worker:ChildProcess,win:BrowserWindow,closing=false;
 const pending=new Map<string,{resolve:(v:any)=>void;reject:(e:Error)=>void}>();
 function call(method:string,params:unknown={}):Promise<any>{return new Promise((resolve,reject)=>{const id=randomUUID();pending.set(id,{resolve,reject});worker.send({id,method,params});});}
+
+// ---- Conversation-model API keys --------------------------------------------------------
+// Encrypted with Electron safeStorage (Windows DPAPI, current user) in this profile only.
+// The renderer can set or remove a key but never read it back; the decrypted keys are pushed
+// to the workflow service, which is the only process that calls model providers.
+const AI_PROVIDERS = ['deepseek', 'qwen', 'kimi', 'glm', 'claude', 'gpt', 'gemini', 'custom'];
+const keyFile = path.join(profile, 'secrets', 'ai-keys.json');
+
+function readKeyStore(): Record<string, string> {
+  if (!existsSync(keyFile)) return {};
+  const stored = JSON.parse(readFileSync(keyFile, 'utf8')) as Record<string, string>;
+  const keys: Record<string, string> = {};
+  for (const [provider, cipher] of Object.entries(stored)) {
+    if (!AI_PROVIDERS.includes(provider)) continue;
+    try {
+      keys[provider] = safeStorage.decryptString(Buffer.from(cipher, 'base64'));
+    } catch {
+      // Unreadable (e.g. copied from another Windows user): treat as not stored.
+    }
+  }
+  return keys;
+}
+
+function writeKeyStore(keys: Record<string, string>): void {
+  const stored: Record<string, string> = {};
+  for (const [provider, key] of Object.entries(keys)) {
+    stored[provider] = safeStorage.encryptString(key).toString('base64');
+  }
+  mkdirSync(path.dirname(keyFile), { recursive: true });
+  const temp = keyFile + '.tmp';
+  writeFileSync(temp, JSON.stringify(stored));
+  renameSync(temp, keyFile);
+}
+
+async function pushKeys(): Promise<void> {
+  await call('setSecrets', { aiKeys: safeStorage.isEncryptionAvailable() ? readKeyStore() : {} });
+}
+
+async function setAiKey(input: any): Promise<unknown> {
+  const provider = String(input?.provider ?? '');
+  const key = typeof input?.key === 'string' ? input.key.trim() : '';
+  if (!AI_PROVIDERS.includes(provider)) throw new Error('AI_PROVIDER_UNKNOWN');
+  if (key.length > 400 || /\s/.test(key)) throw new Error('AI_KEY_FORMAT_INVALID');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('SECURE_STORAGE_UNAVAILABLE');
+  const keys = readKeyStore();
+  if (key) keys[provider] = key;
+  else delete keys[provider];
+  writeKeyStore(keys);
+  await pushKeys();
+  return (await call('aiSettings')).keys;
+}
 async function start(){
  await app.whenReady();session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));session.defaultSession.setPermissionCheckHandler(()=>false);
  session.defaultSession.webRequest.onBeforeRequest((details,cb)=>{const u=new URL(details.url);
@@ -24,14 +75,21 @@ async function start(){
  worker.on('message',(m:any)=>{const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(new Error(m.error)):p.resolve(m.result);});
  worker.on('exit',()=>{for(const p of pending.values())p.reject(new Error('WORKFLOW_PROCESS_EXITED'));pending.clear();});
  await call('init',{home:path.join(profile,'workflow'),source,cacheRoot:cfg.cacheRoot,approvalKey});
+ await pushKeys();
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
- const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths']);let approvalBusy=false;
+ const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage']);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
   if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
   if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');
   if(method==='paths')return {source,cache:cfg.cacheRoot,profile,production:false};
+  if(method==='setAiKey')return setAiKey(p);
+  if(method==='saveAiSettings'){
+   const result=await call('saveAiSettings',p);
+   if(result.keysCleared?.length){const keys=readKeyStore();for(const provider of result.keysCleared)delete keys[provider];writeKeyStore(keys);await pushKeys();}
+   return result;
+  }
   if(method==='approveDemo'){
    if(process.env.LUMI_BACKGROUND_TEST==='1')throw new Error('NATIVE_UI_REQUIRES_FOREGROUND_VALIDATION');
    if(approvalBusy)throw new Error('APPROVAL_DIALOG_BUSY');approvalBusy=true;

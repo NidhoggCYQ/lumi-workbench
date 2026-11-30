@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import { samplePlan, sampleRequest } from './sample-plan.mjs';
 const req=createRequire(process.env.LUMI_DSH_DEPENDENCY_ANCHOR);
 const {LlmAdapter}=await import(pathToFileURL(req.resolve('@deepseek-ai/dsh-llm')).href);
-class LocalModel extends LlmAdapter {
+export class LocalModel extends LlmAdapter {
  async resolveModel(provider,model){return {provider,id:model,name:model,contextWindow:32000};}
  async *stream(options){
   const userMessages=options.messages.filter(m=>m.role==='user' && m.source?.kind!=='runtime-context' && !m.content?.some(b=>b.type==='text' && b.text.startsWith('<system-reminder>')));

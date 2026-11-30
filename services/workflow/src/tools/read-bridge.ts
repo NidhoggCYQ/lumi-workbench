@@ -98,6 +98,8 @@ export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLi
   }
   return {
     bind,
+    /** The project/chat a session is currently running a turn for (used to attribute model usage). */
+    scopeOf: (sessionId: string): ActiveToolScope | undefined => active.get(sessionId),
     dispatch: (input: unknown) => {
       const parsed = Request.safeParse(input);
       if (!parsed.success) return Promise.reject(new Error('TOOL_REQUEST_DENIED'));

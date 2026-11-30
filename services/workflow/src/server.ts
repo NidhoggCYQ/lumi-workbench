@@ -16,6 +16,9 @@ import type { Review } from '../../../packages/contracts/src/command.js';
 import { ProjectInput, NewChatInput, ChatScope, ChatInput, DraftInput, BatchScope, BindBatchInput, DemoDraftInput } from '../../../packages/contracts/src/workspace.js';
 import { readBridge } from './tools/read-bridge.js';
 import { materialLibrary } from './materials.js';
+import { completeChat, listModels, type RoutedRequest } from './ai/openai-compatible.js';
+import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
+import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 
 let ledger: Ledger;
 let fake: FakeVideoServer;
@@ -52,6 +55,69 @@ const busy = new Set<string>();
 let simulationDispatching = false;
 const sessions = new Map<string, any>();
 
+// Conversation-model API keys, decrypted by the Electron main process and pushed here with
+// 'setSecrets'. Kept only in memory; never written to the ledger, logs, or the DSH process.
+let aiKeys = new Map<AiProviderId, string>();
+
+function maskKey(key: string): string {
+  return key.length <= 8 ? '••••' : key.slice(0, 3) + '••••' + key.slice(-4);
+}
+
+function keyStatus(): AiKeyStatus[] {
+  return AiProviderId.options.map((provider) => {
+    const key = aiKeys.get(provider);
+    return { provider, stored: Boolean(key), masked: key ? maskKey(key) : null };
+  });
+}
+
+const AI_ERROR_TEXT: Record<string, string> = {
+  AI_KEY_MISSING: '还没有填写这个模型的 Key，请到“设置 · 模型与 Key”填写。',
+  AI_KEY_INVALID: 'Key 无效或已过期，请到“设置 · 模型与 Key”检查。',
+  AI_BALANCE_INSUFFICIENT: '模型账户余额不足，请到模型厂商控制台充值。',
+  AI_PERMISSION_DENIED: '这个 Key 没有调用该模型的权限。',
+  AI_MODEL_OR_ENDPOINT_NOT_FOUND: '找不到该模型或接口地址，请检查设置里的模型名称和地址。',
+  AI_RATE_LIMITED: '模型调用太频繁，被厂商限流了，请稍后再试。',
+  AI_PROVIDER_UNAVAILABLE: '模型厂商服务暂时不可用，请稍后再试。',
+  AI_TIMEOUT: '模型长时间没有返回，已停止等待。可以重新发送这条消息。',
+  AI_NETWORK_UNREACHABLE: '连不上模型服务，请检查网络。',
+};
+
+/**
+ * Handles one conversation-model call forwarded from DSH. With no real model selected the
+ * offline demo model answers (this is also what the automated tests use).
+ */
+async function modelCall(input: { sessionId?: string | null; request: RoutedRequest }) {
+  const settings = await ledger.call<AiSettings>('ai.getSettings');
+  const provider = settings.activeProvider;
+  if (!provider) return { mode: 'offline' };
+  const config = settings.providers[provider];
+  const apiKey = aiKeys.get(provider);
+  let code: string;
+  if (!config || !apiKey) {
+    code = 'AI_KEY_MISSING';
+  } else {
+    const scope = input.sessionId ? tools.scopeOf(input.sessionId) : undefined;
+    try {
+      const reply = await completeChat({ baseUrl: config.baseUrl, model: config.model, apiKey }, input.request);
+      await ledger.call('ai.recordUsage', {
+        provider,
+        model: config.model,
+        projectId: scope?.projectId ?? null,
+        chatId: scope?.id ?? null,
+        inputTokens: reply.usage.inputTokens,
+        outputTokens: reply.usage.outputTokens,
+        at: Date.now(),
+      });
+      return { mode: 'remote', ...reply };
+    } catch (error) {
+      code = error instanceof Error ? error.message : 'AI_UNKNOWN_ERROR';
+    }
+  }
+  // Shown to the user as the assistant reply; nothing was generated or charged for video.
+  const text = '【模型调用失败】' + (AI_ERROR_TEXT[code] ?? '错误代码 ' + code + '。');
+  return { mode: 'remote', text, toolCalls: [], finish: 'stop', usage: { inputTokens: 0, outputTokens: 0 } };
+}
+
 // Concurrent conversations share one owned SDK process. Failed startup cannot
 // accidentally spawn an additional runtime alongside another in-flight startup.
 async function engine() {
@@ -63,6 +129,7 @@ async function engine() {
         dependencyRoot: path.join(config.cacheRoot, 'dsh-runtime'),
         home: path.join(config.home, 'dsh'), workspace: path.join(config.home, 'workspace'),
         onToolRead: (request: unknown) => tools.dispatch(request),
+        onModelCall: (request: any) => modelCall(request),
       });
       return harness;
     })();
@@ -119,6 +186,47 @@ async function execute(method: string, input: any) {
     case 'getChat': return ledger.call('workspace.getChat', ChatScope.parse(input));
     case 'saveDraft': return ledger.call('workspace.saveDraft', DraftInput.parse(input));
     case 'bindBatch': return ledger.call('workspace.bindBatch', BindBatchInput.parse(input));
+    case 'setSecrets': {
+      // Sent only by the Electron main process (not reachable from the renderer allow-list).
+      const next = new Map<AiProviderId, string>();
+      for (const [provider, key] of Object.entries((input?.aiKeys ?? {}) as Record<string, unknown>)) {
+        if (typeof key === 'string' && key) next.set(AiProviderId.parse(provider), key);
+      }
+      aiKeys = next;
+      return { providers: [...next.keys()] };
+    }
+    case 'aiSettings':
+      return { settings: await ledger.call('ai.getSettings'), presets: AI_PRESETS, keys: keyStatus() };
+    case 'saveAiSettings': {
+      const next = SaveAiSettingsInput.parse(input);
+      const previous = await ledger.call<AiSettings>('ai.getSettings');
+      // A key is bound to the endpoint it was entered for: changing the address drops the key.
+      const keysCleared = AiProviderId.options.filter((provider) => {
+        const before = previous.providers[provider]?.baseUrl;
+        const after = next.providers[provider]?.baseUrl;
+        return aiKeys.has(provider) && before !== undefined && before !== after;
+      });
+      for (const provider of keysCleared) aiKeys.delete(provider);
+      const settings = await ledger.call('ai.saveSettings', { settings: next });
+      return { settings, keysCleared, keys: keyStatus() };
+    }
+    case 'aiTest': {
+      const { provider } = AiProviderRef.parse(input);
+      const settings = await ledger.call<AiSettings>('ai.getSettings');
+      const config = settings.providers[provider];
+      const apiKey = aiKeys.get(provider);
+      if (!config) return { ok: false, code: 'AI_PROVIDER_NOT_CONFIGURED' };
+      if (!apiKey) return { ok: false, code: 'AI_KEY_MISSING', message: AI_ERROR_TEXT.AI_KEY_MISSING };
+      try {
+        const models = await listModels({ baseUrl: config.baseUrl, apiKey });
+        return { ok: true, models, modelListed: models.includes(config.model) };
+      } catch (error) {
+        const code = error instanceof Error ? error.message : 'AI_UNKNOWN_ERROR';
+        return { ok: false, code, message: AI_ERROR_TEXT[code] ?? code };
+      }
+    }
+    case 'aiUsage':
+      return ledger.call('ai.usageSummary', { since: Number.isSafeInteger(input?.since) ? input.since : 0 });
     case 'materials': return library.list();
     case 'material': return library.get(input.id);
     case 'chat': {

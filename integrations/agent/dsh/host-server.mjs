@@ -17,6 +17,8 @@ export function apply(ctx) {
   ctx.provide('sdkSessionActivation', { ready: true });
   ctx.provide('lumiBusinessHost', {
     read: (params, signal) => transport.request('lumi/tool.read', params, AbortSignal.any([lifetime.signal, signal])),
+    // Conversation-model calls leave this network-less process only through the host channel.
+    model: (params, signal) => transport.request('lumi/llm.complete', params, signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal),
   });
   let exiting;
   transport.onRequest(async (method, params) => {
