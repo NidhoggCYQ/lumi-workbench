@@ -61,13 +61,6 @@
   --dsw-idle-soft: 38 40 46;
 }
 
-.lumi-canvas-theme {
-  --lumi-canvas: #141416;
-  --lumi-canvas-node: #1e1e22;
-  --lumi-canvas-border: #2e2e34;
-  --lumi-canvas-brand: #6e56cf;
-}
-
 * {
   box-sizing: border-box;
 }

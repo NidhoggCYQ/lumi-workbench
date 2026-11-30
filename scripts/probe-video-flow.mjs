@@ -75,13 +75,23 @@ try {
   await expect(page.getByRole('status').filter({ hasText: '已设为当前对话模型' })).toBeVisible();
   await page.getByRole('button', { name: /自定义/ }).click();
   await page.getByRole('button', { name: /阿里云百炼 · 万相 Wan/ }).click();
+  const workspaceId = page.getByLabel('百炼业务空间 ID');
+  const concurrency = page.getByLabel('阿里云百炼 · 万相 Wan 并发上限');
+  await workspaceId.fill('ws-probe');
+  await concurrency.fill('40');
   await page.getByLabel('阿里云百炼 · 万相 Wan API Key').fill(videoKey);
   await page.getByRole('button', { name: '保存 Key' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Key 已加密保存' })).toBeVisible();
-  await page.getByLabel('百炼业务空间 ID').fill('ws-probe');
-  await page.getByRole('button', { name: '保存', exact: true }).first().click();
+  await expect(workspaceId).toHaveValue('ws-probe');
+  await expect(concurrency).toHaveValue('40');
+  await page.getByRole('button', { name: '保存设置', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: '同时生成上限须填写 1 到 10 之间的整数' })).toBeVisible();
+  expect((await rpc('videoSettings')).settings.concurrency?.wan).toBeUndefined();
+  await concurrency.fill('3');
+  await page.getByRole('button', { name: '保存设置', exact: true }).click();
   await expect(page.getByText('可以生成')).toBeVisible();
   const settings = (await rpc('videoSettings')).settings;
+  expect(settings.concurrency.wan).toBe(3);
   await rpc('saveVideoSettings', {
     ...settings,
     wan: { ...settings.wan, baseUrl: platforms.origin + '/wan/api/v1' },

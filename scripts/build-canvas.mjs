@@ -27,7 +27,7 @@ mkdirSync(path.join(buildRoot, 'canvas'), { recursive: true });
 const output = run(['node_modules/vite/bin/vite.js', 'build', '--config', 'vite.lumi.config.ts'], {
   ...devEnv(),
   LUMI_CANVAS_BUILD_DIR: path.join(buildRoot, 'canvas'),
-  LUMI_CANVAS_TOKENS: path.join(root, 'packages/ui/src/tokens.css'),
+  LUMI_CANVAS_TOKENS: path.join(root, 'packages/ui/src/canvas-tokens.css'),
 });
 writeFileSync(path.join(evidenceRoot, 'canvas-embed-build.log'), output);
 console.log('Actual BeatDesign Canvas component built for isolated embedding.');

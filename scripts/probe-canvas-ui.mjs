@@ -37,6 +37,33 @@ const currentView = async () => ({
 });
 const state = async () => rpc('mediaInspect', await currentView());
 const prompt = () => frame.locator('textarea').first();
+const buttonContrast = (button) =>
+  button.evaluate((element) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d');
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) {
+      layers.unshift(getComputedStyle(node).backgroundColor);
+    }
+    const paint = (color) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    };
+    const luminance = () => {
+      const rgba = context.getImageData(0, 0, 1, 1).data;
+      return [0.2126, 0.7152, 0.0722].reduce((total, weight, index) => {
+        const channel = rgba[index] / 255;
+        return total + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    };
+    paint('white');
+    layers.forEach(paint);
+    const background = luminance();
+    paint(getComputedStyle(element).color);
+    const foreground = luminance();
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
 try {
   await attach();
   await page.getByRole('button', { name: '新建会话', exact: true }).click();
@@ -46,6 +73,15 @@ try {
   await openCanvas();
   expect(await frame.locator('img').evaluateAll((nodes) => nodes.every((n) => n.complete && n.naturalWidth > 0))).toBe(true);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'canvas-integrated-empty.png') });
+  await frame.locator('.react-flow__pane').click({ button: 'right', position: { x: 190, y: 180 } });
+  for (const name of ['生成节点', '图片生成卡', '视频生成卡', '缩小画布', '100%']) {
+    const button = frame.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
+    await expect.poll(() => buttonContrast(button), { message: name }).toBeGreaterThanOrEqual(4.5);
+  }
+  await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'canvas-readable-controls.png') });
+  await frame.locator('.lumi-canvas-bar strong').click();
+  checks.push('Left tools, the quick-create menu and bottom zoom controls meet 4.5:1 contrast');
   await frame.getByRole('button', { name: '生成节点', exact: true }).click();
   await expect.poll(async () => (await state()).snapshot.cards.length).toBe(1);
   await frame.locator('.react-flow__node').first().click();

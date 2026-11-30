@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { Ledger } from '../db/client.js';
 import { VideoJobId, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
 import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
+import { VIDEO_CONCURRENCY } from '../../../../packages/contracts/src/video-settings.js';
 import {
   VIDEO_MODELS,
   VIDEO_PRICE_TABLE_VERSION,
@@ -48,6 +49,7 @@ const LoopbackOrHttps = z
   }, 'VIDEO_ENDPOINT_MUST_BE_HTTPS');
 
 const PriceTable = z.record(z.string(), z.partialRecord(z.enum(['480p', '720p', '1080p']), z.number().min(0).max(1000).nullable()));
+const ConcurrencyLimit = z.number().int().min(VIDEO_CONCURRENCY.min).max(VIDEO_CONCURRENCY.max).optional();
 
 export const VideoSettings = z.strictObject({
   seedance: z
@@ -65,9 +67,7 @@ export const VideoSettings = z.strictObject({
     })
     .optional(),
   prices: PriceTable.optional(),
-  concurrency: z
-    .strictObject({ seedance: z.number().int().min(1).max(10).optional(), wan: z.number().int().min(1).max(10).optional() })
-    .optional(),
+  concurrency: z.strictObject({ seedance: ConcurrencyLimit, wan: ConcurrencyLimit }).optional(),
   videoRoot: z.string().min(3).max(260).optional(),
   /** How often accepted tasks are queried (default 15 s, as the Wan docs recommend). */
   pollIntervalMs: z.number().int().min(0).max(600000).optional(),
@@ -487,7 +487,7 @@ export function productionService(deps: ProductionDeps) {
         : await deps.ledger.call<any[]>('video.jobsByState', { states: ['APPROVED'] });
       for (const channel of ['seedance', 'wan'] as const) {
         // UNKNOWN jobs keep their concurrency slot: they may be running on the platform.
-        const limit = s.concurrency?.[channel] ?? 3;
+        const limit = s.concurrency?.[channel] ?? VIDEO_CONCURRENCY.default;
         let used = active.filter((job) => job.channel === channel).length;
         for (const job of approved.filter((j) => j.channel === channel)) {
           if (used >= limit) break;

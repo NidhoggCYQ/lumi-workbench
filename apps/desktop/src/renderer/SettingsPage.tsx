@@ -347,6 +347,7 @@ function ExternalSection() {
             <div className="setting-row external-command" key={client}>
               <div>
                 <strong>{client}</strong>
+                {client === 'Codex' && <p>在本机 PowerShell 运行下面的命令，再重启 Codex 桌面端并打开本地对话。</p>}
                 {client === 'Gemini CLI' && (
                   <p>
                     将下面的配置加到 <code>~/.gemini/settings.json</code> 的 <code>mcpServers</code> 中。

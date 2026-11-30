@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { VIDEO_CONCURRENCY } from '../../../../packages/contracts/src/video-settings.js';
 import { Icon } from './ui.js';
 
 type Channel = 'seedance' | 'wan';
@@ -97,6 +98,16 @@ export function VideoChannels() {
   const saveChannel = (channel: Channel) =>
     run(async () => {
       if (!view) return '';
+      const concurrencyText = concurrency.trim();
+      const concurrencyValue = concurrencyText ? Number(concurrencyText) : undefined;
+      if (
+        concurrencyValue !== undefined &&
+        (!/^\d+$/.test(concurrencyText) ||
+          concurrencyValue < VIDEO_CONCURRENCY.min ||
+          concurrencyValue > VIDEO_CONCURRENCY.max)
+      ) {
+        throw new Error(`同时生成上限须填写 ${VIDEO_CONCURRENCY.min} 到 ${VIDEO_CONCURRENCY.max} 之间的整数。`);
+      }
       const s = view.settings;
       const pricesOut: Record<string, Partial<Record<Resolution, number | null>>> = { ...(s.prices ?? {}) };
       const upstreamOut: Record<string, string> = {};
@@ -110,14 +121,13 @@ export function VideoChannels() {
         const id = upstream[model.id]?.trim();
         if (id && id !== model.upstreamModel) upstreamOut[model.id] = id;
       }
-      const conc = concurrency.trim() ? Number(concurrency) : undefined;
       const next = {
         ...s,
         prices: pricesOut,
         ...(channel === 'seedance'
           ? { seedance: { ...(s.seedance ?? {}), upstream: upstreamOut } }
           : { wan: { ...(s.wan ?? {}), ...(workspaceId.trim() ? { workspaceId: workspaceId.trim() } : {}), upstream: upstreamOut } }),
-        ...(conc ? { concurrency: { ...(s.concurrency ?? {}), [channel]: conc } } : {}),
+        ...(concurrencyValue === undefined ? {} : { concurrency: { ...(s.concurrency ?? {}), [channel]: concurrencyValue } }),
       };
       await window.lumi.call('saveVideoSettings', next);
       await load();
@@ -125,9 +135,9 @@ export function VideoChannels() {
     });
   const saveKey = (channel: Channel, key: string) =>
     run(async () => {
-      await window.lumi.call('setVideoKey', { channel, key });
+      const keys = (await window.lumi.call('setVideoKey', { channel, key })) as View['keys'];
+      setView((current) => (current ? { ...current, keys } : current));
       setKeyText('');
-      await load();
       return key ? 'Key 已加密保存在本机。' : 'Key 已删除。';
     });
   const saveRoot = () =>
@@ -173,6 +183,7 @@ export function VideoChannels() {
                   setOpen(isOpen ? null : channel.id);
                   setMessage(null);
                   setKeyText('');
+                  setConcurrency('');
                 }}
               >
                 <span className="plogo" style={{ background: channel.color }}>
@@ -228,13 +239,15 @@ export function VideoChannels() {
                       </label>
                     )}
                     <label>
-                      <span>同时生成上限（默认 3）</span>
+                      <span>
+                        同时生成上限（{VIDEO_CONCURRENCY.min}–{VIDEO_CONCURRENCY.max}，默认 {VIDEO_CONCURRENCY.default}）
+                      </span>
                       <input
                         aria-label={channel.name + ' 并发上限'}
                         inputMode="numeric"
                         value={concurrency}
                         onChange={(e) => setConcurrency(e.target.value)}
-                        placeholder={String(view.settings.concurrency?.[channel.id] ?? 3)}
+                        placeholder={String(view.settings.concurrency?.[channel.id] ?? VIDEO_CONCURRENCY.default)}
                       />
                     </label>
                   </div>
@@ -290,7 +303,7 @@ export function VideoChannels() {
                   )}
                   <div className="editor-actions">
                     <button className="primary" disabled={busy} onClick={() => void saveChannel(channel.id)}>
-                      保存
+                      保存设置
                     </button>
                   </div>
                   <p className="help-text">
