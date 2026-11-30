@@ -262,6 +262,14 @@ async function execute(method: string, input: any) {
       return quality.next();
     case 'videoQcFinish':
       return quality.finish(input);
+    case 'videoSetTitle':
+      return production.setTitle(input);
+    case 'videoSetCover':
+      return production.setCover(input);
+    case 'videoCoverNext':
+      return ledger.call('video.coverPending');
+    case 'videoCoverFinish':
+      return quality.finishCover(input);
     case 'videoTick':
       await production.tick();
       return { ok: true };

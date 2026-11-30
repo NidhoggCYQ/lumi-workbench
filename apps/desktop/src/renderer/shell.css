@@ -260,6 +260,31 @@ button.ghost { border-color: transparent; background: transparent; color: rgb(va
   flex-wrap: wrap;
   gap: 8px;
 }
+.video-publishing {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.video-publishing-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.publishing-cover {
+  max-width: min(100%, 144px);
+  max-height: 144px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.publishing-sheet {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 8px 0;
+  object-fit: contain;
+  object-position: left top;
+}
 .cell-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .cell-title .text-button { justify-content: flex-start; width: max-content; font-size: 12px; gap: 4px; }
 .price-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }

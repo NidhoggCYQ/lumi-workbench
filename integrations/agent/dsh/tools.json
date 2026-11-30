@@ -557,5 +557,31 @@
       "required": ["jobId"],
       "properties": { "jobId": { "type": "string", "format": "uuid" } }
     }
+  },
+  {
+    "name": "lumi_video_title_set",
+    "description": "为当前会话已存盘的成片建议发布标题。人工定稿会保留。",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId", "title"],
+      "properties": {
+        "jobId": { "type": "string", "format": "uuid" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 }
+      }
+    }
+  },
+  {
+    "name": "lumi_video_cover_set",
+    "description": "为当前会话已存盘的成片选择封面秒数。优先使用两个角色都完整露出的画面。",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId", "second"],
+      "properties": {
+        "jobId": { "type": "string", "format": "uuid" },
+        "second": { "type": "number", "minimum": 0, "maximum": 120 }
+      }
+    }
   }
 ]

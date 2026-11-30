@@ -1,11 +1,13 @@
 import { BrowserWindow, ipcMain } from 'electron';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { VideoCutScan, type VideoTechnical } from '../../../../packages/contracts/src/video-qc.js';
 
 const RECEIVE = 'lumi:qc-result';
 type PendingQuality = { id: string; technical: VideoTechnical } | null;
+type PendingCover = { id: string; filePath: string; second: number } | null;
 type Call = (method: string, params?: unknown) => Promise<any>;
 
 export function runVideoQuality(build: string, profile: string, call: Call) {
@@ -15,7 +17,7 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
   let busy = false;
   let stopped = false;
 
-  async function scan(jobId: string) {
+  async function scan(jobId: string, second?: number) {
     const win = new BrowserWindow({
       show: false,
       skipTaskbar: true,
@@ -50,7 +52,7 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
         cancel = cleanup;
         ipcMain.on(RECEIVE, onResult);
         win.once('closed', fail);
-        win.webContents.send('lumi:qc-source', 'lumi-media://job/' + jobId);
+        win.webContents.send('lumi:qc-source', { url: 'lumi-media://job/' + jobId, second });
       });
     } finally {
       cancel?.();
@@ -59,10 +61,32 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
     }
   }
 
+  async function makeCover(job: NonNullable<PendingCover>) {
+    try {
+      const raw = await scan(job.id, job.second);
+      if (stopped) return;
+      const mime = 'data:image/jpeg;base64,';
+      if (typeof raw !== 'string' || !raw.startsWith(mime) || raw.length > 16_000_000) throw new Error('VIDEO_COVER_INVALID_FRAME');
+      const file = path.join(path.dirname(job.filePath), path.parse(job.filePath).name + '.jpg');
+      const temp = path.join(path.dirname(file), '.cover-' + randomUUID());
+      try {
+        await writeFile(temp, Buffer.from(raw.slice(mime.length), 'base64'), { flag: 'wx' });
+        await link(temp, file);
+      } finally {
+        await rm(temp, { force: true });
+      }
+      await call('videoCoverFinish', { jobId: job.id, success: true });
+    } catch {
+      if (!stopped) await call('videoCoverFinish', { jobId: job.id, success: false });
+    }
+  }
+
   async function tick() {
     if (busy || stopped) return;
     busy = true;
     try {
+      const cover: PendingCover = await call('videoCoverNext');
+      if (cover && !stopped) await makeCover(cover);
       const job: PendingQuality = await call('videoQcNext');
       if (!job || stopped) return;
       try {

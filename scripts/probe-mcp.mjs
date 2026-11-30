@@ -134,9 +134,9 @@ try {
   const list = await request('tools/list');
   expect(list.result.tools.map((entry) => entry.name)).toEqual([
     'lumi_guide', 'lumi_projects', 'lumi_material_read', 'lumi_video_models',
-    'lumi_quote_create', 'lumi_quote_confirm', 'lumi_video_status', 'lumi_video_qc',
+    'lumi_quote_create', 'lumi_quote_confirm', 'lumi_video_status', 'lumi_video_qc', 'lumi_video_title_set', 'lumi_video_cover_set',
   ]);
-  checks.push('关闭时启动的接入脚本在工作台打开后能列出八个工具，管道拒绝错误令牌');
+  checks.push('关闭时启动的接入脚本在工作台打开后能列出全部工具，管道拒绝错误令牌');
 
   await rpc('setVideoKey', { channel: 'wan', key: fakeKey });
   await rpc('saveVideoSettings', {
@@ -201,6 +201,27 @@ try {
   expect(readFileSync(qc.result.contactSheet).subarray(1, 4).toString('ascii')).toBe('PNG');
   await expect(card).toContainText(withCut ? '检测到切镜 1 处' : '未发现切镜');
   checks.push('从外部报价到原话确认再到成片存盘，会话内能直接查看报价卡');
+
+  await tool('lumi_video_title_set', { jobId: job.id, title: 'AI 发布标题' });
+  await expect(card).toContainText('AI 发布标题');
+  await card.getByRole('button', { name: '编辑发布标题' }).click();
+  await card.getByRole('textbox', { name: '发布标题' }).fill('人工发布标题');
+  await card.getByRole('button', { name: '保存标题' }).click();
+  await expect(card).toContainText('人工发布标题');
+  expect(await tool('lumi_video_title_set', { jobId: job.id, title: '覆盖尝试' })).toMatchObject({
+    title: '人工发布标题', source: 'user',
+  });
+
+  await tool('lumi_video_cover_set', { jobId: job.id, second: 0 });
+  const coverFile = path.join(path.dirname(job.file), path.parse(job.file).name + '.jpg');
+  await expect.poll(() => existsSync(coverFile), { timeout: 20000 }).toBe(true);
+  const cover = readFileSync(coverFile);
+  expect(cover.subarray(0, 3).toString('hex')).toBe('ffd8ff');
+  await expect.poll(async () => card.getByAltText('成片封面').evaluate((img) => img.naturalWidth)).toBe(withCut ? 64 : 32);
+  const repeat = await request('tools/call', { name: 'lumi_video_cover_set', arguments: { jobId: job.id, second: 0 } });
+  expect(repeat.result).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('VIDEO_COVER_EXISTS_OR_PENDING') }] });
+  expect(readFileSync(coverFile).equals(cover)).toBe(true);
+  checks.push('标题保留人工定稿，封面与视频同名并保留首张 JPG');
 
   writeFileSync(path.join(evidenceRoot, 'mcp-probe.json'), JSON.stringify({
     passed: true, checks, platformCreates: platforms.creates.length, realVideoRequests: 0,

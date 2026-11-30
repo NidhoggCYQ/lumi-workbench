@@ -104,6 +104,11 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   const columns = new Set((db.prepare('PRAGMA table_info(video_jobs)').all() as { name: string }[]).map(({ name }) => name));
   if (!columns.has('qcState')) db.exec("ALTER TABLE video_jobs ADD COLUMN qcState TEXT NOT NULL DEFAULT 'PENDING'");
   if (!columns.has('qcJson')) db.exec('ALTER TABLE video_jobs ADD COLUMN qcJson TEXT');
+  if (!columns.has('publishTitle')) db.exec('ALTER TABLE video_jobs ADD COLUMN publishTitle TEXT');
+  if (!columns.has('publishTitleSource')) db.exec('ALTER TABLE video_jobs ADD COLUMN publishTitleSource TEXT');
+  if (!columns.has('coverSecond')) db.exec('ALTER TABLE video_jobs ADD COLUMN coverSecond REAL');
+  if (!columns.has('coverState')) db.exec('ALTER TABLE video_jobs ADD COLUMN coverState TEXT');
+  if (!columns.has('coverPath')) db.exec('ALTER TABLE video_jobs ADD COLUMN coverPath TEXT');
   // A previous process may have died between committing SENDING and recording the outcome.
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(Date.now());
 
@@ -258,6 +263,33 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       case 'video.finishQc':
         db.prepare("UPDATE video_jobs SET qcState = ?, qcJson = ?, updatedAt = ? WHERE id = ? AND state = 'SAVED' AND qcState = 'PENDING'")
           .run(p.result ? 'DONE' : 'FAILED', p.result ? JSON.stringify(p.result) : null, Date.now(), p.jobId);
+        return { ok: true };
+      case 'video.setTitle':
+        return db.transaction(() => {
+          const current = job(p.jobId);
+          if (current.state !== 'SAVED') throw new Error('VIDEO_JOB_NOT_SAVED');
+          if (p.source === 'ai' && current.publishTitleSource === 'user') {
+            return { title: current.publishTitle, source: 'user' };
+          }
+          db.prepare('UPDATE video_jobs SET publishTitle = ?, publishTitleSource = ?, updatedAt = ? WHERE id = ?')
+            .run(p.title, p.source, Date.now(), p.jobId);
+          return { title: p.title, source: p.source };
+        }).immediate();
+      case 'video.requestCover':
+        return db.transaction(() => {
+          const current = job(p.jobId);
+          if (current.state !== 'SAVED' || current.qcState !== 'DONE') throw new Error('VIDEO_COVER_QC_REQUIRED');
+          if (current.coverState === 'PENDING' || current.coverPath) throw new Error('VIDEO_COVER_EXISTS_OR_PENDING');
+          if (p.second >= JSON.parse(current.qcJson).technical.durationSeconds) throw new Error('VIDEO_COVER_TIME_OUT_OF_RANGE');
+          db.prepare("UPDATE video_jobs SET coverSecond = ?, coverState = 'PENDING', updatedAt = ? WHERE id = ?")
+            .run(p.second, Date.now(), p.jobId);
+          return { state: 'PENDING', second: p.second };
+        }).immediate();
+      case 'video.coverPending':
+        return db.prepare("SELECT id, filePath, coverSecond AS second FROM video_jobs WHERE state = 'SAVED' AND coverState = 'PENDING' ORDER BY updatedAt LIMIT 1").get() ?? null;
+      case 'video.finishCover':
+        db.prepare("UPDATE video_jobs SET coverState = ?, coverPath = ?, updatedAt = ? WHERE id = ? AND state = 'SAVED' AND coverState = 'PENDING'")
+          .run(p.filePath ? 'DONE' : 'FAILED', p.filePath, Date.now(), p.jobId);
         return { ok: true };
       case 'video.checkAttachTask':
         return attachable(p.jobId, p.taskId);

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { Ledger } from '../db/client.js';
 import { VideoJobId, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
+import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
 import {
   VIDEO_MODELS,
   VIDEO_PRICE_TABLE_VERSION,
@@ -446,16 +447,33 @@ export function productionService(deps: ProductionDeps) {
     }
   }
 
+  async function savedJob(jobId: string, scope?: Scope) {
+    const job = await deps.ledger.call('video.getJob', { jobId });
+    if (scope && (job.projectId !== scope.projectId || job.chatId !== scope.id)) throw new Error('VIDEO_JOB_NOT_IN_CHAT');
+    if (job.state !== 'SAVED') throw new Error('VIDEO_JOB_NOT_SAVED');
+    return job;
+  }
+
   async function readQc(scope: Scope, raw: unknown) {
     const { jobId } = VideoJobId.parse(raw);
-    const job = await deps.ledger.call('video.getJob', { jobId });
-    if (job.projectId !== scope.projectId || job.chatId !== scope.id) throw new Error('VIDEO_JOB_NOT_IN_CHAT');
-    if (job.state !== 'SAVED') throw new Error('VIDEO_JOB_NOT_SAVED');
+    const job = await savedJob(jobId, scope);
     return { state: job.qcState, result: job.qcJson ? VideoQcResult.parse(JSON.parse(job.qcJson)) : null };
   }
 
+  async function setTitle(input: unknown, scope?: Scope) {
+    const args = VideoTitle.parse(input);
+    await savedJob(args.jobId, scope);
+    return deps.ledger.call('video.setTitle', { ...args, source: scope ? 'ai' : 'user' });
+  }
+
+  async function setCover(input: unknown, scope?: Scope) {
+    const args = VideoCover.parse(input);
+    await savedJob(args.jobId, scope);
+    return deps.ledger.call('video.requestCover', args);
+  }
+
   return {
-    models, quote, confirm, confirmExternal, status, tick, settings, attachTask, markNotCreated, readQc,
+    models, quote, confirm, confirmExternal, status, tick, settings, attachTask, markNotCreated, readQc, setTitle, setCover,
     saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }),
   };
 }

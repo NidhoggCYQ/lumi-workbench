@@ -3,7 +3,7 @@ import { detectCuts, grayscaleHistogram } from './cuts.js';
 declare global {
   interface Window {
     lumiQC: {
-      receive: (callback: (url: string) => void) => void;
+      receive: (callback: (source: { url: string; second?: number }) => void) => void;
       finish: (result: unknown) => void;
     };
   }
@@ -24,7 +24,7 @@ function waitFor(video: HTMLVideoElement, event: 'loadeddata' | 'seeked') {
   });
 }
 
-async function scan(source: string) {
+async function scan(source: string, coverSecond?: number) {
   const video = document.createElement('video');
   video.preload = 'auto';
   video.crossOrigin = 'anonymous';
@@ -33,6 +33,22 @@ async function scan(source: string) {
   video.src = source;
   await loaded;
   if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth) throw new Error('VIDEO_QC_INVALID_DURATION');
+
+  const seek = async (second: number) => {
+    if (second === video.currentTime) return;
+    const ready = waitFor(video, 'seeked');
+    video.currentTime = second;
+    await ready;
+  };
+  if (coverSecond !== undefined) {
+    if (coverSecond >= video.duration) throw new Error('VIDEO_COVER_TIME_OUT_OF_RANGE');
+    await seek(coverSecond);
+    const cover = document.createElement('canvas');
+    cover.width = video.videoWidth;
+    cover.height = video.videoHeight;
+    cover.getContext('2d')!.drawImage(video, 0, 0);
+    return cover.toDataURL('image/jpeg', 0.92);
+  }
 
   const duration = Math.min(video.duration, 120);
   const sample = document.createElement('canvas');
@@ -52,11 +68,7 @@ async function scan(source: string) {
   try {
     for (let frame = 0; frame / 4 < duration; frame += 1) {
       const second = frame / 4;
-      if (second !== video.currentTime) {
-        const seek = waitFor(video, 'seeked');
-        video.currentTime = second;
-        await seek;
-      }
+      await seek(second);
       histogram.drawImage(video, 0, 0, 64, 64);
       frames.push({ second, histogram: grayscaleHistogram(histogram.getImageData(0, 0, 64, 64).data) });
       if (frame % 4 === 0) {
@@ -77,8 +89,8 @@ async function scan(source: string) {
   }
 }
 
-window.lumiQC.receive((source) => {
-  void scan(source).then(
+window.lumiQC.receive(({ url, second }) => {
+  void scan(url, second).then(
     (result) => window.lumiQC.finish(result),
     () => window.lumiQC.finish(null),
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from './ui.js';
 import { VideoQuality } from './VideoQuality.js';
+import { VideoPublishing } from './VideoPublishing.js';
 
 export type VideoJob = {
   id: string; itemNo: number; title: string; state: string; amountFen: number; modelId: string; category: string;
@@ -8,6 +9,9 @@ export type VideoJob = {
   channel: 'seedance' | 'wan';
   qcState?: string;
   qcJson?: string | null;
+  publishTitle?: string | null;
+  coverPath?: string | null;
+  coverState?: string | null;
 };
 export type VideoQuote = {
   id: string; assistantId: string; modelId: string; resolution: string; totalFen: number; status: string; createdAt: number; expiresAt: number;
@@ -76,6 +80,7 @@ export function VideoQuoteCard({ quote, now }: { quote: VideoQuote; now: number 
                   </button>
                 )}
                 {job?.state === 'SAVED' && <VideoQuality state={job.qcState} json={job.qcJson} />}
+                {job?.state === 'SAVED' && <VideoPublishing job={job} showFrames />}
                 {job && ['FAILED', 'REJECTED'].includes(job.state) && job.errorMessage && <small className="vq-error">{job.errorMessage}</small>}
               </span>
               {job ? <JobStatus state={job.state} /> : null}

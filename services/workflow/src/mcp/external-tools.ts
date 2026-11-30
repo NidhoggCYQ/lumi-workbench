@@ -84,6 +84,22 @@ export const EXTERNAL_TOOLS = [
     description: '查看本会话已存盘成片的技术参数、切镜时间和抽帧图位置。',
     inputSchema: { type: 'object', additionalProperties: false, required: ['jobId'], properties: { jobId: { type: 'string', format: 'uuid' } } },
   },
+  {
+    name: 'lumi_video_title_set',
+    description: '为本会话的已存盘成片建议发布标题。人工定稿会保留。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['jobId', 'title'],
+      properties: { jobId: { type: 'string', format: 'uuid' }, title: { type: 'string', minLength: 1, maxLength: 120 } },
+    },
+  },
+  {
+    name: 'lumi_video_cover_set',
+    description: '为本会话的已存盘成片选封面秒数。当画面里两个角色都完整露出时，优先选最早的一帧。',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['jobId', 'second'],
+      properties: { jobId: { type: 'string', format: 'uuid' }, second: { type: 'number', minimum: 0, maximum: 120 } },
+    },
+  },
 ] as const;
 
 const GUIDE = `噜咪工作台：用咕嘎和筋肉狗两个角色制作系列短视频。
@@ -145,6 +161,12 @@ export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof
       case 'lumi_video_qc': {
         const scope = await scopeFor(sessionKey, client);
         return deps.production().readQc({ ...scope, assistantId: 'mcp', sessionId: sessionKey }, args);
+      }
+      case 'lumi_video_title_set':
+      case 'lumi_video_cover_set': {
+        const chat = await scopeFor(sessionKey, client);
+        const scope = { ...chat, assistantId: 'mcp', sessionId: sessionKey };
+        return tool === 'lumi_video_title_set' ? deps.production().setTitle(args, scope) : deps.production().setCover(args, scope);
       }
       default:
         throw new Error('MCP_TOOL_UNKNOWN');

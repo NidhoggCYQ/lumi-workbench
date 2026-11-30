@@ -7,8 +7,9 @@ import type { materialLibrary } from '../materials.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
 import { QuoteArgs, ConfirmArgs, StatusArgs, type ProductionService } from '../production/service.js';
 import { VideoJobId } from '../../../../packages/contracts/src/video-qc.js';
+import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
 
-const names = ['lumi_project_read', 'lumi_context_read', 'lumi_assets_search', 'lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status', 'lumi_video_qc'] as const;
+const names = ['lumi_project_read', 'lumi_context_read', 'lumi_assets_search', 'lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status', 'lumi_video_qc', 'lumi_video_title_set', 'lumi_video_cover_set'] as const;
 const Request = z.strictObject({ sessionId: WorkspaceId, callId: z.string().min(1).max(200), tool: z.enum(names), args: z.unknown() });
 const argumentsByTool = {
   lumi_media_command: MediaAgentCommand,
@@ -22,6 +23,8 @@ const argumentsByTool = {
   lumi_quote_confirm: ConfirmArgs,
   lumi_video_status: StatusArgs,
   lumi_video_qc: VideoJobId,
+  lumi_video_title_set: VideoTitle,
+  lumi_video_cover_set: VideoCover,
 };
 export type ActiveToolScope = { projectId: string; id: string; assistantId: string; sessionId: string };
 export type MediaToolAccess = {
@@ -97,6 +100,15 @@ export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLi
         if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
         data = await production().readQc(scope, validated.data);
         label = '已查询成片质检';
+      } else if (request.tool === 'lumi_video_title_set' || request.tool === 'lumi_video_cover_set') {
+        if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
+        if (request.tool === 'lumi_video_title_set') {
+          data = await production().setTitle(validated.data, scope);
+          label = '已核对发布标题';
+        } else {
+          data = await production().setCover(validated.data, scope);
+          label = '封面截取已排队';
+        }
       } else if(request.tool === 'lumi_media_command') {
         if(!media)throw new Error('MEDIA_TOOL_NOT_AVAILABLE');
         data=await media.apply(scope,validated.data);
@@ -115,7 +127,7 @@ export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLi
         }
       }
       const trace = await ledger.call('workspace.toolFinish', { ...scope, traceId, status: 'SUCCEEDED', label, sourceSha256, code: null });
-      return { ok: true, data, receipt: { traceId, tool: request.tool, projectId: scope.projectId, chatId: scope.id, completedAt: trace.completedAt, sourceSha256 }, authority: request.tool==='lumi_media_command'?'LOCAL_MEDIA_WRITE_NO_GENERATION':request.tool==='lumi_story_draft'?'DRAFT_ONLY_NO_APPROVAL':request.tool==='lumi_quote_create'?'QUOTE_ONLY_AWAITING_USER_CONFIRMATION':request.tool==='lumi_quote_confirm'?'USER_CONFIRMED_IN_CHAT':'READ_ONLY_REFERENCE_DATA' };
+      return { ok: true, data, receipt: { traceId, tool: request.tool, projectId: scope.projectId, chatId: scope.id, completedAt: trace.completedAt, sourceSha256 }, authority: request.tool==='lumi_media_command'?'LOCAL_MEDIA_WRITE_NO_GENERATION':request.tool==='lumi_story_draft'?'DRAFT_ONLY_NO_APPROVAL':request.tool==='lumi_quote_create'?'QUOTE_ONLY_AWAITING_USER_CONFIRMATION':request.tool==='lumi_quote_confirm'?'USER_CONFIRMED_IN_CHAT':request.tool==='lumi_video_title_set'||request.tool==='lumi_video_cover_set'?'LOCAL_PUBLISH_METADATA_WRITE':'READ_ONLY_REFERENCE_DATA' };
     } catch (error) {
       const raw = error instanceof Error ? error.message : '';
       const code = /^[A-Z][A-Z0-9_]{2,80}$/.test(raw) ? raw : 'TOOL_READ_FAILED';

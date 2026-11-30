@@ -70,5 +70,16 @@ export function videoQuality(ledger: Ledger, cacheRoot: string, home: string) {
     return ledger.call('video.finishQc', { jobId, result: saved });
   }
 
-  return { next, finish };
+  async function finishCover(raw: unknown) {
+    const { jobId, success } = VideoJobId.extend({ success: z.boolean() }).parse(raw);
+    const job = await ledger.call('video.getJob', { jobId });
+    let filePath = null;
+    if (success) {
+      filePath = path.join(path.dirname(job.filePath), path.parse(job.filePath).name + '.jpg');
+      if (!(await lstat(filePath)).isFile()) throw new Error('VIDEO_COVER_UNAVAILABLE');
+    }
+    return ledger.call('video.finishCover', { jobId, filePath });
+  }
+
+  return { next, finish, finishCover };
 }
