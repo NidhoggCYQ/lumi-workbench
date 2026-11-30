@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { cacheRoot, evidenceRoot, root } from './paths.mjs';
 
@@ -46,7 +46,7 @@ if (mode !== '--stage-only') {
   const electronVersion = lock.dependencies.electron;
   const out = path.join(staging, 'nsis');
   await build({
-    projectDir: root,
+    projectDir: dir,
     targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64),
     publish: 'never',
     config: {
@@ -59,7 +59,10 @@ if (mode !== '--stage-only') {
       electronDist: path.join(cacheRoot, 'runtimes', 'electron-' + electronVersion),
       npmRebuild: false,
       files: ['package.json', 'main.cjs'],
-      extraResources: [{ from: runtime, to: 'lumi', filter: ['**/*'] }],
+      afterPack: ({ appOutDir }) => {
+        // stageRelease already allowlists the runtime. Copy it without electron-builder's node_modules filter.
+        cpSync(runtime, path.join(appOutDir, 'resources', 'lumi'), { recursive: true });
+      },
       win: { target: ['nsis'] },
       nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
       ...(validFeed ? { publish: [{ provider: 'github', owner: config.owner, repo: config.repo, channel: config.channel }] } : {}),
