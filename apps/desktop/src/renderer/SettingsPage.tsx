@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from './ui.js';
 import { VideoChannels } from './VideoSettings.js';
 import { PublishAccounts } from './PublishAccounts.js';
+import { SoftwareUpdate } from './SoftwareUpdate.js';
 
 type ProviderId = 'deepseek' | 'qwen' | 'kimi' | 'glm' | 'claude' | 'gpt' | 'gemini' | 'custom';
 type ProviderConfig = { baseUrl: string; model: string; priceInputPerMillion?: number; priceOutputPerMillion?: number };
@@ -371,7 +372,7 @@ export function SettingsPage(props: {
         {section === 'about' && (
           <>
             <h2>关于</h2>
-            <p className="lead">噜咪工作台 1.0 开发版。软件更新将通过 GitHub Releases 提供，有新版本时会提示。</p>
+            <SoftwareUpdate settings />
             <BackgroundSettings />
           </>
         )}

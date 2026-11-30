@@ -286,6 +286,14 @@ button.ghost { border-color: transparent; background: transparent; color: rgb(va
   object-position: left top;
 }
 .video-review { margin-bottom: 28px; }
+.software-update {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgb(var(--dsw-brand-soft));
+}
 .canvas-panel { position: relative; }
 .canvas-quote-form {
   position: absolute;

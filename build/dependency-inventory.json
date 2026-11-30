@@ -3,6 +3,11 @@
   "kind": "installed-development-dependency-inventory",
   "notAReleaseSbom": true,
   "releaseLicenseApproval": "PENDING",
+  "releaseInventory": {
+    "generatedBy": "scripts/release.mjs --stage-only",
+    "filename": "runtime-dependency-inventory.json",
+    "acceptanceDigestField": "dependencyInventorySha256"
+  },
   "components": [
     {
       "name": "@agentclientprotocol/sdk",

@@ -1,6 +1,65 @@
-import {readFileSync} from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import {root} from './paths.mjs';
-const lock=JSON.parse(readFileSync(path.join(root,'build/compatibility-lock.json'),'utf8'));
-if(!lock.productionReady){console.error('RELEASE_BLOCKED: production integrations, native trust and Windows closure require recorded acceptance. Required checks: '+lock.requiredReleaseChecks.join(', '));process.exit(2);}
-throw new Error('RELEASE_PIPELINE_NOT_IMPLEMENTED');
+import { cacheRoot, evidenceRoot, root } from './paths.mjs';
+
+const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const appId = 'com.lumi.workbench.v1';
+const mode = process.argv[2];
+const candidate = mode === '--candidate' || mode === '--stage-only';
+if (process.argv.length > (mode ? 3 : 2) || (mode && !candidate)) throw new Error('RELEASE_MODE_INVALID');
+
+const lock = read(path.join(root, 'build', 'compatibility-lock.json'));
+const inventory = read(path.join(root, 'build', 'dependency-inventory.json'));
+const config = read(path.join(root, 'build', 'release-config.json'));
+const validFeed = config.provider === 'github' && typeof config.owner === 'string' && typeof config.repo === 'string'
+  && /^[A-Za-z0-9-]+$/.test(config.owner) && /^[A-Za-z0-9._-]+$/.test(config.repo);
+const acceptanceFile = path.join(evidenceRoot, 'release-acceptance.json');
+const acceptance = existsSync(acceptanceFile) ? read(acceptanceFile) : null;
+const missingChecks = lock.requiredReleaseChecks.filter((check) => acceptance?.checks?.[check] !== true);
+const blockers = [
+  !lock.productionReady && '兼容性门槛未签核',
+  !validFeed && '公开更新仓库待配置',
+  inventory.releaseLicenseApproval !== 'APPROVED' && '发行依赖许可待审查',
+  ...missingChecks,
+].filter(Boolean);
+if (!candidate && blockers.length) {
+  console.error('RELEASE_BLOCKED: ' + blockers.join('、'));
+  process.exit(2);
+}
+
+const staging = mkdtempSync(path.join(cacheRoot, 'release-'));
+const { stageRelease } = await import('./stage-release.mjs');
+const { dir, runtime, inventoryFile } = await stageRelease(staging, config);
+const hash = createHash('sha256').update(readFileSync(inventoryFile)).digest('hex');
+if (!candidate && acceptance?.dependencyInventorySha256 !== hash) {
+  console.error('RELEASE_BLOCKED: 当前发行依赖清单与验收记录不一致。');
+  process.exit(2);
+}
+console.log('Runtime dependency inventory:', inventoryFile);
+if (mode !== '--stage-only') {
+  const { Arch, Platform, build } = await import('electron-builder');
+  const electronVersion = lock.dependencies.electron;
+  const out = path.join(staging, 'nsis');
+  await build({
+    projectDir: root,
+    targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64),
+    publish: 'never',
+    config: {
+      appId,
+      productName: '噜咪工作台',
+      artifactName: candidate ? 'Lumi-Workbench-${version}-candidate-${arch}.${ext}' : 'Lumi-Workbench-${version}-${arch}.${ext}',
+      asar: true,
+      directories: { app: dir, output: out },
+      electronVersion,
+      electronDist: path.join(cacheRoot, 'runtimes', 'electron-' + electronVersion),
+      npmRebuild: false,
+      files: ['package.json', 'main.cjs'],
+      extraResources: [{ from: runtime, to: 'lumi', filter: ['**/*'] }],
+      win: { target: ['nsis'] },
+      nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
+      ...(validFeed ? { publish: [{ provider: 'github', owner: config.owner, repo: config.repo, channel: config.channel }] } : {}),
+    },
+  });
+  console.log('Windows installer artifacts:', out);
+}

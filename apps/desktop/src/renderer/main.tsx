@@ -14,6 +14,7 @@ import { TaskPanel } from './TaskPanel.js';
 import { LibraryPanel } from './LibraryPanel.js';
 import { SettingsPage, type AiSettingsView } from './SettingsPage.js';
 import { VideoReviewPanel } from './VideoReviewPanel.js';
+import { SoftwareUpdate } from './SoftwareUpdate.js';
 import { BillingPage } from './BillingPage.js';
 import { VideoQuoteCard, quickReplies, yuan, type VideoQuote } from './VideoQuoteCard.js';
 import { VideoJobsPanel } from './VideoJobsPanel.js';
@@ -394,6 +395,7 @@ function App() {
       {canvasOpened && project && <CanvasPanel key={project.id} ref={canvasRef} projectId={project.id} chatId={chat?.id ?? null}
         visible={!settings && tab === 'canvas'} onQuote={() => setWorkspaceTab('chat')} />}
 
+      {page !== 'settings' && <SoftwareUpdate />}
       {page === 'settings' && <section className="workspace-content page-content settings-content"><SettingsPage theme={theme} onTheme={setTheme} glass={glass} onGlass={setGlass} highContrast={highContrast} onHighContrast={setHighContrast} fontScale={fontScale} onFontScale={setFontScale} paths={paths} aiView={aiView} onAiView={setAiView} onBack={() => setPage('workspace')}/></section>}
       {page === 'library' && <section className="workspace-content page-content"><LibraryPanel materials={materials}/></section>}
       {page === 'billing' && <section className="workspace-content page-content"><BillingPage simulatedBatches={overview.batches.length}/></section>}
@@ -412,10 +414,10 @@ function App() {
           {detail && <div className="chat-review"><button className="bound-review-toggle" aria-expanded={reviewExpanded} aria-controls="chat-review-package" onClick={() => setReviewExpanded(value => !value)}><Icon name="review" size={16}/><span>已关联原批次 · {shortId(detail.batch.id)}</span><span className="muted">{reviewExpanded ? '收起审阅包' : '查看完整审阅包'}</span><Icon name={reviewExpanded ? 'down' : 'chevron'} size={14}/></button>{reviewExpanded && <div id="chat-review-package"><BatchCard detail={detail} ackLoss={ackLoss} setAckLoss={setAckLoss} onApprove={() => void batchOperation('approveDemo')} onReconcile={() => void batchOperation('reconcileDemo')} onRenewQuote={() => void batchOperation('renewSimulationQuote')} onReceive={() => void batchOperation('receiveSimulationResult')} onReview={() => detail && openResult(detail.batch.id)} busy={operationBusy || !connected}/></div>}</div>}
         </div>}
         {tab === 'tasks' && <VideoJobsPanel projectId={projectId} cursor={overview}/>}
-        {tab === 'tasks' && <TaskPanel overview={overview} rows={rows} selected={selectedTask} onSelect={setSelectedTask} detail={detail} onCreate={() => void createDraft()} onApprove={() => void batchOperation('approveDemo')} onReconcile={() => void batchOperation('reconcileDemo')} onRenewQuote={() => void batchOperation('renewSimulationQuote')} onReceive={() => void batchOperation('receiveSimulationResult')} onReview={() => detail && openResult(detail.batch.id)} ackLoss={ackLoss} setAckLoss={setAckLoss} busy={operationBusy || !connected}/>}
+        {tab === 'tasks' && !overview.production && <TaskPanel overview={overview} rows={rows} selected={selectedTask} onSelect={setSelectedTask} detail={detail} onCreate={() => void createDraft()} onApprove={() => void batchOperation('approveDemo')} onReconcile={() => void batchOperation('reconcileDemo')} onRenewQuote={() => void batchOperation('renewSimulationQuote')} onReceive={() => void batchOperation('receiveSimulationResult')} onReview={() => detail && openResult(detail.batch.id)} ackLoss={ackLoss} setAckLoss={setAckLoss} busy={operationBusy || !connected}/>}
         {tab === 'review' && <>
           <VideoReviewPanel key={'review-' + projectId} projectId={projectId} cursor={overview} />
-          <SimulationReviewPanel key={projectId} results={(overview.simulationResults ?? []).filter(result => result.projectId === projectId)} selected={reviewBatch} onSelect={setReviewBatch} onChange={refresh}/>
+          {!overview.production && <SimulationReviewPanel key={projectId} results={(overview.simulationResults ?? []).filter(result => result.projectId === projectId)} selected={reviewBatch} onSelect={setReviewBatch} onChange={refresh}/>}
         </>}
       </section>}
       {page === 'workspace' && tab === 'chat' && <div className="composer-area">{replies.length > 0 && !chatBusy && <div className="quick-replies" aria-label="快捷回复">{replies.map(reply => <button key={reply} className="chip" onClick={() => { updateText(reply); void send(); }}>{reply}</button>)}</div>}<div className="composer"><textarea aria-label="发送给噜咪的消息" placeholder={chatBusy ? '本次回复进行中…可以切换到其他会话' : '说说你的想法，或继续讨论这次创作…'} value={text} maxLength={12000} onBlur={() => void flushDraft()} onChange={event => updateText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!chatBusy) void send(); } }}/><footer><div className="composer-context"><button className="pill" title="更换对话模型" onClick={() => openPage('settings')}><i className={'dot ' + (activeAi ? 'ok' : 'idle')}/>{modelLabel}</button><span className="draft-status" role="status">{draftState}</span></div><button className="primary send-button" aria-label="发送消息" disabled={chatBusy || !text.trim() || !connected || loading} onClick={() => void send()}><Icon name="send" size={15}/></button></footer></div><p className="composer-note">Enter 发送 · Shift + Enter 换行 · 费用只在你回复确认后才会产生</p></div>}

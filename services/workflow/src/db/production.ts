@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 
 type Params = Record<string, any>;
@@ -16,6 +16,7 @@ type Params = Record<string, any>;
  * On worker start, any SENDING job becomes UNKNOWN (the process died mid-request).
  */
 export function productionCommands(db: Database.Database, workspace: ReturnType<typeof import('./workspace.js').workspaceCommands>) {
+  let updateHold = false;
   db.exec(`
     CREATE TABLE IF NOT EXISTS video_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -221,6 +222,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         // One transaction: confirmation + one job per selected item. UNIQUE(quoteId, itemNo)
         // makes a second confirmation of the same item impossible.
         return db.transaction(() => {
+          if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
           const q = quote(String(p.quoteId));
           if (q.chatId !== p.chatId || q.projectId !== p.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
           if (q.expiresAt <= p.now) throw new Error('VIDEO_QUOTE_EXPIRED');
@@ -278,6 +280,24 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db.prepare(`SELECT * FROM video_jobs WHERE state IN (${(p.states as string[]).map(() => '?').join(',')}) ORDER BY createdAt`).all(...p.states);
       case 'video.activeCount':
         return db.prepare("SELECT COUNT(*) FROM video_jobs WHERE state IN ('APPROVED','SENDING','ACCEPTED','RUNNING','SUCCEEDED')").pluck().get();
+      case 'video.updateHold':
+        if (typeof p.enabled === 'boolean') updateHold = p.enabled;
+        return updateHold;
+      case 'video.updateActive':
+        return db.prepare("SELECT COUNT(*) FROM video_jobs WHERE state IN ('SENDING','ACCEPTED','RUNNING','SUCCEEDED')").pluck().get();
+      case 'video.updateBackup': {
+        if (!updateHold) throw new Error('UPDATE_HOLD_REQUIRED');
+        const active = db.prepare("SELECT 1 FROM video_jobs WHERE state IN ('SENDING','ACCEPTED','RUNNING','SUCCEEDED') LIMIT 1").get();
+        if (active) throw new Error('UPDATE_JOBS_IN_PROGRESS');
+        db.prepare('VACUUM INTO ?').run(p.file);
+        const backup = new Database(p.file, { readonly: true, fileMustExist: true });
+        try {
+          if (backup.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('UPDATE_BACKUP_INVALID');
+        } finally {
+          backup.close();
+        }
+        return { file: p.file };
+      }
       case 'video.listJobs':
         return db.prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500').all(p.projectId ?? null, p.projectId ?? null);
       case 'video.getJob':
@@ -397,6 +417,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         }).immediate();
 
       case 'video.markSending':
+        if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
         return transition(p.jobId, ['APPROVED'], { state: 'SENDING' });
       case 'video.markAccepted':
         return transition(p.jobId, ['SENDING'], { state: 'ACCEPTED', taskId: p.taskId, nextPollAt: Number(p.nextPollAt ?? Date.now() + 15000) });

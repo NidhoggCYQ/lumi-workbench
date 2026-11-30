@@ -8,12 +8,16 @@ export class MediaClient{
  private pending=new Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void}>();
  readonly ready:Promise<any>;
  get available(){return this.child.connected && this.child.exitCode===null && this.child.signalCode===null;}
- constructor(options:{cacheRoot:string;home:string}){
+ constructor(options:{cacheRoot:string;home:string;packaged?:boolean}){
   const work=path.join(options.cacheRoot,'beatdesign-work');
-  this.child=fork(path.join(work,'scripts/lumi-media-worker.mts'),[],{
-   execPath:process.execPath,execArgv:['--import',pathToFileURL(path.join(work,'scripts/lumi-media-offline.mjs')).href,'--import',pathToFileURL(path.join(work,'node_modules/tsx/dist/loader.mjs')).href],cwd:work,windowsHide:true,
+  const temp = process.env.TEMP ?? path.join(options.cacheRoot, 'temp');
+  const entry = options.packaged ? 'scripts/lumi-media-worker.mjs' : 'scripts/lumi-media-worker.mts';
+  const imports = ['--import', pathToFileURL(path.join(work, 'scripts/lumi-media-offline.mjs')).href];
+  if (!options.packaged) imports.push('--import', pathToFileURL(path.join(work, 'node_modules/tsx/dist/loader.mjs')).href);
+  this.child=fork(path.join(work,entry),[],{
+   execPath:process.execPath,execArgv:imports,cwd:work,windowsHide:true,
    stdio:['ignore','pipe','pipe','ipc'],
-   env:{SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(process.execPath),TEMP:path.join(options.cacheRoot,'temp'),TMP:path.join(options.cacheRoot,'temp'),BEATDESIGN_DATA_DIR:options.home},
+   env:{SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(process.execPath),TEMP:temp,TMP:temp,BEATDESIGN_DATA_DIR:options.home},
   });
   this.child.stdout?.resume();this.child.stderr?.resume();
   this.exited = new Promise((resolve) => {

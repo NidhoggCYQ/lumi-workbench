@@ -10,6 +10,7 @@
   "dependencies": {
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
     "better-sqlite3": "13.2.0",
     "typescript": "7.0.2",
     "vitest": "5.1.1",

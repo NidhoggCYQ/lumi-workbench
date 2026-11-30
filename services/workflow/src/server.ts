@@ -28,7 +28,7 @@ import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from
 let ledger: Ledger;
 let fake: FakeVideoServer;
 let delivery: ReturnType<typeof simulationDelivery>;
-let config: { home: string; source: string; cacheRoot: string };
+let config: { home: string; source: string; cacheRoot: string; production?: boolean };
 let library: ReturnType<typeof materialLibrary>;
 let harness: any;
 let media: MediaClient | undefined;
@@ -36,7 +36,7 @@ let mediaStarting: Promise<MediaClient> | undefined;
 async function canvas(allowRestart=false) {
   if(media && !media.available){if(!allowRestart)throw new Error('MEDIA_PROCESS_UNAVAILABLE');mediaStarting=undefined;}
   if (!mediaStarting) {
-    const instance = new MediaClient({cacheRoot:config.cacheRoot,home:path.join(config.home,'media')});
+    const instance = new MediaClient({cacheRoot:config.cacheRoot,home:path.join(config.home,'media'),packaged:config.production === true});
     media=instance;
     mediaStarting=instance.ready.then(()=>instance);
     mediaStarting.catch(()=>{mediaStarting=undefined;});
@@ -178,6 +178,10 @@ async function scopedBatch(input: unknown) {
 }
 
 async function execute(method: string, input: any) {
+  if (config?.production && ['demoDraft','renewSimulationQuote','challenge','approvedDemo','reconcileDemo',
+    'receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult'].includes(method)) {
+    throw new Error('SIMULATION_DEVELOPMENT_ONLY');
+  }
   switch (method) {
     case 'init': {
       if (ledger) throw new Error('ALREADY_INITIALIZED');
@@ -188,12 +192,14 @@ async function execute(method: string, input: any) {
       const previousM0 = path.join(config.home, 'chats.json');
       const legacy = existsSync(previousM0) ? JSON.parse(readFileSync(previousM0, 'utf8')) : [];
       await ledger.call('workspace.bootstrap', { legacy });
-      const fixture = readFileSync(path.join(config.source,'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
-      if (createHash('sha256').update(fixture).digest('hex') !== 'e909da091f93670165236ae1c1a8c677ab687532951b2d2a285a41edeefaf99b') {
-        throw new Error('SIMULATION_FIXTURE_INTEGRITY_MISMATCH');
+      if (!config.production) {
+        const fixture = readFileSync(path.join(config.source,'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
+        if (createHash('sha256').update(fixture).digest('hex') !== 'e909da091f93670165236ae1c1a8c677ab687532951b2d2a285a41edeefaf99b') {
+          throw new Error('SIMULATION_FIXTURE_INTEGRITY_MISMATCH');
+        }
+        fake = await new FakeVideoServer('accepted', path.join(config.home, 'fake-wire.jsonl'), path.join(config.home, 'fake-cloud.json'),fixture).start();
+        delivery = simulationDelivery(ledger,config.home,config.cacheRoot,new LocalTransport(fake.origin));
       }
-      fake = await new FakeVideoServer('accepted', path.join(config.home, 'fake-wire.jsonl'), path.join(config.home, 'fake-cloud.json'),fixture).start();
-      delivery = simulationDelivery(ledger,config.home,config.cacheRoot,new LocalTransport(fake.origin));
       quality = videoQuality(ledger, config.cacheRoot, config.home);
       reviewing = videoReview(ledger);
       await reviewing.recover();
@@ -225,8 +231,8 @@ async function execute(method: string, input: any) {
       const workspace = await ledger.call('workspace.summary');
       return {
         ...workspace, simulationResults: await ledger.call('simulationResult.list'), batches: await ledger.call('list', { limit: 1000 }), counters: await ledger.call('counters'),
-        fakeStats: fake.stats, service: { connectedAt: Date.now(), dsh: harness ? 'READY' : 'ON_DEMAND', activeChats: busy.size, ...(await ledger.call('eventHead')) },
-        production: false,
+        fakeStats: fake?.stats ?? { wirePosts: 0 }, service: { connectedAt: Date.now(), dsh: harness ? 'READY' : 'ON_DEMAND', activeChats: busy.size, ...(await ledger.call('eventHead')) },
+        production: config.production === true,
       };
     }
     case 'mediaOpen': case 'mediaInspect': case 'mediaSave': case 'mediaPause': case 'mediaResume': case 'mediaHeartbeat': case 'mediaReceipt': case 'mediaClose': return mediaRequest(method,input);
@@ -269,6 +275,16 @@ async function execute(method: string, input: any) {
       return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
     case 'videoActiveCount':
       return ledger.call('video.activeCount');
+    case 'softwareUpdateHold':
+      return ledger.call('video.updateHold', { enabled: z.boolean().parse(input.enabled) });
+    case 'softwareUpdateActive':
+      return ledger.call('video.updateActive');
+    case 'softwareUpdateBackup': {
+      const backupDir = path.join(config.home, 'backups');
+      mkdirSync(backupDir, { recursive: true });
+      const backup = path.join(backupDir, 'ledger-' + Date.now() + '-' + randomUUID() + '.sqlite');
+      return ledger.call('video.updateBackup', { file: backup });
+    }
     case 'videoCanvasQuote': {
       const { projectId, chatId, canvasNodeId, ...args } = CanvasVideoQuote.parse(input);
       const chat = await ledger.call('workspace.getChat', { projectId, id: chatId });

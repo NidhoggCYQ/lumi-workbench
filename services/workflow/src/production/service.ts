@@ -305,7 +305,12 @@ export function productionService(deps: ProductionDeps) {
   async function submit(job: any, s: VideoSettings) {
     const { endpoint } = endpointOf(s, job.channel);
     if (!endpoint) return; // Key removed after approval: stays APPROVED until the channel is ready.
-    await deps.ledger.call('video.markSending', { jobId: job.id });
+    try {
+      await deps.ledger.call('video.markSending', { jobId: job.id });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'VIDEO_UPDATE_IN_PROGRESS') return;
+      throw error;
+    }
     try {
       const { taskId } = await adapter(job.channel).create(endpoint, {
         upstreamModel: job.upstreamModel,
@@ -426,7 +431,8 @@ export function productionService(deps: ProductionDeps) {
     try {
       const s = await settings();
       const active = await deps.ledger.call<any[]>('video.jobsByState', { states: ['SENDING', 'ACCEPTED', 'RUNNING', 'UNKNOWN'] });
-      const approved = await deps.ledger.call<any[]>('video.jobsByState', { states: ['APPROVED'] });
+      const approved = await deps.ledger.call<boolean>('video.updateHold') ? []
+        : await deps.ledger.call<any[]>('video.jobsByState', { states: ['APPROVED'] });
       for (const channel of ['seedance', 'wan'] as const) {
         // UNKNOWN jobs keep their concurrency slot: they may be running on the platform.
         const limit = s.concurrency?.[channel] ?? 3;
