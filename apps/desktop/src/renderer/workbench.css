@@ -209,19 +209,10 @@ small,
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.brand-mark,
-.assistant-symbol {
-  background: rgb(var(--dsw-brand));
-  color: white;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  font-size: 19px;
-  font-weight: 650;
-}
 .brand-mark {
-  height: 31px;
-  width: 31px;
+  display: block;
+  flex: none;
+  object-fit: contain;
 }
 .version {
   font:
@@ -553,13 +544,6 @@ kbd {
 .welcome {
   margin: clamp(12px, 5vh, 55px) auto 24px;
   max-width: 620px;
-}
-.assistant-symbol {
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  margin-bottom: 19px;
-  box-shadow: 0 5px 13px rgb(var(--dsw-brand) / 0.15);
 }
 .welcome h2 {
   font-size: 1.65em;

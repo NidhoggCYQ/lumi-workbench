@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, Menu, nativeImage, protocol, session, safeStorage, shell, Tray } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, Menu, protocol, session, safeStorage, shell, Tray } from 'electron';
 import { fork, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { readFileSync, mkdirSync, writeFileSync, existsSync, renameSync } from 'node:fs';
@@ -31,6 +31,7 @@ const cfg = packaged
   ? { cacheRoot: source, node: path.join(source, 'runtimes', 'node.exe') }
   : (JSON.parse(readFileSync(path.join(source, '.local/dev-paths.json'), 'utf8')) as { cacheRoot: string; node: string });
 const build = path.join(cfg.cacheRoot, 'build');
+const appIcon = path.join(build, 'renderer/branding/lumi-app.ico');
 const profile =
   (backgroundTest ? process.env.LUMI_TEST_PROFILE : undefined) ??
   (packaged ? app.getPath('userData') : path.join(cfg.cacheRoot, 'profiles/desktop-m0'));
@@ -65,8 +66,7 @@ function setupBackground() {
     win.hide();
   });
   if (backgroundTest) return;
-  const icon = nativeImage.createFromPath(path.join(build, 'renderer/materials/guga.jpg')).resize({ width: 32, height: 32 });
-  tray = new Tray(icon);
+  tray = new Tray(appIcon);
   tray.setToolTip('噜咪工作台');
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -238,6 +238,7 @@ async function start() {
     minHeight: 620,
     show: false,
     title: '噜咪工作台',
+    icon: appIcon,
     backgroundColor: '#f7f7fa',
     autoHideMenuBar: true,
     webPreferences: {

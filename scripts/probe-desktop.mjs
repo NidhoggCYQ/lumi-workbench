@@ -34,8 +34,18 @@ try {
   await attach();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole('heading', { name: '这次，想做什么作品？' })).toBeVisible();
+  const brandMark = page.locator('.sidebar .brand-mark');
+  await expect(brandMark).toBeVisible();
+  await expect.poll(() => brandMark.evaluate((img) => img.naturalWidth)).toBeGreaterThanOrEqual(256);
+  await expect(page.locator('.welcome .brand-mark, .welcome .assistant-symbol')).toHaveCount(0);
+  expect(
+    await app.evaluate(
+      ({ nativeImage }, iconPath) => !nativeImage.createFromPath(iconPath).isEmpty(),
+      path.join(buildRoot, 'renderer/branding/lumi-app.ico'),
+    ),
+  ).toBe(true);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-light.png') });
-  checks.push('Hidden Electron only; design shell has project tree, five tabs, collapsible state pane');
+  checks.push('Hidden Electron only; shell loads the brand PNG and Windows ICO, project tree, tabs and state pane');
 
   const composer = () => page.getByRole('textbox', { name: '发送给噜咪的消息' });
   await composer().fill('请记住：紫色纸飞机。');

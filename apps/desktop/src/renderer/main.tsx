@@ -672,7 +672,7 @@ function App() {
       {narrow && sideDrawer && <button className="drawer-overlay" aria-label="关闭项目侧栏遮罩" onClick={() => setSideDrawer(false)} />}
       <aside className="sidebar" aria-label="项目与会话">
         <div className="brand">
-          <span className="brand-mark">噜</span>
+          <img className="brand-mark" src="branding/lumi-app.png" alt="" width={34} height={34} />
           <strong>噜咪工作台</strong>
           <span className="version">1.0</span>
           {narrow && (
@@ -975,7 +975,6 @@ function App() {
                   </div>
                 ) : !chat || (!chat.messages.length && !unlinkedQuotes.length) ? (
                   <div className="welcome">
-                    <span className="assistant-symbol">噜</span>
                     <h2>这次，想做什么作品？</h2>
                     <p>说说你想做的剧情。剧情、提示词、报价、生成和收片，都在这个项目里完成。</p>
                     <div className="welcome-actions">

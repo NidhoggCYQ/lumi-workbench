@@ -36,6 +36,11 @@ if (existsSync(path.join(root, 'apps/desktop/src/renderer/main.tsx'))) {
     define: { 'process.env.NODE_ENV': '"development"' },
   });
   copyFileSync(path.join(root, 'apps/desktop/src/renderer/index.html'), path.join(renderer, 'index.html'));
+  const branding = path.join(renderer, 'branding');
+  mkdirSync(branding, { recursive: true });
+  for (const file of ['lumi-app.png', 'lumi-app.ico']) {
+    copyFileSync(path.join(root, 'resources/branding', file), path.join(branding, file));
+  }
   const materials = path.join(renderer, 'materials');
   mkdirSync(materials, { recursive: true });
   copyFileSync(path.join(root, 'resources/materials/roles/咕嘎.jpg'), path.join(materials, 'guga.jpg'));

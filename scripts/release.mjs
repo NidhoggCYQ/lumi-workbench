@@ -63,7 +63,7 @@ if (mode !== '--stage-only') {
         // stageRelease already allowlists the runtime. Copy it without electron-builder's node_modules filter.
         cpSync(runtime, path.join(appOutDir, 'resources', 'lumi'), { recursive: true });
       },
-      win: { target: ['nsis'] },
+      win: { target: ['nsis'], icon: path.join(root, 'resources/branding/lumi-app.ico') },
       nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
       ...(validFeed ? { publish: [{ provider: 'github', owner: config.owner, repo: config.repo, channel: config.channel }] } : {}),
     },
