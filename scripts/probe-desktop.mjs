@@ -14,7 +14,7 @@ let app, page;
 async function attach() {
   app = await launch(); page = await app.firstWindow(); page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
-  await expect(page.getByRole('tab', { name: '对话与执行' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '对话' })).toBeVisible();
   await expect(page.locator('.statusbar')).toContainText('业务服务已连接');
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every(w => !w.isVisible()))).toBe(true);
 }
@@ -53,13 +53,13 @@ try {
   await expect(page.locator('.message.user')).toHaveCount(1);
   checks.push('Project creation, concurrent real DSH fake-model sessions, project scope rejection, unsent draft switching');
 
-  await tab('批次与任务').click();
+  await tab('任务').click();
   await page.getByRole('button', { name: '新建本地实验', exact: true }).click();
   await expect(page.getByRole('article', { name: '原批次审阅包' })).toBeVisible();
   await expect(page.locator('.quote-footer')).toContainText('¥4.50');
   const batch = (await rpc('overview')).batches.find(row => row.projectId === a.id);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-tasks.png') });
-  await tab('对话与执行').click();
+  await tab('对话').click();
   await page.getByLabel('关联原批次').selectOption(batch.id);
   await page.getByRole('button', { name: /查看完整审阅包/ }).click();
   await expect(page.getByRole('article', { name: '原批次审阅包' })).toBeVisible();
@@ -70,7 +70,7 @@ try {
   expect((await rpc('overview')).fakeStats.wirePosts).toBe(0);
   checks.push('Same-batch binding and real exact-quote display; no automatic approval; cross-project binding refused; POST zero');
 
-  await tab('批次与任务').click(); await page.locator('.test-tools summary').click();
+  await tab('任务').click(); await page.locator('.test-tools summary').click();
   await page.getByLabel('1000 条虚构列表压力样本').check();
   await expect.poll(() => page.locator('.task-row').count()).toBeGreaterThan(0);
   expect(await page.locator('.task-row').count()).toBeLessThan(30);
@@ -81,7 +81,7 @@ try {
   expect((await rpc('overview')).batches).toHaveLength(1);
   checks.push('1000 virtual rows with stable selection; presentation samples never enter ledger');
 
-  await tab('剧情与资料').click(); await expect(page.locator('.material-card')).toHaveCount(8);
+  await page.getByRole('button', { name: '剧情与资料', exact: true }).click(); await expect(page.locator('.material-card')).toHaveCount(8);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-library.png') });
   await page.locator('.material-card').filter({ has: page.getByRole('heading', { name: '工具替换', exact: true }) }).click();
   await expect(page.getByLabel('资料全文')).toContainText('工具');
@@ -94,16 +94,19 @@ try {
   expect(await page.locator('.reference-preview img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   checks.push('Full verified story body and actual reference image display; no fabricated channel binding');
 
-  await tab('媒体画布').click(); await expect(composer()).toHaveCount(0);
+  await page.getByRole('button', { name: '设置', exact: true }).click(); await page.getByRole('button', { name: '← 返回工作区' }).click();
+  await tab('画布').click(); await expect(composer()).toHaveCount(0);
   const canvas=page.frameLocator('iframe[title="BeatDesign 媒体画布"]');
   await expect(canvas.locator('.react-flow')).toBeVisible();
   await expect(canvas.locator('.lumi-canvas-bar')).toContainText('修改已保存');
-  await tab('审核与作品').click(); await expect(page.getByText('当前 0 份可审核测试片')).toBeVisible();
-  await tab('审核与作品').focus(); await page.keyboard.press('End');
-  await expect(tab('剧情与资料')).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Home'); await expect(tab('对话与执行')).toHaveAttribute('aria-selected', 'true');
+  await tab('作品').click(); await expect(page.getByText('当前 0 份可审核测试片')).toBeVisible();
+  await tab('画布').focus(); await page.keyboard.press('End');
+  await expect(tab('作品')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home'); await expect(tab('对话')).toHaveAttribute('aria-selected', 'true');
 
-  await page.getByRole('button', { name: '设置与存储', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await expect(page.getByRole('button', { name: /DeepSeek/ })).toBeVisible();
+  await page.getByRole('button', { name: '外观', exact: true }).click();
   await page.getByLabel('显示模式').selectOption('dark');
   await page.getByLabel('增强边界对比').check();
   await page.getByLabel('文字大小').selectOption('1.2');

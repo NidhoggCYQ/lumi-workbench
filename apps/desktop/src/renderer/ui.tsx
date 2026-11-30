@@ -26,11 +26,10 @@ export type BatchDetail = {
 };
 export type Tab = 'chat' | 'canvas' | 'tasks' | 'review' | 'library';
 export const tabs: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'chat', label: '对话与执行', icon: 'chat' },
-  { id: 'canvas', label: '媒体画布', icon: 'canvas' },
-  { id: 'tasks', label: '批次与任务', icon: 'tasks' },
-  { id: 'review', label: '审核与作品', icon: 'review' },
-  { id: 'library', label: '剧情与资料', icon: 'library' },
+  { id: 'chat', label: '对话', icon: 'chat' },
+  { id: 'canvas', label: '画布', icon: 'canvas' },
+  { id: 'tasks', label: '任务', icon: 'tasks' },
+  { id: 'review', label: '作品', icon: 'film' },
 ];
 
 const iconPaths = {
@@ -54,6 +53,8 @@ const iconPaths = {
   image: ['M3 3h18v18H3ZM3 17l6-6 4 4 3-3 5 5M8 7h.01'],
   file: ['M5 3h9l5 5v13H5ZM14 3v6h5M8 13h8M8 17h6'],
   pause: ['M8 5v14M16 5v14'],
+  wallet: ['M20 7H5a2 2 0 0 1 0-4h12v4', 'M3 5v14a2 2 0 0 0 2 2h15V7', 'M16 14h.01'],
+  film: ['M3 3h18v18H3Z', 'M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4'],
 } as const;
 export type IconName = keyof typeof iconPaths;
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

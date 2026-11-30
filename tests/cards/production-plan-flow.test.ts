@@ -202,7 +202,7 @@ test('saved test footage survives interrupted intake, plays in the desktop, and 
     const call = (method:string,params:Record<string,unknown>={}) =>
       page.evaluate(({method,params})=>window.lumi.call(method,params),{method,params});
     await expectUi(page.locator('.statusbar')).toContainText('业务服务已连接');
-    await page.getByRole('tab',{name:/批次与任务/}).click();
+    await page.getByRole('tab',{name:/任务/}).click();
     await page.locator('[data-row-id="'+batchId+'"]').click();
     await page.getByRole('button',{name:'收取模拟测试片'}).click();
     const preview = page.getByRole('article',{name:'本地测试片'});
@@ -235,7 +235,7 @@ test('saved test footage survives interrupted intake, plays in the desktop, and 
     app = await launch();
     page = await app.firstWindow();
     await expectUi(page.locator('.statusbar')).toContainText('业务服务已连接');
-    await page.getByRole('tab',{name:'审核与作品',exact:true}).click();
+    await page.getByRole('tab',{name:'作品',exact:true}).click();
     await expectUi(page.getByRole('alert')).toContainText('找不到已记录的测试片');
     await page.getByRole('button',{name:'按原任务核对收片'}).click();
     await expectUi(page.locator('video')).toHaveAttribute('src',/^blob:/);

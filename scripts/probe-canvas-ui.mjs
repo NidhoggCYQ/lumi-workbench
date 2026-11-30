@@ -13,7 +13,7 @@ async function attach(){
 }
 const rpc=(method,params={})=>page.evaluate(({method,params})=>window.lumi.call(method,params),{method,params});
 const tab=name=>page.getByRole('tab',{name,exact:false});
-const openCanvas=async()=>{await tab('媒体画布').click();frame=page.frameLocator('iframe[title="BeatDesign 媒体画布"]');await expect(frame.locator('.react-flow')).toBeVisible();await expect(frame.locator('.lumi-canvas-bar')).toContainText('修改已保存');};
+const openCanvas=async()=>{await tab('画布').click();frame=page.frameLocator('iframe[title="BeatDesign 媒体画布"]');await expect(frame.locator('.react-flow')).toBeVisible();await expect(frame.locator('.lumi-canvas-bar')).toContainText('修改已保存');};
 const currentView=async()=>({projectId:(await rpc('overview')).projects[0].id,viewId:(await page.locator('iframe').getAttribute('src')).split('#')[1]});
 const state=async()=>rpc('mediaInspect',await currentView());
 const prompt=()=>frame.locator('textarea').first();
@@ -59,7 +59,7 @@ try{
  const browserFrame=page.frames().find(f=>f.url().includes('/canvas/index.html'));
  await browserFrame.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'g',bubbles:true})));
  expect((await state()).snapshot.cards).toHaveLength(1);
- await tab('对话与执行').click();
+ await tab('对话').click();
  await page.getByRole('textbox',{name:'发送给噜咪的消息'}).fill('在画布添加剧情节点');
  await page.getByRole('button',{name:'发送消息',exact:true}).click();
  await expect(page.locator('.message.assistant').last()).toContainText('本地画布节点已保存',{timeout:30000});
@@ -67,7 +67,7 @@ try{
  expect(withTools.toolTraces.map(t=>t.tool)).toEqual(['lumi_project_read','lumi_media_command']);
  expect(withTools.toolTraces.every(t=>t.status==='SUCCEEDED')).toBe(true);
  await expect(page.locator('.tool-activity summary')).toContainText('本地画布修改');
- await tab('媒体画布').click();
+ await tab('画布').click();
  await expect.poll(async()=>(await state()).snapshot.cards.length).toBe(2);
  await frame.getByRole('button',{name:'恢复手动编辑',exact:true}).click();
  await expect(frame.locator('.lumi-canvas-bar')).toContainText('修改已保存');
