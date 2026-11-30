@@ -9,11 +9,16 @@ export const ProductionPlanInput = z.strictObject({
   prompt: z.string().trim().min(1).max(12000),
   durationSeconds: z.number().int().min(5).max(15),
   aspectRatio: z.enum(['9:16', '16:9', '1:1']),
-  checks: z.array(z.strictObject({
-    finding: z.string().trim().min(1).max(400),
-    correction: z.string().trim().min(1).max(400),
-    verification: z.string().trim().min(1).max(400),
-  })).min(1).max(8),
+  checks: z
+    .array(
+      z.strictObject({
+        finding: z.string().trim().min(1).max(400),
+        correction: z.string().trim().min(1).max(400),
+        verification: z.string().trim().min(1).max(400),
+      }),
+    )
+    .min(1)
+    .max(8),
 });
 export const PlanSource = z.strictObject({
   id: z.string().min(1).max(128),

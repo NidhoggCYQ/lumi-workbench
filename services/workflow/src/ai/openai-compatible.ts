@@ -192,5 +192,8 @@ export async function listModels(
   }
   if (!response.ok) throw httpFailure(response.status);
   const json = (await response.json()) as { data?: { id?: string }[] };
-  return (json.data ?? []).map((item) => String(item.id ?? '')).filter(Boolean).sort();
+  return (json.data ?? [])
+    .map((item) => String(item.id ?? ''))
+    .filter(Boolean)
+    .sort();
 }

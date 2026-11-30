@@ -2,7 +2,11 @@ import type { Quote, Review } from '../../../packages/contracts/src/command.js';
 import { reviewHash } from '../../../packages/domain/src/hash.js';
 
 export const simulationRoute = {
-  provider: 'fake', accountScope: 'account-demo', quotaPool: 'parent-account-demo', region: 'local', model: 'fake-video',
+  provider: 'fake',
+  accountScope: 'account-demo',
+  quotaPool: 'parent-account-demo',
+  region: 'local',
+  model: 'fake-video',
 };
 
 export function simulationQuote(review: Review, id: string, now: number): Quote {

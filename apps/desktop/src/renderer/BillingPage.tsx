@@ -2,7 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Icon, dateTime } from './ui.js';
 import { isBillableVideo, modelLabel, yuan as fenToYuan, type VideoJob } from './VideoQuoteCard.js';
 
-type UsageRow = { provider: string; model: string; calls: number; inputTokens: number; outputTokens: number; estimatedCostCny: number | null };
+type UsageRow = {
+  provider: string;
+  model: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedCostCny: number | null;
+};
 type Recent = { provider: string; model: string; inputTokens: number; outputTokens: number; estimatedCostCny: number | null; at: number };
 type Summary = { byModel: UsageRow[]; recent: Recent[] };
 
@@ -68,19 +75,34 @@ export function BillingPage({ simulatedBatches }: { simulatedBatches: number }) 
         <h2>计费</h2>
         <div className="seg" role="tablist" aria-label="统计时间">
           {PERIODS.map((item) => (
-            <button key={item.id} role="tab" aria-selected={period === item.id} className={period === item.id ? 'on' : ''} onClick={() => setPeriod(item.id)}>
+            <button
+              key={item.id}
+              role="tab"
+              aria-selected={period === item.id}
+              className={period === item.id ? 'on' : ''}
+              onClick={() => setPeriod(item.id)}
+            >
               {item.label}
             </button>
           ))}
         </div>
       </header>
-      {error && <p role="alert" className="inline-message error">{error}</p>}
+      {error && (
+        <p role="alert" className="inline-message error">
+          {error}
+        </p>
+      )}
       <div className="bgrid">
         <section className="bc" aria-label="AI 对话费用">
-          <div className="hd2"><Icon name="chat" size={16} />AI 对话<span className="status">按 token 估算</span></div>
+          <div className="hd2">
+            <Icon name="chat" size={16} />
+            AI 对话<span className="status">按 token 估算</span>
+          </div>
           <div className="amt">
             {priced.length ? yuan(totalCost) : '—'}
-            <small>{tokens(totalIn)} 输入 · {tokens(totalOut)} 输出 token</small>
+            <small>
+              {tokens(totalIn)} 输入 · {tokens(totalOut)} 输出 token
+            </small>
           </div>
           {priced.length < rows.length && <p className="help-text">部分模型没有填写价格，费用未计入。可在“设置 · 模型与 Key”里填写。</p>}
           <div className="mbar">
@@ -88,27 +110,61 @@ export function BillingPage({ simulatedBatches }: { simulatedBatches: number }) 
             {rows.map((row) => (
               <div className="mb" key={row.provider + row.model}>
                 <span title={row.provider}>{row.model}</span>
-                <div className="tk"><i style={{ width: ((row.inputTokens + row.outputTokens) / maxTokens) * 100 + '%' }} /></div>
+                <div className="tk">
+                  <i style={{ width: ((row.inputTokens + row.outputTokens) / maxTokens) * 100 + '%' }} />
+                </div>
                 <span>{row.estimatedCostCny === null ? tokens(row.inputTokens + row.outputTokens) : yuan(row.estimatedCostCny)}</span>
               </div>
             ))}
           </div>
         </section>
         <section className="bc" aria-label="视频生成费用">
-          <div className="hd2"><Icon name="canvas" size={16} />视频生成{unknown.length > 0 ? <span className="status unknown">{unknown.length} 条待核对 {fenToYuan(unknown.reduce((s, j) => s + j.amountFen, 0))}</span> : <span className="status">按报价</span>}</div>
-          <div className="amt">{fenToYuan(videoTotal)}<small>{billable.length} 条已确认 · 按官方价目表报价{simulatedBatches ? ' · 另有 ' + simulatedBatches + ' 个本机模拟批次（不收费）' : ''}</small></div>
+          <div className="hd2">
+            <Icon name="canvas" size={16} />
+            视频生成
+            {unknown.length > 0 ? (
+              <span className="status unknown">
+                {unknown.length} 条待核对 {fenToYuan(unknown.reduce((s, j) => s + j.amountFen, 0))}
+              </span>
+            ) : (
+              <span className="status">按报价</span>
+            )}
+          </div>
+          <div className="amt">
+            {fenToYuan(videoTotal)}
+            <small>
+              {billable.length} 条已确认 · 按官方价目表报价
+              {simulatedBatches ? ' · 另有 ' + simulatedBatches + ' 个本机模拟批次（不收费）' : ''}
+            </small>
+          </div>
           <div className="mbar">
             {byModel.size === 0 && <p className="muted">这段时间没有确认过视频生成。</p>}
             {[...byModel.entries()].map(([model, fen]) => (
-              <div className="mb" key={model}><span>{modelLabel(model)}</span><div className="tk"><i style={{ width: (fen / maxModel) * 100 + '%' }} /></div><span>{fenToYuan(fen)}</span></div>
+              <div className="mb" key={model}>
+                <span>{modelLabel(model)}</span>
+                <div className="tk">
+                  <i style={{ width: (fen / maxModel) * 100 + '%' }} />
+                </div>
+                <span>{fenToYuan(fen)}</span>
+              </div>
             ))}
           </div>
           <p className="help-text">金额是确认时的报价；平台实际扣费以账单为准，“待核对”的任务可能已扣费。</p>
         </section>
       </div>
       <section className="tbl" aria-label="最近的 AI 调用">
-        <div className="tr h"><span>时间</span><span>模型</span><span>输入</span><span>输出</span><span>估算费用</span></div>
-        {(summary?.recent ?? []).length === 0 && <div className="tr"><span className="muted">暂无记录</span></div>}
+        <div className="tr h">
+          <span>时间</span>
+          <span>模型</span>
+          <span>输入</span>
+          <span>输出</span>
+          <span>估算费用</span>
+        </div>
+        {(summary?.recent ?? []).length === 0 && (
+          <div className="tr">
+            <span className="muted">暂无记录</span>
+          </div>
+        )}
         {(summary?.recent ?? []).map((row, index) => (
           <div className="tr" key={index}>
             <span className="mono">{dateTime(row.at)}</span>

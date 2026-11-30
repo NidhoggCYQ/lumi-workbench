@@ -13,20 +13,34 @@ const out = path.join(evidenceRoot, 'ui');
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(path.join(cacheRoot, 'profiles/video-flow-'));
 const videoRoot = path.join(profile, 'videos');
-const modelKey = 'sk-' + randomUUID(), videoKey = 'wan-' + randomUUID();
+const modelKey = 'sk-' + randomUUID(),
+  videoKey = 'wan-' + randomUUID();
 const video = readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
 const PROMPT = '15秒，竖屏9:16，第一人称一镜到底。咕嘎和筋肉狗嫌小扫帚太慢，筋肉狗开来清扫车把满院落叶扫干净。';
 
 const model = await new ScriptedModel(modelKey, ({ lastUser, toolResults, history }) => {
   if (toolResults.length) {
     const result = toolResults.at(-1);
-    if (result.includes('"quoteId"') && !result.includes('"confirmed"')) return { text: '两条提示词已写好并自查。报价如下，确认后我就开始生成。' };
+    if (result.includes('"quoteId"') && !result.includes('"confirmed"'))
+      return { text: '两条提示词已写好并自查。报价如下，确认后我就开始生成。' };
     if (result.includes('"confirmed":true')) return { text: '已确认，开始生成第 1 条。成片会自动存到视频目录。' };
     return { text: '这次没有通过：' + result.slice(0, 80) };
   }
   if (/报价/.test(lastUser)) {
-    const item = (title) => ({ title, storyId: 'tool-replace', prompt: PROMPT, durationSeconds: 15, aspectRatio: '9:16', roles: ['guga', 'muscle-dog'] });
-    return { tool: { name: 'lumi_quote_create', args: { modelId: 'wan-3.0', resolution: '480p', items: [item('满院落叶清扫'), item('屋顶积叶')] } } };
+    const item = (title) => ({
+      title,
+      storyId: 'tool-replace',
+      prompt: PROMPT,
+      durationSeconds: 15,
+      aspectRatio: '9:16',
+      roles: ['guga', 'muscle-dog'],
+    });
+    return {
+      tool: {
+        name: 'lumi_quote_create',
+        args: { modelId: 'wan-3.0', resolution: '480p', items: [item('满院落叶清扫'), item('屋顶积叶')] },
+      },
+    };
   }
   const quoteId = [...history.matchAll(/"quoteId":"(Q-[0-9A-F]+)"/g)].at(-1)?.[1] ?? 'Q-NONE';
   return { tool: { name: 'lumi_quote_confirm', args: /第 1 条|第1条/.test(lastUser) ? { quoteId, itemNumbers: [1] } : { quoteId } } };
@@ -68,7 +82,12 @@ try {
   await page.getByRole('button', { name: '保存', exact: true }).first().click();
   await expect(page.getByText('可以生成')).toBeVisible();
   const settings = (await rpc('videoSettings')).settings;
-  await rpc('saveVideoSettings', { ...settings, wan: { ...settings.wan, baseUrl: platforms.origin + '/wan/api/v1' }, videoRoot, pollIntervalMs: 0 });
+  await rpc('saveVideoSettings', {
+    ...settings,
+    wan: { ...settings.wan, baseUrl: platforms.origin + '/wan/api/v1' },
+    videoRoot,
+    pollIntervalMs: 0,
+  });
   await shot('10-settings-video');
   expect(JSON.stringify(await rpc('videoSettings'))).not.toContain(videoKey);
   checks.push('AI and video keys entered in settings UI; renderer never receives key text back');
@@ -109,7 +128,22 @@ try {
   await shot('14-billing-real');
   checks.push('Task list and billing show the real job and confirmed amount');
 
-  writeFileSync(path.join(evidenceRoot, 'video-flow-probe.json'), JSON.stringify({ passed: true, profile, checks, fakeModelCalls: model.calls, platformCreates: platforms.creates.length, realModelRequests: 0, realVideoRequests: 0 }, null, 2));
+  writeFileSync(
+    path.join(evidenceRoot, 'video-flow-probe.json'),
+    JSON.stringify(
+      {
+        passed: true,
+        profile,
+        checks,
+        fakeModelCalls: model.calls,
+        platformCreates: platforms.creates.length,
+        realModelRequests: 0,
+        realVideoRequests: 0,
+      },
+      null,
+      2,
+    ),
+  );
   console.log('Video flow UI probe PASS:', checks.length, 'groups; hidden window; fake model and platform only.');
 } finally {
   await app.close();

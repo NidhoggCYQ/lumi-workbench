@@ -77,7 +77,11 @@ export function startMcpPipe(profile: string, call: (method: string, params?: un
     close: () => {
       server.close();
       for (const socket of sockets) socket.destroy();
-      try { rmSync(file, { force: true }); } catch { /* best effort */ }
+      try {
+        rmSync(file, { force: true });
+      } catch {
+        /* best effort */
+      }
     },
   };
 }

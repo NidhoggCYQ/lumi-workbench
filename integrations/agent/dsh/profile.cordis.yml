@@ -5,7 +5,7 @@
         profile: sdk-minimal
 
     - id: lumi-sdk-host
-      name: "__LUMI_HOST_PLUGIN__"
+      name: '__LUMI_HOST_PLUGIN__'
       inject: [sdkAppStartup, loader]
       config:
         maxTokensAsSuccess: false
@@ -72,7 +72,6 @@
     - id: agent
       name: '@deepseek-ai/dsh-agent'
 
-
     - id: jobs
       name: '@deepseek-ai/dsh-jobs-local'
 
@@ -91,7 +90,7 @@
       name: '@deepseek-ai/dsh-session-checkpoint-policy'
 
     - id: lumi-local-model
-      name: "__LUMI_MODEL_PLUGIN__"
+      name: '__LUMI_MODEL_PLUGIN__'
 
     - id: lumi-business-read-tools
-      name: "__LUMI_TOOLS_PLUGIN__"
+      name: '__LUMI_TOOLS_PLUGIN__'

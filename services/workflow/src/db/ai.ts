@@ -61,9 +61,7 @@ export function aiCommands(db: Database.Database) {
         let costMicros: number | null = null;
         if (config?.priceInputPerMillion !== undefined || config?.priceOutputPerMillion !== undefined) {
           // Price is CNY per 1M tokens, so tokens * price = micro-CNY.
-          costMicros = Math.round(
-            inputTokens * (config.priceInputPerMillion ?? 0) + outputTokens * (config.priceOutputPerMillion ?? 0),
-          );
+          costMicros = Math.round(inputTokens * (config.priceInputPerMillion ?? 0) + outputTokens * (config.priceOutputPerMillion ?? 0));
         }
         db.prepare(
           'INSERT INTO ai_usage (id, provider, model, projectId, chatId, inputTokens, outputTokens, estimatedCostMicros, at) ' +
@@ -91,9 +89,7 @@ export function aiCommands(db: Database.Database) {
               'FROM ai_usage WHERE at >= ? GROUP BY provider, model ORDER BY inputTokens + outputTokens DESC',
           )
           .all(since) as Record<string, number | string | null>[];
-        const recent = db
-          .prepare('SELECT * FROM ai_usage WHERE at >= ? ORDER BY at DESC LIMIT 50')
-          .all(since) as Record<string, unknown>[];
+        const recent = db.prepare('SELECT * FROM ai_usage WHERE at >= ? ORDER BY at DESC LIMIT 50').all(since) as Record<string, unknown>[];
         return {
           since,
           byModel: byModel.map((row) => ({

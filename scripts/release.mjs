@@ -12,8 +12,12 @@ if (process.argv.length > (mode ? 3 : 2) || (mode && !candidate)) throw new Erro
 const lock = read(path.join(root, 'build', 'compatibility-lock.json'));
 const inventory = read(path.join(root, 'build', 'dependency-inventory.json'));
 const config = read(path.join(root, 'build', 'release-config.json'));
-const validFeed = config.provider === 'github' && typeof config.owner === 'string' && typeof config.repo === 'string'
-  && /^[A-Za-z0-9-]+$/.test(config.owner) && /^[A-Za-z0-9._-]+$/.test(config.repo);
+const validFeed =
+  config.provider === 'github' &&
+  typeof config.owner === 'string' &&
+  typeof config.repo === 'string' &&
+  /^[A-Za-z0-9-]+$/.test(config.owner) &&
+  /^[A-Za-z0-9._-]+$/.test(config.repo);
 const acceptanceFile = path.join(evidenceRoot, 'release-acceptance.json');
 const acceptance = existsSync(acceptanceFile) ? read(acceptanceFile) : null;
 const missingChecks = lock.requiredReleaseChecks.filter((check) => acceptance?.checks?.[check] !== true);

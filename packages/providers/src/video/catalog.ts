@@ -35,13 +35,77 @@ export const VIDEO_PRICE_TABLE_VERSION = 'price-table-2026-11-30';
 export const VIDEO_PRICE_TABLE_CHECKED_AT = '2026-11-30';
 
 export const VIDEO_MODELS: readonly VideoModel[] = [
-  { id: 'seedance-2.0', channel: 'seedance', label: 'Seedance 2.0', upstreamModel: 'doubao-seedance-2-0-260128', resolutions: ['480p', '720p', '1080p'], minSeconds: 4, maxSeconds: 15, maxReferenceImages: 9 },
-  { id: 'seedance-2.0-fast', channel: 'seedance', label: 'Seedance 2.0 Fast', upstreamModel: 'doubao-seedance-2-0-fast-260128', resolutions: ['480p', '720p'], minSeconds: 4, maxSeconds: 15, maxReferenceImages: 9 },
-  { id: 'seedance-2.0-mini', channel: 'seedance', label: 'Seedance 2.0 Mini', upstreamModel: 'doubao-seedance-2-0-mini-260615', resolutions: ['480p', '720p'], minSeconds: 4, maxSeconds: 15, maxReferenceImages: 9 },
-  { id: 'seedance-2.5', channel: 'seedance', label: 'Seedance 2.5', upstreamModel: 'doubao-seedance-2-5-260628', resolutions: ['480p', '720p', '1080p'], minSeconds: 4, maxSeconds: 30, maxReferenceImages: 30 },
-  { id: 'seedance-2.5-flash', channel: 'seedance', label: 'Seedance 2.5 Flash', upstreamModel: 'doubao-seedance-2-5-flash-261115', upstreamUnverified: true, resolutions: ['480p', '720p'], minSeconds: 4, maxSeconds: 30, maxReferenceImages: 10 },
-  { id: 'wan-3.0', channel: 'wan', label: 'Wan 3.0', upstreamModel: 'wan3.0-video', resolutions: ['480p', '720p', '1080p'], minSeconds: 2, maxSeconds: 30, maxReferenceImages: 10 },
-  { id: 'wan-3.0-prime', channel: 'wan', label: 'Wan 3.0 Prime', upstreamModel: 'wan3.0-video-prime', resolutions: ['480p', '720p', '1080p'], minSeconds: 2, maxSeconds: 30, maxReferenceImages: 10 },
+  {
+    id: 'seedance-2.0',
+    channel: 'seedance',
+    label: 'Seedance 2.0',
+    upstreamModel: 'doubao-seedance-2-0-260128',
+    resolutions: ['480p', '720p', '1080p'],
+    minSeconds: 4,
+    maxSeconds: 15,
+    maxReferenceImages: 9,
+  },
+  {
+    id: 'seedance-2.0-fast',
+    channel: 'seedance',
+    label: 'Seedance 2.0 Fast',
+    upstreamModel: 'doubao-seedance-2-0-fast-260128',
+    resolutions: ['480p', '720p'],
+    minSeconds: 4,
+    maxSeconds: 15,
+    maxReferenceImages: 9,
+  },
+  {
+    id: 'seedance-2.0-mini',
+    channel: 'seedance',
+    label: 'Seedance 2.0 Mini',
+    upstreamModel: 'doubao-seedance-2-0-mini-260615',
+    resolutions: ['480p', '720p'],
+    minSeconds: 4,
+    maxSeconds: 15,
+    maxReferenceImages: 9,
+  },
+  {
+    id: 'seedance-2.5',
+    channel: 'seedance',
+    label: 'Seedance 2.5',
+    upstreamModel: 'doubao-seedance-2-5-260628',
+    resolutions: ['480p', '720p', '1080p'],
+    minSeconds: 4,
+    maxSeconds: 30,
+    maxReferenceImages: 30,
+  },
+  {
+    id: 'seedance-2.5-flash',
+    channel: 'seedance',
+    label: 'Seedance 2.5 Flash',
+    upstreamModel: 'doubao-seedance-2-5-flash-261115',
+    upstreamUnverified: true,
+    resolutions: ['480p', '720p'],
+    minSeconds: 4,
+    maxSeconds: 30,
+    maxReferenceImages: 10,
+  },
+  {
+    id: 'wan-3.0',
+    channel: 'wan',
+    label: 'Wan 3.0',
+    upstreamModel: 'wan3.0-video',
+    resolutions: ['480p', '720p', '1080p'],
+    minSeconds: 2,
+    maxSeconds: 30,
+    maxReferenceImages: 10,
+  },
+  {
+    id: 'wan-3.0-prime',
+    channel: 'wan',
+    label: 'Wan 3.0 Prime',
+    upstreamModel: 'wan3.0-video-prime',
+    resolutions: ['480p', '720p', '1080p'],
+    minSeconds: 2,
+    maxSeconds: 30,
+    maxReferenceImages: 10,
+  },
 ];
 
 /**
@@ -83,7 +147,10 @@ export type PriceResult = {
  * Price for one video from the price table. Throws VIDEO_PRICE_MISSING when the table has
  * no price for this model/resolution, so a quote is never invented.
  */
-export function priceVideo(input: PriceInput, prices: Record<string, Partial<Record<Resolution, number | null>>> = DEFAULT_VIDEO_PRICES): PriceResult {
+export function priceVideo(
+  input: PriceInput,
+  prices: Record<string, Partial<Record<Resolution, number | null>>> = DEFAULT_VIDEO_PRICES,
+): PriceResult {
   const model = videoModel(input.modelId);
   if (!model.resolutions.includes(input.resolution)) throw new Error('VIDEO_RESOLUTION_UNSUPPORTED');
   if (!Number.isInteger(input.durationSeconds) || input.durationSeconds < model.minSeconds || input.durationSeconds > model.maxSeconds) {
@@ -93,7 +160,7 @@ export function priceVideo(input: PriceInput, prices: Record<string, Partial<Rec
   if (unit === null || unit === undefined || !(unit >= 0)) throw new Error('VIDEO_PRICE_MISSING');
   if (model.channel === 'seedance') {
     const tokens = (input.durationSeconds * FRAME_AREA[input.resolution] * SEEDANCE_FPS) / 1024;
-    const fen = Math.ceil((tokens * unit) / 1_000_000 * 100 - 1e-9);
+    const fen = Math.ceil(((tokens * unit) / 1_000_000) * 100 - 1e-9);
     return { amountFen: fen, basis: `约 ${Math.round(tokens).toLocaleString('en-US')} token × ¥${unit}/百万 token` };
   }
   const fen = Math.ceil(input.durationSeconds * unit * 100 - 1e-9);

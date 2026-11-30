@@ -29,11 +29,13 @@ function isRuntimeContext(message) {
 
 function serializeRequest(options) {
   return {
-    messages: (options.messages ?? []).filter((message) => !isRuntimeContext(message)).map((message) => ({
-      role: message.role,
-      content: (message.content ?? []).map(serializeBlock),
-      ...(message.role === 'tool' ? { toolCallId: message.toolCallId, isError: message.isError === true } : {}),
-    })),
+    messages: (options.messages ?? [])
+      .filter((message) => !isRuntimeContext(message))
+      .map((message) => ({
+        role: message.role,
+        content: (message.content ?? []).map(serializeBlock),
+        ...(message.role === 'tool' ? { toolCallId: message.toolCallId, isError: message.isError === true } : {}),
+      })),
     tools: (options.tools ?? []).map((tool) => ({
       name: tool.name,
       description: tool.description,

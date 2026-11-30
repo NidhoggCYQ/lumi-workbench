@@ -6,8 +6,12 @@ import { FakeVideoPlatforms } from '../fakes/video-platforms.js';
 
 const key = 'video-key-' + randomUUID();
 const platforms = new FakeVideoPlatforms(key, Buffer.from('fake-mp4'));
-beforeAll(async () => { await platforms.start(); });
-afterAll(async () => { await platforms.close(); });
+beforeAll(async () => {
+  await platforms.start();
+});
+afterAll(async () => {
+  await platforms.close();
+});
 
 const request: VideoTaskRequest = {
   upstreamModel: 'model-x',
@@ -18,17 +22,27 @@ const request: VideoTaskRequest = {
   referenceImages: [{ mime: 'image/png', base64: 'aGVsbG8=' }],
 };
 
-test('price table reproduces the official Ark example and the previous tool\'s Wan quote', () => {
+test("price table reproduces the official Ark example and the previous tool's Wan quote", () => {
   // Ark docs: Seedance 2.0, 720p, 5 s, no input video ≈ ¥4.97.
   expect(formatFen(priceVideo({ modelId: 'seedance-2.0', resolution: '720p', durationSeconds: 5 }).amountFen)).toBe('¥4.97');
   // Previous tool (user's real quotes): Wan 3.0, 480P, 15 s = ¥4.50.
   expect(priceVideo({ modelId: 'wan-3.0', resolution: '480p', durationSeconds: 15 }).amountFen).toBe(450);
   // Unpublished price is never guessed; invalid specs are refused before any request.
   expect(() => priceVideo({ modelId: 'wan-3.0', resolution: '720p', durationSeconds: 15 })).toThrow('VIDEO_PRICE_MISSING');
-  expect(() => priceVideo({ modelId: 'seedance-2.0-fast', resolution: '1080p', durationSeconds: 5 })).toThrow('VIDEO_RESOLUTION_UNSUPPORTED');
+  expect(() => priceVideo({ modelId: 'seedance-2.0-fast', resolution: '1080p', durationSeconds: 5 })).toThrow(
+    'VIDEO_RESOLUTION_UNSUPPORTED',
+  );
   expect(() => priceVideo({ modelId: 'seedance-2.0', resolution: '720p', durationSeconds: 20 })).toThrow('VIDEO_DURATION_OUT_OF_RANGE');
   expect(() => priceVideo({ modelId: 'nope', resolution: '720p', durationSeconds: 5 })).toThrow('VIDEO_MODEL_UNKNOWN');
-  expect(VIDEO_MODELS.map((m) => m.id)).toEqual(['seedance-2.0', 'seedance-2.0-fast', 'seedance-2.0-mini', 'seedance-2.5', 'seedance-2.5-flash', 'wan-3.0', 'wan-3.0-prime']);
+  expect(VIDEO_MODELS.map((m) => m.id)).toEqual([
+    'seedance-2.0',
+    'seedance-2.0-fast',
+    'seedance-2.0-mini',
+    'seedance-2.5',
+    'seedance-2.5-flash',
+    'wan-3.0',
+    'wan-3.0-prime',
+  ]);
 });
 
 test('Ark adapter sends the documented body, polls to success and returns usage tokens', async () => {
@@ -43,7 +57,11 @@ test('Ark adapter sends the documented body, polls to success and returns usage 
       { type: 'text', text: '咕嘎和筋肉狗清扫落叶' },
       { type: 'image_url', image_url: { url: 'data:image/png;base64,aGVsbG8=' }, role: 'reference_image' },
     ],
-    resolution: '720p', ratio: '9:16', duration: 12, generate_audio: true, watermark: false,
+    resolution: '720p',
+    ratio: '9:16',
+    duration: 12,
+    generate_audio: true,
+    watermark: false,
   });
   expect(await ark.query(endpoint, taskId)).toEqual({ state: 'running' });
   const done = await ark.query(endpoint, taskId);
@@ -74,7 +92,9 @@ test('only a documented 4xx rejection counts as "not created"; 5xx and dropped c
   const ark = arkAdapter();
   platforms.mode = 'reject401';
   await expect(ark.create(endpoint, request)).rejects.toBeInstanceOf(VideoSubmitRejected);
-  await expect(wanAdapter().create({ baseUrl: platforms.origin + '/wan/api/v1', apiKey: key }, request)).rejects.toBeInstanceOf(VideoSubmitRejected);
+  await expect(wanAdapter().create({ baseUrl: platforms.origin + '/wan/api/v1', apiKey: key }, request)).rejects.toBeInstanceOf(
+    VideoSubmitRejected,
+  );
   platforms.mode = 'server500';
   const serverError = await ark.create(endpoint, request).catch((e) => e);
   expect(serverError).not.toBeInstanceOf(VideoSubmitRejected);

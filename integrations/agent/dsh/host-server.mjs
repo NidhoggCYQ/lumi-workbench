@@ -18,21 +18,29 @@ export function apply(ctx) {
   ctx.provide('lumiBusinessHost', {
     read: (params, signal) => transport.request('lumi/tool.read', params, AbortSignal.any([lifetime.signal, signal])),
     // Conversation-model calls leave this network-less process only through the host channel.
-    model: (params, signal) => transport.request('lumi/llm.complete', params, signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal),
+    model: (params, signal) =>
+      transport.request('lumi/llm.complete', params, signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal),
   });
   let exiting;
   transport.onRequest(async (method, params) => {
     if (method === 'initialize') await ctx.get('loader')?.await();
     const result = await server.handleRequest(method, params);
-    if (method === 'shutdown') setImmediate(() => {
-      exiting ??= (async () => {
-        await transport.flush(); await ctx.root.fiber.dispose(); process.exit(0);
-      })().catch(() => process.exit(1));
-    });
+    if (method === 'shutdown')
+      setImmediate(() => {
+        exiting ??= (async () => {
+          await transport.flush();
+          await ctx.root.fiber.dispose();
+          process.exit(0);
+        })().catch(() => process.exit(1));
+      });
     return result;
   });
   ctx.effect(() => {
     transport.start();
-    return async () => { lifetime.abort(); await server.shutdown(); transport.close(); };
+    return async () => {
+      lifetime.abort();
+      await server.shutdown();
+      transport.close();
+    };
   }, 'lumi.sdk.serve');
 }

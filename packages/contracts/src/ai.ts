@@ -1,16 +1,7 @@
 import { z } from 'zod';
 
 /** Provider ids for the built-in conversation model. All speak the OpenAI-compatible chat API. */
-export const AiProviderId = z.enum([
-  'deepseek',
-  'qwen',
-  'kimi',
-  'glm',
-  'claude',
-  'gpt',
-  'gemini',
-  'custom',
-]);
+export const AiProviderId = z.enum(['deepseek', 'qwen', 'kimi', 'glm', 'claude', 'gpt', 'gemini', 'custom']);
 export type AiProviderId = z.infer<typeof AiProviderId>;
 
 const HttpsUrl = z

@@ -42,8 +42,12 @@ export class FakeVideoPlatforms {
           return;
         }
         const authorized = req.headers.authorization === 'Bearer ' + this.acceptedKey;
-        const isArk = url.startsWith('/ark/'), isWan = url.startsWith('/wan/');
-        if (req.method === 'POST' && (url === '/ark/api/v3/contents/generations/tasks' || url === '/wan/api/v1/services/aigc/video-generation/video-synthesis')) {
+        const isArk = url.startsWith('/ark/'),
+          isWan = url.startsWith('/wan/');
+        if (
+          req.method === 'POST' &&
+          (url === '/ark/api/v3/contents/generations/tasks' || url === '/wan/api/v1/services/aigc/video-generation/video-synthesis')
+        ) {
           if (!authorized || this.mode === 'reject401') {
             return isArk
               ? send(401, { error: { code: 'AuthenticationError', message: 'invalid api key' } })
@@ -62,18 +66,35 @@ export class FakeVideoPlatforms {
         if (req.method === 'GET' && match && (isArk || isWan)) {
           if (!authorized) return send(401, { message: 'invalid key' });
           const task = this.tasks.get(decodeURIComponent(match[1]!));
-          if (!task) return isArk ? send(404, { error: { code: 'NotFound', message: 'task not found' } }) : send(200, { output: { task_status: 'UNKNOWN' } });
+          if (!task)
+            return isArk
+              ? send(404, { error: { code: 'NotFound', message: 'task not found' } })
+              : send(200, { output: { task_status: 'UNKNOWN' } });
           task.polls += 1;
           const done = task.polls > this.succeedAfterPolls;
           const videoUrl = this.origin + '/video/' + encodeURIComponent(match[1]!) + '.mp4';
           if (isArk) {
-            return send(200, done
-              ? { id: match[1], status: 'succeeded', content: { video_url: videoUrl }, usage: { completion_tokens: 108000, total_tokens: 108000 } }
-              : { id: match[1], status: 'running' });
+            return send(
+              200,
+              done
+                ? {
+                    id: match[1],
+                    status: 'succeeded',
+                    content: { video_url: videoUrl },
+                    usage: { completion_tokens: 108000, total_tokens: 108000 },
+                  }
+                : { id: match[1], status: 'running' },
+            );
           }
-          return send(200, done
-            ? { output: { task_id: match[1], task_status: 'SUCCEEDED', video_url: videoUrl }, usage: { served_model: 'wan3.0-video', duration: 15, output_video_duration: 15 } }
-            : { output: { task_id: match[1], task_status: 'RUNNING' } });
+          return send(
+            200,
+            done
+              ? {
+                  output: { task_id: match[1], task_status: 'SUCCEEDED', video_url: videoUrl },
+                  usage: { served_model: 'wan3.0-video', duration: 15, output_video_duration: 15 },
+                }
+              : { output: { task_id: match[1], task_status: 'RUNNING' } },
+          );
         }
         send(404, { message: 'not found' });
       });

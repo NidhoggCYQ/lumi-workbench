@@ -1,5 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, copyFileSync, unlinkSync, statSync, constants } from 'node:fs';
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  copyFileSync,
+  unlinkSync,
+  statSync,
+  constants,
+} from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Readable, Transform } from 'node:stream';
 import path from 'node:path';
@@ -40,17 +50,24 @@ const LoopbackOrHttps = z
 const PriceTable = z.record(z.string(), z.partialRecord(z.enum(['480p', '720p', '1080p']), z.number().min(0).max(1000).nullable()));
 
 export const VideoSettings = z.strictObject({
-  seedance: z.strictObject({ baseUrl: LoopbackOrHttps.optional(), upstream: z.record(z.string(), z.string().min(1).max(120)).optional() }).optional(),
+  seedance: z
+    .strictObject({ baseUrl: LoopbackOrHttps.optional(), upstream: z.record(z.string(), z.string().min(1).max(120)).optional() })
+    .optional(),
   wan: z
     .strictObject({
-      workspaceId: z.string().regex(/^[A-Za-z0-9-]{1,64}$/).optional(),
+      workspaceId: z
+        .string()
+        .regex(/^[A-Za-z0-9-]{1,64}$/)
+        .optional(),
       region: z.enum(['cn-beijing']).optional(),
       baseUrl: LoopbackOrHttps.optional(),
       upstream: z.record(z.string(), z.string().min(1).max(120)).optional(),
     })
     .optional(),
   prices: PriceTable.optional(),
-  concurrency: z.strictObject({ seedance: z.number().int().min(1).max(10).optional(), wan: z.number().int().min(1).max(10).optional() }).optional(),
+  concurrency: z
+    .strictObject({ seedance: z.number().int().min(1).max(10).optional(), wan: z.number().int().min(1).max(10).optional() })
+    .optional(),
   videoRoot: z.string().min(3).max(260).optional(),
   /** How often accepted tasks are queried (default 15 s, as the Wan docs recommend). */
   pollIntervalMs: z.number().int().min(0).max(600000).optional(),
@@ -89,7 +106,10 @@ export const StatusArgs = z.strictObject({ quoteId: z.string().min(1).max(40).op
 export const ExternalConfirmArgs = ConfirmArgs.extend({ userConfirmation: z.string().min(1).max(2000) });
 const AttachTaskArgs = z.strictObject({
   jobId: z.uuid(),
-  taskId: z.string().trim().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  taskId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{1,128}$/),
 });
 const MarkNotCreatedArgs = z.strictObject({ jobId: z.uuid(), note: z.string().trim().min(1).max(500) });
 
@@ -115,7 +135,11 @@ export type ProductionDeps = {
 
 /** Sanitizes a folder or file segment per the storage rules (Windows-reserved names and characters). */
 export function safeSegment(value: string, fallback: string): string {
-  let text = value.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/[. ]+$/g, '').trim().slice(0, 40);
+  let text = value
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/[. ]+$/g, '')
+    .trim()
+    .slice(0, 40);
   if (!text || /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(text) || text === '原片' || text === '废片') text = fallback;
   return text;
 }
@@ -219,13 +243,20 @@ export function productionService(deps: ProductionDeps) {
       quoteId: created.id,
       model: model.label,
       resolution: args.resolution,
-      items: items.map((item) => ({ no: item.no, title: item.title, durationSeconds: item.durationSeconds, amount: formatFen(item.amountFen), basis: item.basis })),
+      items: items.map((item) => ({
+        no: item.no,
+        title: item.title,
+        durationSeconds: item.durationSeconds,
+        amount: formatFen(item.amountFen),
+        basis: item.basis,
+      })),
       total: formatFen(totalFen),
       priceTable: '按 ' + VIDEO_PRICE_TABLE_CHECKED_AT + ' 官方价目表计算，生成后按平台实际用量对账',
       expiresAt: new Date(created.expiresAt).toISOString(),
       readyToGenerate: !missing,
       notReadyReason: missing ?? null,
-      howToConfirm: '把报价发给用户，等用户在对话里回复确认（可以只确认其中几条）。用户回复确认后，再调用 lumi_quote_confirm。不要替用户确认。',
+      howToConfirm:
+        '把报价发给用户，等用户在对话里回复确认（可以只确认其中几条）。用户回复确认后，再调用 lumi_quote_confirm。不要替用户确认。',
     };
   }
 
@@ -261,7 +292,9 @@ export function productionService(deps: ProductionDeps) {
     const selected = q.items.filter((item: { no: number }) => numbers.includes(item.no));
     const expectedAmountFen = selected.reduce((sum: number, item: { amountFen: number }) => sum + item.amountFen, 0);
     // If the user wrote an amount, it must be the amount of what is being confirmed.
-    const amounts = [...user.text.matchAll(/(?:¥|￥)\s*(\d+(?:\.\d{1,2})?)|(\d+(?:\.\d{1,2})?)\s*元/g)].map((m) => Math.round(Number(m[1] ?? m[2]) * 100));
+    const amounts = [...user.text.matchAll(/(?:¥|￥)\s*(\d+(?:\.\d{1,2})?)|(\d+(?:\.\d{1,2})?)\s*元/g)].map((m) =>
+      Math.round(Number(m[1] ?? m[2]) * 100),
+    );
     if (amounts.length && !amounts.includes(expectedAmountFen)) throw new Error('VIDEO_CONFIRM_AMOUNT_MISMATCH');
     const s = await settings();
     const { missing } = endpointOf(s, q.channel);
@@ -282,7 +315,11 @@ export function productionService(deps: ProductionDeps) {
     return {
       confirmed: true,
       quoteId: q.id,
-      items: result.jobs.map((job: { itemNo: number; title: string; amountFen: number }) => ({ no: job.itemNo, title: job.title, amount: formatFen(job.amountFen) })),
+      items: result.jobs.map((job: { itemNo: number; title: string; amountFen: number }) => ({
+        no: job.itemNo,
+        title: job.title,
+        amount: formatFen(job.amountFen),
+      })),
       amount: formatFen(result.amountFen),
       next: '已开始提交生成。成片会自动下载并存到视频目录，可以用 lumi_video_status 查看进度。',
     };
@@ -296,7 +333,14 @@ export function productionService(deps: ProductionDeps) {
       .map((q) => ({
         quoteId: q.id,
         status: q.status,
-        jobs: q.jobs.map((job: any) => ({ id: job.id, no: job.itemNo, title: job.title, state: job.state, file: job.filePath, error: job.errorCode })),
+        jobs: q.jobs.map((job: any) => ({
+          id: job.id,
+          no: job.itemNo,
+          title: job.title,
+          state: job.state,
+          file: job.filePath,
+          error: job.errorCode,
+        })),
       }));
   }
 
@@ -323,9 +367,16 @@ export function productionService(deps: ProductionDeps) {
       await deps.ledger.call('video.markAccepted', { jobId: job.id, taskId, nextPollAt: now() + (s.pollIntervalMs ?? 15000) });
     } catch (error) {
       if (error instanceof VideoSubmitRejected) {
-        await deps.ledger.call('video.markRejected', { jobId: job.id, code: error.platformCode || error.message, message: error.platformMessage });
+        await deps.ledger.call('video.markRejected', {
+          jobId: job.id,
+          code: error.platformCode || error.message,
+          message: error.platformMessage,
+        });
       } else {
-        await deps.ledger.call('video.markUnknown', { jobId: job.id, code: error instanceof Error ? error.message : 'VIDEO_SUBMIT_UNKNOWN' });
+        await deps.ledger.call('video.markUnknown', {
+          jobId: job.id,
+          code: error instanceof Error ? error.message : 'VIDEO_SUBMIT_UNKNOWN',
+        });
       }
     }
   }
@@ -431,7 +482,8 @@ export function productionService(deps: ProductionDeps) {
     try {
       const s = await settings();
       const active = await deps.ledger.call<any[]>('video.jobsByState', { states: ['SENDING', 'ACCEPTED', 'RUNNING', 'UNKNOWN'] });
-      const approved = await deps.ledger.call<boolean>('video.updateHold') ? []
+      const approved = (await deps.ledger.call<boolean>('video.updateHold'))
+        ? []
         : await deps.ledger.call<any[]>('video.jobsByState', { states: ['APPROVED'] });
       for (const channel of ['seedance', 'wan'] as const) {
         // UNKNOWN jobs keep their concurrency slot: they may be running on the platform.
@@ -480,7 +532,18 @@ export function productionService(deps: ProductionDeps) {
   }
 
   return {
-    models, quote, confirm, confirmExternal, status, tick, settings, attachTask, markNotCreated, readQc, setTitle, setCover,
+    models,
+    quote,
+    confirm,
+    confirmExternal,
+    status,
+    tick,
+    settings,
+    attachTask,
+    markNotCreated,
+    readQc,
+    setTitle,
+    setCover,
     saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }),
   };
 }

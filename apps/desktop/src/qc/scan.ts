@@ -16,8 +16,14 @@ function waitFor(video: HTMLVideoElement, event: 'loadeddata' | 'seeked') {
       video.removeEventListener(event, ready);
       video.removeEventListener('error', failed);
     };
-    const ready = () => { cleanup(); resolve(); };
-    const failed = () => { cleanup(); reject(new Error('VIDEO_QC_FRAME_NOT_AVAILABLE')); };
+    const ready = () => {
+      cleanup();
+      resolve();
+    };
+    const failed = () => {
+      cleanup();
+      reject(new Error('VIDEO_QC_FRAME_NOT_AVAILABLE'));
+    };
     const timer = setTimeout(failed, 8000);
     video.addEventListener(event, ready, { once: true });
     video.addEventListener('error', failed, { once: true });
@@ -58,7 +64,7 @@ async function scan(source: string, coverSecond?: number) {
 
   const contact = document.createElement('canvas');
   const cellWidth = 240;
-  const cellHeight = Math.max(1, Math.min(480, Math.round(cellWidth * video.videoHeight / video.videoWidth)));
+  const cellHeight = Math.max(1, Math.min(480, Math.round((cellWidth * video.videoHeight) / video.videoWidth)));
   const count = Math.ceil(duration);
   const columns = Math.min(4, count);
   contact.width = columns * cellWidth;

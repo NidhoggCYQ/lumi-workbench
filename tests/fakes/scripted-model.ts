@@ -32,13 +32,31 @@ export class ScriptedModel {
         const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user');
         const step = this.script({
           lastUser: String(messages[lastUserIndex]?.content ?? ''),
-          toolResults: messages.slice(lastUserIndex + 1).filter((m) => m.role === 'tool').map((m) => String(m.content)),
+          toolResults: messages
+            .slice(lastUserIndex + 1)
+            .filter((m) => m.role === 'tool')
+            .map((m) => String(m.content)),
           history: messages.map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n'),
         });
         const usage = { prompt_tokens: 100, completion_tokens: 20 };
         if ('tool' in step) {
           return send(200, {
-            choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call-' + this.calls, type: 'function', function: { name: step.tool.name, arguments: JSON.stringify(step.tool.args) } }] } }],
+            choices: [
+              {
+                finish_reason: 'tool_calls',
+                message: {
+                  role: 'assistant',
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: 'call-' + this.calls,
+                      type: 'function',
+                      function: { name: step.tool.name, arguments: JSON.stringify(step.tool.args) },
+                    },
+                  ],
+                },
+              },
+            ],
             usage,
           });
         }

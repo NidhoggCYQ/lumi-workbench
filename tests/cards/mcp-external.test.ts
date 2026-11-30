@@ -9,14 +9,16 @@ import { startWorkflow } from '../workflow-process.js';
 const quoteArgs = {
   modelId: 'wan-3.0',
   resolution: '480p',
-  items: [{
-    title: '满院落叶清扫',
-    storyId: 'tool-replace',
-    prompt: '15秒，竖屏9:16。咕嘎和筋肉狗用清扫车清扫满院落叶。',
-    durationSeconds: 15,
-    aspectRatio: '9:16',
-    roles: ['guga', 'muscle-dog'],
-  }],
+  items: [
+    {
+      title: '满院落叶清扫',
+      storyId: 'tool-replace',
+      prompt: '15秒，竖屏9:16。咕嘎和筋肉狗用清扫车清扫满院落叶。',
+      durationSeconds: 15,
+      aspectRatio: '9:16',
+      roles: ['guga', 'muscle-dog'],
+    },
+  ],
 };
 
 test('external sessions read materials, require user confirmation and share a transactional daily cap', async () => {
@@ -38,10 +40,7 @@ test('external sessions read materials, require user confirmation and share a tr
     expect(material).toMatchObject({ id: 'tool-replace', contentKind: 'reference-data' });
     expect(material.text.length).toBeGreaterThan(1000);
 
-    const [quote, budgetQuote] = await Promise.all([
-      session('lumi_quote_create', quoteArgs),
-      session('lumi_quote_create', quoteArgs),
-    ]);
+    const [quote, budgetQuote] = await Promise.all([session('lumi_quote_create', quoteArgs), session('lumi_quote_create', quoteArgs)]);
     expect(quote).toMatchObject({ quoteId: expect.stringMatching(/^Q-/), total: '¥4.50' });
     expect((await workflow.call('overview')).chats.filter((chat: { title: string }) => chat.title === 'Codex · 外部 AI')).toHaveLength(1);
     expect(platforms.creates).toHaveLength(0);
@@ -64,10 +63,15 @@ test('external sessions read materials, require user confirmation and share a tr
     expect(confirmations.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
     const rejected = confirmations.find((outcome) => outcome.status === 'rejected');
     expect(rejected?.reason).toMatchObject({ message: 'VIDEO_DAILY_LIMIT_EXCEEDED' });
-    await expect.poll(async () => {
-      await workflow.call('videoTick');
-      return (await workflow.call('videoJobs')).map((job: { state: string }) => job.state);
-    }, { timeout: 5000 }).toEqual(['SAVED']);
+    await expect
+      .poll(
+        async () => {
+          await workflow.call('videoTick');
+          return (await workflow.call('videoJobs')).map((job: { state: string }) => job.state);
+        },
+        { timeout: 5000 },
+      )
+      .toEqual(['SAVED']);
     expect(platforms.creates).toHaveLength(1);
     const { chats } = await workflow.call('overview');
     const external = chats.find((chat: { title: string }) => chat.title === 'Codex · 外部 AI');
@@ -77,8 +81,9 @@ test('external sessions read materials, require user confirmation and share a tr
     ]);
 
     const otherSession = randomUUID();
-    await expect(session('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: original }, otherSession))
-      .rejects.toThrow('VIDEO_QUOTE_NOT_IN_CHAT');
+    await expect(session('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: original }, otherSession)).rejects.toThrow(
+      'VIDEO_QUOTE_NOT_IN_CHAT',
+    );
     const other = await session('lumi_video_status', {}, otherSession);
     expect(other.quotes).toEqual([]);
     expect((await workflow.call('overview')).chats.filter((entry: { title: string }) => entry.title === 'Codex · 外部 AI')).toHaveLength(2);

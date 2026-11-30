@@ -9,9 +9,12 @@ import { fixture } from '../helpers.js';
 test('a worker disconnect rejects pending and late commands without an uncaught IPC exception', async () => {
   const { dir } = fixture();
   const script = path.join(dir, 'ipc-worker.cjs');
-  await writeFile(script, `process.on('message', (m) => {
+  await writeFile(
+    script,
+    `process.on('message', (m) => {
     if (m.method === 'ping') process.send({ id: m.id, result: 'pong' });
-  });`);
+  });`,
+  );
   const worker = fork(script, [], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
   const exited = once(worker, 'exit');
   const channel = new WorkflowChannel(worker);

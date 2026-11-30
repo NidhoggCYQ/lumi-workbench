@@ -21,8 +21,22 @@ const script: Script = ({ lastUser, toolResults, history }) => {
           modelId: 'wan-3.0',
           resolution: '480p',
           items: [
-            { title: '满院落叶清扫', storyId: 'tool-replace', prompt: PROMPT, durationSeconds: 15, aspectRatio: '9:16', roles: ['guga', 'muscle-dog'] },
-            { title: '屋顶积叶', storyId: 'tool-replace', prompt: PROMPT, durationSeconds: 15, aspectRatio: '9:16', roles: ['guga', 'muscle-dog'] },
+            {
+              title: '满院落叶清扫',
+              storyId: 'tool-replace',
+              prompt: PROMPT,
+              durationSeconds: 15,
+              aspectRatio: '9:16',
+              roles: ['guga', 'muscle-dog'],
+            },
+            {
+              title: '屋顶积叶',
+              storyId: 'tool-replace',
+              prompt: PROMPT,
+              durationSeconds: 15,
+              aspectRatio: '9:16',
+              roles: ['guga', 'muscle-dog'],
+            },
           ],
         },
       },
@@ -35,14 +49,22 @@ const script: Script = ({ lastUser, toolResults, history }) => {
 
 async function setup() {
   const f = fixture();
-  const modelKey = 'sk-' + randomUUID(), videoKey = 'wan-' + randomUUID();
+  const modelKey = 'sk-' + randomUUID(),
+    videoKey = 'wan-' + randomUUID();
   const model = await new ScriptedModel(modelKey, script).start();
   const platforms = await new FakeVideoPlatforms(videoKey, video).start();
   const approvalKey = randomBytes(32).toString('hex');
   const configure = async (workflow: Awaited<ReturnType<typeof startWorkflow>>) => {
-    await workflow.call('saveAiSettings', { activeProvider: 'custom', providers: { custom: { baseUrl: model.origin + '/v1', model: 'scripted' } } });
+    await workflow.call('saveAiSettings', {
+      activeProvider: 'custom',
+      providers: { custom: { baseUrl: model.origin + '/v1', model: 'scripted' } },
+    });
     await workflow.call('setSecrets', { aiKeys: { custom: modelKey }, videoKeys: { wan: videoKey } });
-    await workflow.call('saveVideoSettings', { wan: { baseUrl: platforms.origin + '/wan/api/v1' }, videoRoot: path.join(f.dir, 'videos'), pollIntervalMs: 0 });
+    await workflow.call('saveVideoSettings', {
+      wan: { baseUrl: platforms.origin + '/wan/api/v1' },
+      videoRoot: path.join(f.dir, 'videos'),
+      pollIntervalMs: 0,
+    });
   };
   const workflow = await startWorkflow(f.dir, approvalKey);
   await configure(workflow);
@@ -80,14 +102,12 @@ test('a missing platform receipt can be associated with the original task withou
     expect(saved).toMatchObject({ id: unknown.id, state: 'SAVED', taskId });
     expect(platforms.creates).toHaveLength(1);
     await expect(attach(taskId!)).rejects.toThrow('VIDEO_JOB_STATE_CONFLICT');
-    await expect(workflow.call('videoMarkNotCreated', { jobId: saved.id, note: '人工核对' }))
-      .rejects.toThrow('VIDEO_JOB_STATE_CONFLICT');
+    await expect(workflow.call('videoMarkNotCreated', { jobId: saved.id, note: '人工核对' })).rejects.toThrow('VIDEO_JOB_STATE_CONFLICT');
 
     await say('第二条也可以，开始生成');
     const jobs = await drain(workflow, (list) => list.length === 2 && list.some((job) => job.state === 'UNKNOWN'));
     const other = jobs.find((job) => job.state === 'UNKNOWN');
-    await expect(workflow.call('videoAttachTask', { jobId: other.id, taskId }))
-      .rejects.toThrow('VIDEO_TASK_ID_IN_USE');
+    await expect(workflow.call('videoAttachTask', { jobId: other.id, taskId })).rejects.toThrow('VIDEO_TASK_ID_IN_USE');
     expect(platforms.creates).toHaveLength(2);
   } finally {
     await workflow.close();
@@ -125,7 +145,7 @@ test('marking a verified missing task releases its slot and preserves the origin
   }
 });
 
-test('quote in chat → only the user\'s real reply confirms → one submission per item → download into the folder rules', async () => {
+test("quote in chat → only the user's real reply confirms → one submission per item → download into the folder rules", async () => {
   const { f, model, platforms, workflow, say } = await setup();
   try {
     // 1. Quote. Nothing is submitted.
@@ -145,7 +165,7 @@ test('quote in chat → only the user\'s real reply confirms → one submission 
     // 4. Negation wins even with a confirm word in the sentence.
     chat = await say('先不要生成，我确认一下剧情');
     expect(chat.messages.at(-1).text).toContain('VIDEO_CONFIRM_NOT_EXPLICIT');
-    expect((await workflow.call('videoJobs'))).toHaveLength(0);
+    expect(await workflow.call('videoJobs')).toHaveLength(0);
     await workflow.call('videoTick');
     expect(platforms.creates).toHaveLength(0);
 

@@ -110,7 +110,14 @@ export function arkAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
       const json = await readJson(response);
       if (response.status === 404) return { state: 'unknown', errorCode: 'TASK_NOT_FOUND' };
       if (!response.ok || !json) throw new Error('VIDEO_QUERY_HTTP_' + response.status);
-      const map: Record<string, TaskState> = { queued: 'queued', running: 'running', succeeded: 'succeeded', failed: 'failed', cancelled: 'cancelled', expired: 'expired' };
+      const map: Record<string, TaskState> = {
+        queued: 'queued',
+        running: 'running',
+        succeeded: 'succeeded',
+        failed: 'failed',
+        cancelled: 'cancelled',
+        expired: 'expired',
+      };
       const status: TaskStatus = { state: map[String(json.status)] ?? 'unknown' };
       if (json.content?.video_url) status.videoUrl = String(json.content.video_url);
       if (json.usage?.completion_tokens !== undefined) status.usage = { tokens: Number(json.usage.completion_tokens) };
@@ -171,7 +178,14 @@ export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
       });
       const json = await readJson(response);
       if (!response.ok || !json) throw new Error('VIDEO_QUERY_HTTP_' + response.status);
-      const map: Record<string, TaskState> = { PENDING: 'queued', RUNNING: 'running', SUCCEEDED: 'succeeded', FAILED: 'failed', CANCELED: 'cancelled', UNKNOWN: 'unknown' };
+      const map: Record<string, TaskState> = {
+        PENDING: 'queued',
+        RUNNING: 'running',
+        SUCCEEDED: 'succeeded',
+        FAILED: 'failed',
+        CANCELED: 'cancelled',
+        UNKNOWN: 'unknown',
+      };
       const output = json.output ?? {};
       const status: TaskStatus = { state: map[String(output.task_status)] ?? 'unknown' };
       if (output.video_url) status.videoUrl = String(output.video_url);

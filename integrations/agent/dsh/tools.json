@@ -24,9 +24,7 @@
           "pattern": "^[0-9a-f]{64}$"
         }
       },
-      "required": [
-        "storyId"
-      ],
+      "required": ["storyId"],
       "additionalProperties": false
     }
   },
@@ -38,10 +36,7 @@
       "properties": {
         "roleId": {
           "type": "string",
-          "enum": [
-            "guga",
-            "muscle-dog"
-          ]
+          "enum": ["guga", "muscle-dog"]
         }
       },
       "additionalProperties": false
@@ -124,12 +119,7 @@
                   "frame": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": [
-                      "x",
-                      "y",
-                      "w",
-                      "h"
-                    ],
+                    "required": ["x", "y", "w", "h"],
                     "properties": {
                       "x": {
                         "type": "integer",
@@ -154,13 +144,7 @@
                     }
                   }
                 },
-                "required": [
-                  "type",
-                  "nodeId",
-                  "title",
-                  "prompt",
-                  "frame"
-                ],
+                "required": ["type", "nodeId", "title", "prompt", "frame"],
                 "additionalProperties": false
               },
               {
@@ -179,12 +163,7 @@
                   "frame": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": [
-                      "x",
-                      "y",
-                      "w",
-                      "h"
-                    ],
+                    "required": ["x", "y", "w", "h"],
                     "properties": {
                       "x": {
                         "type": "integer",
@@ -209,11 +188,7 @@
                     }
                   }
                 },
-                "required": [
-                  "type",
-                  "nodeId",
-                  "frame"
-                ],
+                "required": ["type", "nodeId", "frame"],
                 "additionalProperties": false
               },
               {
@@ -240,11 +215,7 @@
                     "maxItems": 20
                   }
                 },
-                "required": [
-                  "type",
-                  "nodeId",
-                  "sourceNodeIds"
-                ],
+                "required": ["type", "nodeId", "sourceNodeIds"],
                 "additionalProperties": false
               },
               {
@@ -266,11 +237,7 @@
                     "maxLength": 120
                   }
                 },
-                "required": [
-                  "type",
-                  "nodeId",
-                  "title"
-                ],
+                "required": ["type", "nodeId", "title"],
                 "additionalProperties": false
               },
               {
@@ -287,22 +254,14 @@
                     "pattern": "^[a-zA-Z0-9:_-]+$"
                   }
                 },
-                "required": [
-                  "type",
-                  "nodeId"
-                ],
+                "required": ["type", "nodeId"],
                 "additionalProperties": false
               }
             ]
           }
         }
       },
-      "required": [
-        "documentId",
-        "operationId",
-        "expectedRevision",
-        "operations"
-      ],
+      "required": ["documentId", "operationId", "expectedRevision", "operations"],
       "additionalProperties": false
     }
   },
@@ -314,13 +273,7 @@
       "properties": {
         "storyId": {
           "type": "string",
-          "enum": [
-            "tool-replace",
-            "door-reveal",
-            "milk-tea-prank",
-            "mischief",
-            "giant-chase"
-          ]
+          "enum": ["tool-replace", "door-reveal", "milk-tea-prank", "mischief", "giant-chase"]
         },
         "title": {
           "type": "string",
@@ -344,11 +297,7 @@
         },
         "aspectRatio": {
           "type": "string",
-          "enum": [
-            "9:16",
-            "16:9",
-            "1:1"
-          ]
+          "enum": ["9:16", "16:9", "1:1"]
         },
         "checks": {
           "type": "array",
@@ -356,11 +305,7 @@
           "maxItems": 8,
           "items": {
             "type": "object",
-            "required": [
-              "finding",
-              "correction",
-              "verification"
-            ],
+            "required": ["finding", "correction", "verification"],
             "additionalProperties": false,
             "properties": {
               "finding": {
@@ -382,15 +327,7 @@
           }
         }
       },
-      "required": [
-        "storyId",
-        "title",
-        "branch",
-        "prompt",
-        "durationSeconds",
-        "aspectRatio",
-        "checks"
-      ],
+      "required": ["storyId", "title", "branch", "prompt", "durationSeconds", "aspectRatio", "checks"],
       "additionalProperties": false
     }
   },
@@ -409,11 +346,7 @@
     "parameters": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "modelId",
-        "resolution",
-        "items"
-      ],
+      "required": ["modelId", "resolution", "items"],
       "properties": {
         "modelId": {
           "type": "string",
@@ -429,11 +362,7 @@
         },
         "resolution": {
           "type": "string",
-          "enum": [
-            "480p",
-            "720p",
-            "1080p"
-          ]
+          "enum": ["480p", "720p", "1080p"]
         },
         "items": {
           "type": "array",
@@ -442,14 +371,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "title",
-              "storyId",
-              "prompt",
-              "durationSeconds",
-              "aspectRatio",
-              "roles"
-            ],
+            "required": ["title", "storyId", "prompt", "durationSeconds", "aspectRatio", "roles"],
             "properties": {
               "title": {
                 "type": "string",
@@ -459,13 +381,7 @@
               },
               "storyId": {
                 "type": "string",
-                "enum": [
-                  "tool-replace",
-                  "door-reveal",
-                  "milk-tea-prank",
-                  "mischief",
-                  "giant-chase"
-                ],
+                "enum": ["tool-replace", "door-reveal", "milk-tea-prank", "mischief", "giant-chase"],
                 "description": "所属剧情类别，决定存放目录"
               },
               "prompt": {
@@ -481,21 +397,14 @@
               },
               "aspectRatio": {
                 "type": "string",
-                "enum": [
-                  "9:16",
-                  "16:9",
-                  "1:1"
-                ]
+                "enum": ["9:16", "16:9", "1:1"]
               },
               "roles": {
                 "type": "array",
                 "maxItems": 2,
                 "items": {
                   "type": "string",
-                  "enum": [
-                    "guga",
-                    "muscle-dog"
-                  ]
+                  "enum": ["guga", "muscle-dog"]
                 },
                 "description": "要作为参考图的角色，顺序即参考图 1、2"
               }
@@ -511,9 +420,7 @@
     "parameters": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "quoteId"
-      ],
+      "required": ["quoteId"],
       "properties": {
         "quoteId": {
           "type": "string",

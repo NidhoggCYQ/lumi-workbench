@@ -29,8 +29,13 @@ export function desktopUpdater(source: string, enabled: boolean, call: Call, shu
   if (enabled) {
     try {
       const config = JSON.parse(readFileSync(path.join(source, 'build', 'release-config.json'), 'utf8'));
-      if (config.provider === 'github' && typeof config.owner === 'string' && typeof config.repo === 'string'
-          && /^[A-Za-z0-9-]+$/.test(config.owner) && /^[A-Za-z0-9._-]+$/.test(config.repo)) {
+      if (
+        config.provider === 'github' &&
+        typeof config.owner === 'string' &&
+        typeof config.repo === 'string' &&
+        /^[A-Za-z0-9-]+$/.test(config.owner) &&
+        /^[A-Za-z0-9._-]+$/.test(config.repo)
+      ) {
         const runtimeRequire = createRequire(path.join(source, 'package.json'));
         const selected: Updater = runtimeRequire('electron-updater').autoUpdater;
         selected.logger = null;

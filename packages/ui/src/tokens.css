@@ -29,11 +29,11 @@
   --radius-sm: 7px;
   --radius: 9px;
   --radius-lg: 12px;
-  --shadow-1: 0 1px 2px rgb(20 20 30 / .04);
-  --shadow-2: 0 12px 32px -12px rgb(20 20 30 / .18), 0 2px 6px rgb(20 20 30 / .05);
+  --shadow-1: 0 1px 2px rgb(20 20 30 / 0.04);
+  --shadow-2: 0 12px 32px -12px rgb(20 20 30 / 0.18), 0 2px 6px rgb(20 20 30 / 0.05);
   --glass: 1;
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, monospace;
 }
 .dark {
   --dsw-bg: 18 18 20;
@@ -68,20 +68,84 @@
   --lumi-canvas-brand: #6e56cf;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; background: rgb(var(--dsw-bg)); color: rgb(var(--dsw-text)); font: 13.5px/1.55 var(--font-ui); -webkit-font-smoothing: antialiased; }
-button, input, textarea, select { font: inherit; color: inherit; }
-button { cursor: pointer; border: 1px solid rgb(var(--dsw-border)); border-radius: var(--radius); background: rgb(var(--dsw-surface)); padding: 7px 13px; font-weight: 550; }
-button:disabled { cursor: not-allowed; }
-button:hover:not(:disabled) { background: rgb(var(--dsw-surface-2)); }
-:focus-visible { outline: 2px solid rgb(var(--dsw-brand)); outline-offset: 2px; }
-.primary { background: rgb(var(--dsw-ink)); color: rgb(var(--dsw-surface)); border-color: rgb(var(--dsw-ink)); }
-.primary:hover:not(:disabled) { background: rgb(var(--dsw-ink)); filter: brightness(1.25); }
-.dark .primary:hover:not(:disabled) { filter: brightness(.9); }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: rgb(var(--dsw-bg));
+  color: rgb(var(--dsw-text));
+  font: 13.5px/1.55 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 1px solid rgb(var(--dsw-border));
+  border-radius: var(--radius);
+  background: rgb(var(--dsw-surface));
+  padding: 7px 13px;
+  font-weight: 550;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+button:hover:not(:disabled) {
+  background: rgb(var(--dsw-surface-2));
+}
+:focus-visible {
+  outline: 2px solid rgb(var(--dsw-brand));
+  outline-offset: 2px;
+}
+.primary {
+  background: rgb(var(--dsw-ink));
+  color: rgb(var(--dsw-surface));
+  border-color: rgb(var(--dsw-ink));
+}
+.primary:hover:not(:disabled) {
+  background: rgb(var(--dsw-ink));
+  filter: brightness(1.25);
+}
+.dark .primary:hover:not(:disabled) {
+  filter: brightness(0.9);
+}
 
-.status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; font-size: .86em; font-weight: 550; color: rgb(var(--dsw-idle)); background: rgb(var(--dsw-idle-soft)); white-space: nowrap; }
-.status.run { color: rgb(var(--dsw-run)); background: rgb(var(--dsw-run-soft)); }
-.status.ok { color: rgb(var(--dsw-ok)); background: rgb(var(--dsw-ok-soft)); }
-.status.unknown { color: rgb(var(--dsw-unknown)); background: rgb(var(--dsw-unknown-soft)); border: 1px dashed rgb(var(--dsw-unknown)); }
-.status.error { color: rgb(var(--dsw-err)); background: rgb(var(--dsw-err-soft)); }
-.status.warn { color: rgb(var(--dsw-warn)); background: rgb(var(--dsw-warn-soft)); }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.86em;
+  font-weight: 550;
+  color: rgb(var(--dsw-idle));
+  background: rgb(var(--dsw-idle-soft));
+  white-space: nowrap;
+}
+.status.run {
+  color: rgb(var(--dsw-run));
+  background: rgb(var(--dsw-run-soft));
+}
+.status.ok {
+  color: rgb(var(--dsw-ok));
+  background: rgb(var(--dsw-ok-soft));
+}
+.status.unknown {
+  color: rgb(var(--dsw-unknown));
+  background: rgb(var(--dsw-unknown-soft));
+  border: 1px dashed rgb(var(--dsw-unknown));
+}
+.status.error {
+  color: rgb(var(--dsw-err));
+  background: rgb(var(--dsw-err-soft));
+}
+.status.warn {
+  color: rgb(var(--dsw-warn));
+  background: rgb(var(--dsw-warn-soft));
+}

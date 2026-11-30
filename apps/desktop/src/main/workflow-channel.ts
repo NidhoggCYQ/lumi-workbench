@@ -36,7 +36,9 @@ export class WorkflowChannel {
         if (this.pending.delete(id)) reject(unavailable());
       };
       try {
-        this.worker.send({ id, method, params }, (error) => { if (error) fail(); });
+        this.worker.send({ id, method, params }, (error) => {
+          if (error) fail();
+        });
       } catch {
         fail();
       }

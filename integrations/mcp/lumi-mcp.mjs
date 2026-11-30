@@ -22,7 +22,9 @@ let stopped = false;
 
 async function connect() {
   if (connection) return connection;
-  connecting ??= openConnection().finally(() => { connecting = undefined; });
+  connecting ??= openConnection().finally(() => {
+    connecting = undefined;
+  });
   return connecting;
 }
 
@@ -31,9 +33,14 @@ async function openConnection() {
   try {
     settings = JSON.parse(await readFile(connectionFile, 'utf8'));
     const prefix = '\\\\.\\pipe\\lumi-workbench-';
-    if (typeof settings.pipe !== 'string' || !settings.pipe.startsWith(prefix)
-        || !/^[a-f0-9]{16}$/.test(settings.pipe.slice(prefix.length))
-        || typeof settings.token !== 'string' || !/^[a-f0-9]{64}$/.test(settings.token) || stopped) {
+    if (
+      typeof settings.pipe !== 'string' ||
+      !settings.pipe.startsWith(prefix) ||
+      !/^[a-f0-9]{16}$/.test(settings.pipe.slice(prefix.length)) ||
+      typeof settings.token !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(settings.token) ||
+      stopped
+    ) {
       throw new Error(unavailable);
     }
   } catch {
@@ -129,8 +136,11 @@ async function receive(line) {
     return;
   }
   const id = request?.id;
-  if (request?.jsonrpc !== '2.0' || typeof request.method !== 'string'
-      || (id !== undefined && typeof id !== 'number' && typeof id !== 'string')) {
+  if (
+    request?.jsonrpc !== '2.0' ||
+    typeof request.method !== 'string' ||
+    (id !== undefined && typeof id !== 'number' && typeof id !== 'string')
+  ) {
     rpcError(null, -32600, '无效的 JSON-RPC 请求。');
     return;
   }

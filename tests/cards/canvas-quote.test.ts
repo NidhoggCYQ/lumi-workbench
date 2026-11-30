@@ -12,11 +12,21 @@ test('a canvas quote belongs to the active chat and creates no generation jobs',
     const { id: chatId } = await workflow.call('newChat', { projectId });
     const canvasNodeId = 'shape:sample';
     const quote = await workflow.call('videoCanvasQuote', {
-      projectId, chatId, canvasNodeId, modelId: 'wan-3.0', resolution: '480p',
-      items: [{
-        title: '画布提示词', storyId: 'tool-replace', prompt: '工具替换。场景为院子，咕嘎与筋肉狗用清扫车清扫。',
-        durationSeconds: 5, aspectRatio: '9:16', roles: ['guga'],
-      }],
+      projectId,
+      chatId,
+      canvasNodeId,
+      modelId: 'wan-3.0',
+      resolution: '480p',
+      items: [
+        {
+          title: '画布提示词',
+          storyId: 'tool-replace',
+          prompt: '工具替换。场景为院子，咕嘎与筋肉狗用清扫车清扫。',
+          durationSeconds: 5,
+          aspectRatio: '9:16',
+          roles: ['guga'],
+        },
+      ],
     });
     expect(quote.total).toBe('¥1.50');
     const chat = await workflow.call('getChat', { projectId, id: chatId });

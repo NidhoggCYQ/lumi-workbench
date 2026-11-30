@@ -21,8 +21,12 @@ export function videoMediaRequest(loadJob: (jobId: string) => Promise<MediaJob>)
     try {
       const job = await loadJob(id.data.jobId);
       if (job.state !== 'SAVED') return new Response(null, { status: 404 });
-      const stored = host === 'job' ? job.filePath : host === 'cover' ? job.coverPath
-        : job.qcJson && VideoQcResult.parse(JSON.parse(job.qcJson)).contactSheet;
+      const stored =
+        host === 'job'
+          ? job.filePath
+          : host === 'cover'
+            ? job.coverPath
+            : job.qcJson && VideoQcResult.parse(JSON.parse(job.qcJson)).contactSheet;
       if (!stored) return new Response(null, { status: 404 });
       filePath = stored;
       const file = await lstat(filePath);
@@ -34,7 +38,9 @@ export function videoMediaRequest(loadJob: (jobId: string) => Promise<MediaJob>)
 
     const headers = new Headers({
       'Content-Type': host === 'job' ? 'video/mp4' : host === 'cover' ? 'image/jpeg' : 'image/png',
-      'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': 'null',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': 'null',
     });
     const range = request.headers.get('range');
     let start = 0;

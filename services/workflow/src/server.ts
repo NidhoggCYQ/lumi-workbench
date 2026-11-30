@@ -13,7 +13,16 @@ import { dispatch } from './dispatch.js';
 import { FakeVideoServer } from '../../../tests/fakes/video-server.js';
 import { LocalTransport } from '../../../packages/providers/src/local-transport.js';
 import type { Review } from '../../../packages/contracts/src/command.js';
-import { ProjectInput, NewChatInput, ChatScope, ChatInput, DraftInput, BatchScope, BindBatchInput, DemoDraftInput } from '../../../packages/contracts/src/workspace.js';
+import {
+  ProjectInput,
+  NewChatInput,
+  ChatScope,
+  ChatInput,
+  DraftInput,
+  BatchScope,
+  BindBatchInput,
+  DemoDraftInput,
+} from '../../../packages/contracts/src/workspace.js';
 import { readBridge } from './tools/read-bridge.js';
 import { materialLibrary } from './materials.js';
 import { completeChat, listModels, type RoutedRequest } from './ai/openai-compatible.js';
@@ -33,31 +42,55 @@ let library: ReturnType<typeof materialLibrary>;
 let harness: any;
 let media: MediaClient | undefined;
 let mediaStarting: Promise<MediaClient> | undefined;
-async function canvas(allowRestart=false) {
-  if(media && !media.available){if(!allowRestart)throw new Error('MEDIA_PROCESS_UNAVAILABLE');mediaStarting=undefined;}
+async function canvas(allowRestart = false) {
+  if (media && !media.available) {
+    if (!allowRestart) throw new Error('MEDIA_PROCESS_UNAVAILABLE');
+    mediaStarting = undefined;
+  }
   if (!mediaStarting) {
-    const instance = new MediaClient({cacheRoot:config.cacheRoot,home:path.join(config.home,'media'),packaged:config.production === true});
-    media=instance;
-    mediaStarting=instance.ready.then(()=>instance);
-    mediaStarting.catch(()=>{mediaStarting=undefined;});
+    const instance = new MediaClient({
+      cacheRoot: config.cacheRoot,
+      home: path.join(config.home, 'media'),
+      packaged: config.production === true,
+    });
+    media = instance;
+    mediaStarting = instance.ready.then(() => instance);
+    mediaStarting.catch(() => {
+      mediaStarting = undefined;
+    });
   }
   return mediaStarting;
 }
-const MediaView = z.object({projectId:WorkspaceId,viewId:z.string().uuid()}).strict();
+const MediaView = z.object({ projectId: WorkspaceId, viewId: z.string().uuid() }).strict();
 const CanvasVideoQuote = QuoteArgs.extend({
   projectId: WorkspaceId,
   chatId: WorkspaceId,
   canvasNodeId: z.string().regex(/^[A-Za-z0-9:_-]{1,200}$/),
 });
-async function mediaRequest(method:string,input:unknown) {
-  const p = (method==='mediaSave' ? MediaView.extend({command:z.unknown()}).strict() :
-    method==='mediaPause' ? MediaView.extend({chatId:WorkspaceId,revision:z.number().int().positive()}).strict() :
-    method==='mediaReceipt' ? MediaView.extend({operationId:z.string().uuid()}).strict() : MediaView).parse(input);
-  const project=await ledger.call('workspace.project',{projectId:p.projectId});
-  if (method==='mediaPause') await ledger.call('workspace.getChat',{projectId:p.projectId,id:(p as any).chatId});
-  const commands:Record<string,string>={mediaOpen:'open',mediaInspect:'inspect',mediaSave:'applyUi',mediaPause:'pause',mediaResume:'resume',mediaHeartbeat:'heartbeat',mediaReceipt:'receipt',mediaClose:'close'};
-  const runtime=await canvas(method==='mediaOpen');
-  return runtime.call(commands[method]!,method==='mediaOpen'?{...p,name:project.name}:p);
+async function mediaRequest(method: string, input: unknown) {
+  const p = (
+    method === 'mediaSave'
+      ? MediaView.extend({ command: z.unknown() }).strict()
+      : method === 'mediaPause'
+        ? MediaView.extend({ chatId: WorkspaceId, revision: z.number().int().positive() }).strict()
+        : method === 'mediaReceipt'
+          ? MediaView.extend({ operationId: z.string().uuid() }).strict()
+          : MediaView
+  ).parse(input);
+  const project = await ledger.call('workspace.project', { projectId: p.projectId });
+  if (method === 'mediaPause') await ledger.call('workspace.getChat', { projectId: p.projectId, id: (p as any).chatId });
+  const commands: Record<string, string> = {
+    mediaOpen: 'open',
+    mediaInspect: 'inspect',
+    mediaSave: 'applyUi',
+    mediaPause: 'pause',
+    mediaResume: 'resume',
+    mediaHeartbeat: 'heartbeat',
+    mediaReceipt: 'receipt',
+    mediaClose: 'close',
+  };
+  const runtime = await canvas(method === 'mediaOpen');
+  return runtime.call(commands[method]!, method === 'mediaOpen' ? { ...p, name: project.name } : p);
 }
 let tools: ReturnType<typeof readBridge>;
 let harnessStarting: Promise<any> | undefined;
@@ -159,13 +192,16 @@ async function engine() {
       const runtime = await import(pathToFileURL(path.join(config.source, 'integrations/agent/dsh/runtime.mjs')).href);
       harness = await runtime.createIsolatedHarness({
         dependencyRoot: path.join(config.cacheRoot, 'dsh-runtime'),
-        home: path.join(config.home, 'dsh'), workspace: path.join(config.home, 'workspace'),
+        home: path.join(config.home, 'dsh'),
+        workspace: path.join(config.home, 'workspace'),
         onToolRead: (request: unknown) => tools.dispatch(request),
         onModelCall: (request: any) => modelCall(request),
       });
       return harness;
     })();
-    harnessStarting.catch(() => { harnessStarting = undefined; });
+    harnessStarting.catch(() => {
+      harnessStarting = undefined;
+    });
   }
   return harnessStarting;
 }
@@ -178,8 +214,20 @@ async function scopedBatch(input: unknown) {
 }
 
 async function execute(method: string, input: any) {
-  if (config?.production && ['demoDraft','renewSimulationQuote','challenge','approvedDemo','reconcileDemo',
-    'receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult'].includes(method)) {
+  if (
+    config?.production &&
+    [
+      'demoDraft',
+      'renewSimulationQuote',
+      'challenge',
+      'approvedDemo',
+      'reconcileDemo',
+      'receiveSimulationResult',
+      'previewSimulationResult',
+      'reviewSimulationResult',
+      'archiveSimulationResult',
+    ].includes(method)
+  ) {
     throw new Error('SIMULATION_DEVELOPMENT_ONLY');
   }
   switch (method) {
@@ -193,12 +241,17 @@ async function execute(method: string, input: any) {
       const legacy = existsSync(previousM0) ? JSON.parse(readFileSync(previousM0, 'utf8')) : [];
       await ledger.call('workspace.bootstrap', { legacy });
       if (!config.production) {
-        const fixture = readFileSync(path.join(config.source,'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
+        const fixture = readFileSync(path.join(config.source, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
         if (createHash('sha256').update(fixture).digest('hex') !== 'e909da091f93670165236ae1c1a8c677ab687532951b2d2a285a41edeefaf99b') {
           throw new Error('SIMULATION_FIXTURE_INTEGRITY_MISMATCH');
         }
-        fake = await new FakeVideoServer('accepted', path.join(config.home, 'fake-wire.jsonl'), path.join(config.home, 'fake-cloud.json'),fixture).start();
-        delivery = simulationDelivery(ledger,config.home,config.cacheRoot,new LocalTransport(fake.origin));
+        fake = await new FakeVideoServer(
+          'accepted',
+          path.join(config.home, 'fake-wire.jsonl'),
+          path.join(config.home, 'fake-cloud.json'),
+          fixture,
+        ).start();
+        delivery = simulationDelivery(ledger, config.home, config.cacheRoot, new LocalTransport(fake.origin));
       }
       quality = videoQuality(ledger, config.cacheRoot, config.home);
       reviewing = videoReview(ledger);
@@ -210,7 +263,11 @@ async function execute(method: string, input: any) {
         home: config.home,
         desktopDir: typeof input.desktopDir === 'string' ? input.desktopDir : null,
         storyTitle: (storyId: string) => {
-          try { return library.get(storyId).title; } catch { return '其他'; }
+          try {
+            return library.get(storyId).title;
+          } catch {
+            return '其他';
+          }
         },
         videoKey: (channel) => videoKeys.get(channel),
       });
@@ -218,29 +275,61 @@ async function execute(method: string, input: any) {
       // UNKNOWN jobs are never resent; accepted jobs are only queried.
       dispatcherTimer = setInterval(() => void production.tick().catch(() => undefined), 3000);
       external = externalTools({ ledger, library, production: () => production });
-      tools = readBridge(ledger, library, {
-        lookup:async projectId=>mediaStarting?(await mediaStarting).call('lookup',{projectId}):null,
-        apply:async(scope,command)=>{
-          if(!mediaStarting)throw new Error('CANVAS_PAUSE_REQUIRED');
-          return (await mediaStarting).call('agentApply',{projectId:scope.projectId,chatId:scope.id,sessionId:scope.sessionId,command});
+      tools = readBridge(
+        ledger,
+        library,
+        {
+          lookup: async (projectId) => (mediaStarting ? (await mediaStarting).call('lookup', { projectId }) : null),
+          apply: async (scope, command) => {
+            if (!mediaStarting) throw new Error('CANVAS_PAUSE_REQUIRED');
+            return (await mediaStarting).call('agentApply', {
+              projectId: scope.projectId,
+              chatId: scope.id,
+              sessionId: scope.sessionId,
+              command,
+            });
+          },
         },
-      }, () => production);
+        () => production,
+      );
       return { ready: true };
     }
     case 'overview': {
       const workspace = await ledger.call('workspace.summary');
       return {
-        ...workspace, simulationResults: await ledger.call('simulationResult.list'), batches: await ledger.call('list', { limit: 1000 }), counters: await ledger.call('counters'),
-        fakeStats: fake?.stats ?? { wirePosts: 0 }, service: { connectedAt: Date.now(), dsh: harness ? 'READY' : 'ON_DEMAND', activeChats: busy.size, ...(await ledger.call('eventHead')) },
+        ...workspace,
+        simulationResults: await ledger.call('simulationResult.list'),
+        batches: await ledger.call('list', { limit: 1000 }),
+        counters: await ledger.call('counters'),
+        fakeStats: fake?.stats ?? { wirePosts: 0 },
+        service: {
+          connectedAt: Date.now(),
+          dsh: harness ? 'READY' : 'ON_DEMAND',
+          activeChats: busy.size,
+          ...(await ledger.call('eventHead')),
+        },
         production: config.production === true,
       };
     }
-    case 'mediaOpen': case 'mediaInspect': case 'mediaSave': case 'mediaPause': case 'mediaResume': case 'mediaHeartbeat': case 'mediaReceipt': case 'mediaClose': return mediaRequest(method,input);
-    case 'createProject': return ledger.call('workspace.createProject', ProjectInput.parse(input));
-    case 'newChat': return ledger.call('workspace.newChat', NewChatInput.parse(input));
-    case 'getChat': return withQuotes(await ledger.call('workspace.getChat', ChatScope.parse(input)));
-    case 'saveDraft': return ledger.call('workspace.saveDraft', DraftInput.parse(input));
-    case 'bindBatch': return ledger.call('workspace.bindBatch', BindBatchInput.parse(input));
+    case 'mediaOpen':
+    case 'mediaInspect':
+    case 'mediaSave':
+    case 'mediaPause':
+    case 'mediaResume':
+    case 'mediaHeartbeat':
+    case 'mediaReceipt':
+    case 'mediaClose':
+      return mediaRequest(method, input);
+    case 'createProject':
+      return ledger.call('workspace.createProject', ProjectInput.parse(input));
+    case 'newChat':
+      return ledger.call('workspace.newChat', NewChatInput.parse(input));
+    case 'getChat':
+      return withQuotes(await ledger.call('workspace.getChat', ChatScope.parse(input)));
+    case 'saveDraft':
+      return ledger.call('workspace.saveDraft', DraftInput.parse(input));
+    case 'bindBatch':
+      return ledger.call('workspace.bindBatch', BindBatchInput.parse(input));
     case 'setSecrets': {
       // Sent only by the Electron main process (not reachable from the renderer allow-list).
       const next = new Map<AiProviderId, string>();
@@ -288,7 +377,10 @@ async function execute(method: string, input: any) {
     case 'videoCanvasQuote': {
       const { projectId, chatId, canvasNodeId, ...args } = CanvasVideoQuote.parse(input);
       const chat = await ledger.call('workspace.getChat', { projectId, id: chatId });
-      return production.quote({ projectId, id: chatId, assistantId: 'canvas-' + randomUUID(), sessionId: chat.sessionId, canvasNodeId }, args);
+      return production.quote(
+        { projectId, id: chatId, assistantId: 'canvas-' + randomUUID(), sessionId: chat.sessionId, canvasNodeId },
+        args,
+      );
     }
     case 'videoCanvasResults': {
       const projectId = WorkspaceId.parse(input?.projectId);
@@ -360,8 +452,10 @@ async function execute(method: string, input: any) {
     }
     case 'aiUsage':
       return ledger.call('ai.usageSummary', { since: Number.isSafeInteger(input?.since) ? input.since : 0 });
-    case 'materials': return library.list();
-    case 'material': return library.get(input.id);
+    case 'materials':
+      return library.list();
+    case 'material':
+      return library.get(input.id);
     case 'chat': {
       const p = ChatInput.parse(input);
       if (busy.has(p.id)) throw new Error('CHAT_BUSY');
@@ -376,20 +470,38 @@ async function execute(method: string, input: any) {
           session = started.previousCount === 0 ? h.session(started.sessionId) : await h.resumeSession(started.sessionId);
           sessions.set(p.id, session);
         }
-        const releaseTools = tools.bind({ projectId: p.projectId, id: p.id, sessionId: started.sessionId, assistantId: started.assistantId });
-        let result;
-        try { result = await session.run(p.text); } finally { await releaseTools(); }
-        return withQuotes(await ledger.call('workspace.finishTurn', {
-          projectId: p.projectId, id: p.id, assistantId: started.assistantId,
-          text: result.finalResponse || '本次回复已结束，未返回文本。',
-        }));
-      } catch (error) {
-        if (turn) await ledger.call('workspace.finishTurn', {
-          projectId: p.projectId, id: p.id, assistantId: turn.assistantId,
-          text: '本次回复未完成：' + (error instanceof Error ? error.message : 'UNKNOWN_ERROR') + '。原会话已保留，没有自动重发。',
+        const releaseTools = tools.bind({
+          projectId: p.projectId,
+          id: p.id,
+          sessionId: started.sessionId,
+          assistantId: started.assistantId,
         });
+        let result;
+        try {
+          result = await session.run(p.text);
+        } finally {
+          await releaseTools();
+        }
+        return withQuotes(
+          await ledger.call('workspace.finishTurn', {
+            projectId: p.projectId,
+            id: p.id,
+            assistantId: started.assistantId,
+            text: result.finalResponse || '本次回复已结束，未返回文本。',
+          }),
+        );
+      } catch (error) {
+        if (turn)
+          await ledger.call('workspace.finishTurn', {
+            projectId: p.projectId,
+            id: p.id,
+            assistantId: turn.assistantId,
+            text: '本次回复未完成：' + (error instanceof Error ? error.message : 'UNKNOWN_ERROR') + '。原会话已保留，没有自动重发。',
+          });
         throw error;
-      } finally { busy.delete(p.id); }
+      } finally {
+        busy.delete(p.id);
+      }
     }
     case 'confirmProductionPlan': {
       const confirmation = ConfirmProductionPlan.parse(input);
@@ -399,24 +511,29 @@ async function execute(method: string, input: any) {
           if (library.get(source.id).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
         }
       }
-      const result = await ledger.call('confirmProductionPlan',{confirmation,now:Date.now()});
-      return {...result,chat:await ledger.call('workspace.getChat',confirmation)};
+      const result = await ledger.call('confirmProductionPlan', { confirmation, now: Date.now() });
+      return { ...result, chat: await ledger.call('workspace.getChat', confirmation) };
     }
     case 'renewSimulationQuote': {
       const p = BatchScope.parse(input);
-      const detail = await ledger.call('describeBatch',{batchId:(await scopedBatch(p)).id});
+      const detail = await ledger.call('describeBatch', { batchId: (await scopedBatch(p)).id });
       if (!detail.plan) throw new Error('PLAN_BATCH_REQUIRED');
       for (const source of (detail.plan as ProductionPlan).sources) {
         if (library.get(source.id).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
       }
-      return ledger.call('renewSimulationQuote',{...p,now:Date.now()});
+      return ledger.call('renewSimulationQuote', { ...p, now: Date.now() });
     }
-    case 'receiveSimulationResult': return delivery.receive(input);
-    case 'previewSimulationResult': return delivery.preview(input);
-    case 'reviewSimulationResult': return delivery.review(input);
-    case 'archiveSimulationResult': return delivery.archive(input);
+    case 'receiveSimulationResult':
+      return delivery.receive(input);
+    case 'previewSimulationResult':
+      return delivery.preview(input);
+    case 'reviewSimulationResult':
+      return delivery.review(input);
+    case 'archiveSimulationResult':
+      return delivery.archive(input);
     case 'inspectBatch': {
-      const p = BatchScope.parse(input); await scopedBatch(p);
+      const p = BatchScope.parse(input);
+      await scopedBatch(p);
       return ledger.call('describeBatch', { batchId: p.batchId });
     }
     case 'demoDraft': {
@@ -427,62 +544,89 @@ async function execute(method: string, input: any) {
       if (existing) return { batchId: existing.id };
       const id = randomUUID();
       const review: Review = {
-        reviewId: 'rv-' + id, projectId: p.projectId, batchId: 'batch-' + id, creativeUnitId: 'unit-' + id,
-        prompt: '【本地实验】咕嘎与筋肉狗交换工具。这是本地假平台请求，不会生成视频。', resources: [],
+        reviewId: 'rv-' + id,
+        projectId: p.projectId,
+        batchId: 'batch-' + id,
+        creativeUnitId: 'unit-' + id,
+        prompt: '【本地实验】咕嘎与筋肉狗交换工具。这是本地假平台请求，不会生成视频。',
+        resources: [],
         route: simulationRoute,
-        durationSeconds: 15, aspectRatio: '9:16', quantity: 1,
+        durationSeconds: 15,
+        aspectRatio: '9:16',
+        quantity: 1,
       };
       await ledger.call('create', { review, sourceEventId: p.sourceEventId });
-      const quote = simulationQuote(review,id,Date.now());
+      const quote = simulationQuote(review, id, Date.now());
       await ledger.call('requestQuote', { batchId: review.batchId, quoteRequestId: quote.quoteRequestId });
       await ledger.call('receiveQuote', { quote, now: Date.now() });
       return { batchId: review.batchId };
     }
     case 'challenge': {
       const b = await scopedBatch(input);
-      const {quote} = await ledger.call('describeBatch',{batchId:b.id});
+      const { quote } = await ledger.call('describeBatch', { batchId: b.id });
       if (!quote) throw new Error('QUOTE_REQUIRED');
       return ledger.call('challenge', { batchId: b.id, quoteId: quote.quoteId, now: Date.now() });
     }
     case 'approvedDemo': {
-      const {projectId,batchId} = BatchScope.parse({projectId:input.projectId,batchId:input.batchId});
+      const { projectId, batchId } = BatchScope.parse({ projectId: input.projectId, batchId: input.batchId });
       if (simulationDispatching) throw new Error('SIMULATION_DISPATCH_BUSY');
       simulationDispatching = true;
       let started = false;
       try {
-        await scopedBatch({projectId,batchId});
-        const detail = await ledger.call('describeBatch',{batchId});
+        await scopedBatch({ projectId, batchId });
+        const detail = await ledger.call('describeBatch', { batchId });
         if (detail.attempt) throw new Error('ATTEMPT_ALREADY_EXISTS');
-        const plan = detail.plan as ProductionPlan|null;
+        const plan = detail.plan as ProductionPlan | null;
         for (const source of plan?.sources ?? []) {
           if (library.get(source.id).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
         }
-        await ledger.call('approve', { batchId, nonce: input.nonce, snapshotHash: input.snapshotHash, proof: input.proof, now: Date.now() });
+        await ledger.call('approve', {
+          batchId,
+          nonce: input.nonce,
+          snapshotHash: input.snapshotHash,
+          proof: input.proof,
+          now: Date.now(),
+        });
         const lease = await ledger.call('lease', { batchId, holder: 'lumi-native-main', now: Date.now() });
         await ledger.call('dispatcher', { running: true });
         started = true;
         fake.scenario = input.ackLoss === true ? 'ack-loss' : 'accepted';
         return await dispatch(ledger, new LocalTransport(fake.origin), {
-          batchId, attemptId: 'a-' + batchId, intentId: 'i-' + batchId,
-          holder: 'lumi-native-main', epoch: lease.epoch, now: Date.now(),
+          batchId,
+          attemptId: 'a-' + batchId,
+          intentId: 'i-' + batchId,
+          holder: 'lumi-native-main',
+          epoch: lease.epoch,
+          now: Date.now(),
         });
       } finally {
-        try { if (started) await ledger.call('dispatcher', { running: false }); }
-        finally { fake.scenario = 'accepted'; simulationDispatching = false; }
+        try {
+          if (started) await ledger.call('dispatcher', { running: false });
+        } finally {
+          fake.scenario = 'accepted';
+          simulationDispatching = false;
+        }
       }
     }
     case 'reconcileDemo': {
       const b = await scopedBatch(input);
       const a = await ledger.call('attempt', { attemptId: 'a-' + b.id });
       if (!a) throw new Error('ATTEMPT_NOT_FOUND');
-      const task = [...fake.tasks.values()].find(t => t.attemptId === a.id);
+      const task = [...fake.tasks.values()].find((t) => t.attemptId === a.id);
       if (!task) return { status: 'unknown', message: '尚未找到原请求的受理证据；继续保留原请求，不重发。' };
-      return ledger.call('receipt', { attemptId: a.id, provider: 'fake', accountScope: 'account-demo', region: 'local', providerTaskId: task.taskId });
+      return ledger.call('receipt', {
+        attemptId: a.id,
+        provider: 'fake',
+        accountScope: 'account-demo',
+        region: 'local',
+        providerTaskId: task.taskId,
+      });
     }
     case 'shutdown':
       await closeServices();
       return { closed: true };
-    default: throw new Error('SERVICE_METHOD_DENIED');
+    default:
+      throw new Error('SERVICE_METHOD_DENIED');
   }
 }
 
@@ -490,11 +634,13 @@ process.on('message', async (message: any) => {
   try {
     if (closing && message.method !== 'shutdown') throw new Error('WORKFLOW_PROCESS_UNAVAILABLE');
     const result = await execute(message.method, message.params ?? {});
-    if (process.connected) process.send?.({ id: message.id, result }, () => {
-      if (message.method === 'shutdown' && process.connected) process.disconnect?.();
-    });
+    if (process.connected)
+      process.send?.({ id: message.id, result }, () => {
+        if (message.method === 'shutdown' && process.connected) process.disconnect?.();
+      });
   } catch (error) {
-    if (process.connected) process.send?.({ id: message.id, error: error instanceof Error ? error.message : 'SERVICE_ERROR' }, () => undefined);
+    if (process.connected)
+      process.send?.({ id: message.id, error: error instanceof Error ? error.message : 'SERVICE_ERROR' }, () => undefined);
   }
 });
 process.on('disconnect', () => {

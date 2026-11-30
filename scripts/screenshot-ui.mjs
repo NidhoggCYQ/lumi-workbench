@@ -17,13 +17,16 @@ const app = await electron.launch({
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(30000);
-  const width = Number(process.env.SHOT_WIDTH ?? 1280), height = Number(process.env.SHOT_HEIGHT ?? 800);
+  const width = Number(process.env.SHOT_WIDTH ?? 1280),
+    height = Number(process.env.SHOT_HEIGHT ?? 800);
   await page.setViewportSize({ width, height });
   await page.getByRole('textbox', { name: '发送给噜咪的消息' }).waitFor();
   const shot = (name) => page.screenshot({ animations: 'disabled', path: path.join(out, name + '.png') });
   await shot('01-welcome');
 
-  await page.getByRole('textbox', { name: '发送给噜咪的消息' }).fill('试做一份工具替换方案：用小扫帚清理满院落叶，再换清扫车把落叶收干净。');
+  await page
+    .getByRole('textbox', { name: '发送给噜咪的消息' })
+    .fill('试做一份工具替换方案：用小扫帚清理满院落叶，再换清扫车把落叶收干净。');
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
   await page.locator('.message.assistant').last().getByText('已保存 · 详情').waitFor({ timeout: 60000 });
   await page.waitForTimeout(500);

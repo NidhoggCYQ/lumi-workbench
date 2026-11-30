@@ -15,26 +15,45 @@ export function SoftwareUpdate({ settings = false }: { settings?: boolean }) {
   useEffect(() => {
     let active = true;
     const refresh = () => {
-      void window.lumi.call('softwareUpdateStatus').then((value: Update) => {
-        if (active) setUpdate(value);
-      }).catch(() => undefined);
+      void window.lumi
+        .call('softwareUpdateStatus')
+        .then((value: Update) => {
+          if (active) setUpdate(value);
+        })
+        .catch(() => undefined);
     };
     refresh();
     const timer = setInterval(refresh, 1500);
-    return () => { active = false; clearInterval(timer); };
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
   const run = (action: string) => {
-    void window.lumi.call(action).then((value: Update) => setUpdate(value)).catch(() => setUpdate({ state: 'FAILED' }));
+    void window.lumi
+      .call(action)
+      .then((value: Update) => setUpdate(value))
+      .catch(() => setUpdate({ state: 'FAILED' }));
   };
   if (!update) return null;
   const { state, version, active } = update;
   if (!settings && !['AVAILABLE', 'DOWNLOADING', 'DRAINING', 'INSTALLING'].includes(state)) return null;
-  const text = state === 'AVAILABLE' ? '发现新版本 ' + version
-    : state === 'DRAINING' ? `正在等待 ${active} 条在途任务结束，再备份并更新。` : statusText[state] ?? '';
-  return <div className="software-update">
-    {text && <span role="status">{text}</span>}
-    {state === 'AVAILABLE' && <button className="primary" onClick={() => run('softwareUpdateInstall')}>下载并更新</button>}
-    {['DOWNLOADING', 'DRAINING'].includes(state) && <button onClick={() => run('softwareUpdateLater')}>稍后更新</button>}
-    {settings && ['IDLE', 'CURRENT', 'FAILED'].includes(state) && <button onClick={() => run('softwareUpdateCheck')}>检查更新</button>}
-  </div>;
+  const text =
+    state === 'AVAILABLE'
+      ? '发现新版本 ' + version
+      : state === 'DRAINING'
+        ? `正在等待 ${active} 条在途任务结束，再备份并更新。`
+        : (statusText[state] ?? '');
+  return (
+    <div className="software-update">
+      {text && <span role="status">{text}</span>}
+      {state === 'AVAILABLE' && (
+        <button className="primary" onClick={() => run('softwareUpdateInstall')}>
+          下载并更新
+        </button>
+      )}
+      {['DOWNLOADING', 'DRAINING'].includes(state) && <button onClick={() => run('softwareUpdateLater')}>稍后更新</button>}
+      {settings && ['IDLE', 'CURRENT', 'FAILED'].includes(state) && <button onClick={() => run('softwareUpdateCheck')}>检查更新</button>}
+    </div>
+  );
 }

@@ -9,13 +9,20 @@ export function PublishAccounts() {
   const [feedback, setFeedback] = useState('');
   useEffect(() => {
     let active = true;
-    void window.lumi.call('videoPublishAccounts').then((result: { accounts: PublishAccount[] }) => {
-      if (active) setAccounts(result.accounts);
-    }).catch(() => { if (active) setFeedback('无法读取发布账号。'); });
-    return () => { active = false; };
+    void window.lumi
+      .call('videoPublishAccounts')
+      .then((result: { accounts: PublishAccount[] }) => {
+        if (active) setAccounts(result.accounts);
+      })
+      .catch(() => {
+        if (active) setFeedback('无法读取发布账号。');
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   const update = (index: number, values: Partial<PublishAccount>) =>
-    setAccounts((entries) => entries?.map((account, row) => row === index ? { ...account, ...values } : account) ?? null);
+    setAccounts((entries) => entries?.map((account, row) => (row === index ? { ...account, ...values } : account)) ?? null);
 
   const save = async () => {
     setBusy(true);
@@ -30,23 +37,45 @@ export function PublishAccounts() {
     }
   };
 
-  return <div className="sgroup">
-    <h5>发布账号<span>在作品页通过审核时选用，后缀会加到成片文件名</span></h5>
-    {accounts && <div className="prov settings-card">
-      {accounts.map((account, index) => (
-        <div className="setting-row" key={index}>
-          <input value={account.name} maxLength={40} aria-label={'账号名称 ' + (index + 1)} placeholder="账号名称"
-            onChange={(event) => update(index, { name: event.target.value })} />
-          <input value={account.suffix} maxLength={20} aria-label={'文件名后缀 ' + (index + 1)} placeholder="文件名后缀"
-            onChange={(event) => update(index, { suffix: event.target.value })} />
-          <button disabled={busy} onClick={() => setAccounts(accounts.filter((_entry, row) => row !== index))}>移除</button>
+  return (
+    <div className="sgroup">
+      <h5>
+        发布账号<span>在作品页通过审核时选用，后缀会加到成片文件名</span>
+      </h5>
+      {accounts && (
+        <div className="prov settings-card">
+          {accounts.map((account, index) => (
+            <div className="setting-row" key={index}>
+              <input
+                value={account.name}
+                maxLength={40}
+                aria-label={'账号名称 ' + (index + 1)}
+                placeholder="账号名称"
+                onChange={(event) => update(index, { name: event.target.value })}
+              />
+              <input
+                value={account.suffix}
+                maxLength={20}
+                aria-label={'文件名后缀 ' + (index + 1)}
+                placeholder="文件名后缀"
+                onChange={(event) => update(index, { suffix: event.target.value })}
+              />
+              <button disabled={busy} onClick={() => setAccounts(accounts.filter((_entry, row) => row !== index))}>
+                移除
+              </button>
+            </div>
+          ))}
+          <div className="setting-row">
+            <button disabled={busy || accounts.length >= 50} onClick={() => setAccounts([...accounts, { name: '', suffix: '' }])}>
+              添加账号
+            </button>
+            <button className="primary" disabled={busy} onClick={() => void save()}>
+              保存账号
+            </button>
+          </div>
         </div>
-      ))}
-      <div className="setting-row">
-        <button disabled={busy || accounts.length >= 50} onClick={() => setAccounts([...accounts, { name: '', suffix: '' }])}>添加账号</button>
-        <button className="primary" disabled={busy} onClick={() => void save()}>保存账号</button>
-      </div>
-    </div>}
-    {feedback && <p role="status">{feedback}</p>}
-  </div>;
+      )}
+      {feedback && <p role="status">{feedback}</p>}
+    </div>
+  );
 }

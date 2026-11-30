@@ -18,27 +18,42 @@ test('review moves original bytes, replaces account suffix, and refuses a change
     await workflow.call('setSecrets', { aiKeys: {}, videoKeys: { wan: key } });
     const { settings } = await workflow.call('videoSettings');
     await workflow.call('saveVideoSettings', {
-      ...settings, wan: { baseUrl: platforms.origin + '/wan/api/v1' }, videoRoot: path.join(dir, 'videos'), pollIntervalMs: 0,
+      ...settings,
+      wan: { baseUrl: platforms.origin + '/wan/api/v1' },
+      videoRoot: path.join(dir, 'videos'),
+      pollIntervalMs: 0,
     });
     const quote = await mcp('lumi_quote_create', {
       modelId: 'wan-3.0',
       resolution: '480p',
-      items: [{
-        title: '审核测试',
-        storyId: 'tool-replace',
-        prompt: '工具替换。咕嘎和筋肉狗用清扫车完成落叶清扫。',
-        durationSeconds: 5,
-        aspectRatio: '9:16',
-        roles: [],
-      }],
+      items: [
+        {
+          title: '审核测试',
+          storyId: 'tool-replace',
+          prompt: '工具替换。咕嘎和筋肉狗用清扫车完成落叶清扫。',
+          durationSeconds: 5,
+          aspectRatio: '9:16',
+          roles: [],
+        },
+      ],
     });
     await mcp('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: '我确认费用，开始生成' });
-    await expect.poll(async () => {
-      await workflow.call('videoTick');
-      return (await workflow.call('videoJobs'))[0]?.state;
-    }, { timeout: 5000 }).toBe('SAVED');
+    await expect
+      .poll(
+        async () => {
+          await workflow.call('videoTick');
+          return (await workflow.call('videoJobs'))[0]?.state;
+        },
+        { timeout: 5000 },
+      )
+      .toBe('SAVED');
     const [job] = await workflow.call('videoJobs');
-    await workflow.call('videoSaveAccounts', { accounts: [{ name: '一号', suffix: '一号' }, { name: '二号', suffix: '二号' }] });
+    await workflow.call('videoSaveAccounts', {
+      accounts: [
+        { name: '一号', suffix: '一号' },
+        { name: '二号', suffix: '二号' },
+      ],
+    });
     const approve = (account: string, heard = true) =>
       workflow.call('videoReview', { jobId: job.id, action: 'approve', account, watched: true, heard });
     await expect(approve('一号', false)).rejects.toThrow('VIDEO_REVIEW_INCOMPLETE');

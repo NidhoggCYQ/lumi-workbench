@@ -9,7 +9,10 @@ import { buildRoot, cacheRoot, devEnv, root } from './paths.mjs';
 const profile = mkdtempSync(path.join(cacheRoot, 'profiles/canvas-quote-'));
 const modelKey = 'sk-' + randomUUID();
 const videoKey = 'wan-' + randomUUID();
-const platforms = await new FakeVideoPlatforms(videoKey, readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'))).start();
+const platforms = await new FakeVideoPlatforms(
+  videoKey,
+  readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4')),
+).start();
 const model = await new ScriptedModel(modelKey, ({ lastUser, toolResults }) => {
   const quoteId = /Q-[A-F0-9]{8}/.exec(lastUser)?.[0];
   if (quoteId && toolResults.length === 0) return { tool: { name: 'lumi_quote_confirm', args: { quoteId } } };
@@ -27,12 +30,15 @@ try {
   page.on('pageerror', (error) => console.error(error.stack));
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   await rpc('saveAiSettings', {
-    activeProvider: 'custom', providers: { custom: { baseUrl: model.origin + '/v1', model: 'scripted' } },
+    activeProvider: 'custom',
+    providers: { custom: { baseUrl: model.origin + '/v1', model: 'scripted' } },
   });
   await rpc('setAiKey', { provider: 'custom', key: modelKey });
   await rpc('setVideoKey', { channel: 'wan', key: videoKey });
   await rpc('saveVideoSettings', {
-    wan: { baseUrl: platforms.origin + '/wan/api/v1' }, videoRoot: path.join(profile, 'videos'), pollIntervalMs: 0,
+    wan: { baseUrl: platforms.origin + '/wan/api/v1' },
+    videoRoot: path.join(profile, 'videos'),
+    pollIntervalMs: 0,
   });
   await page.getByRole('button', { name: '新建会话', exact: true }).click();
   await expect(page.locator('.breadcrumb b')).toHaveText('新对话');

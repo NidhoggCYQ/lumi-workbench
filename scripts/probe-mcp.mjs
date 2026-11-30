@@ -135,8 +135,16 @@ try {
   await testWrongToken(connection.pipe);
   const list = await request('tools/list');
   expect(list.result.tools.map((entry) => entry.name)).toEqual([
-    'lumi_guide', 'lumi_projects', 'lumi_material_read', 'lumi_video_models',
-    'lumi_quote_create', 'lumi_quote_confirm', 'lumi_video_status', 'lumi_video_qc', 'lumi_video_title_set', 'lumi_video_cover_set',
+    'lumi_guide',
+    'lumi_projects',
+    'lumi_material_read',
+    'lumi_video_models',
+    'lumi_quote_create',
+    'lumi_quote_confirm',
+    'lumi_video_status',
+    'lumi_video_qc',
+    'lumi_video_title_set',
+    'lumi_video_cover_set',
   ]);
   checks.push('关闭时启动的接入脚本在工作台打开后能列出全部工具，管道拒绝错误令牌');
 
@@ -164,14 +172,16 @@ try {
   const quote = await tool('lumi_quote_create', {
     modelId: 'wan-3.0',
     resolution: '480p',
-    items: [{
-      title: '外部 AI 测试片',
-      storyId: 'tool-replace',
-      prompt: '15秒，竖屏。筋肉狗换上清扫车，和咕嘎一起完成落叶清扫。',
-      durationSeconds: 15,
-      aspectRatio: '9:16',
-      roles: ['guga', 'muscle-dog'],
-    }],
+    items: [
+      {
+        title: '外部 AI 测试片',
+        storyId: 'tool-replace',
+        prompt: '15秒，竖屏。筋肉狗换上清扫车，和咕嘎一起完成落叶清扫。',
+        durationSeconds: 15,
+        aspectRatio: '9:16',
+        roles: ['guga', 'muscle-dog'],
+      },
+    ],
   });
   expect(platforms.creates).toHaveLength(0);
   await page.getByRole('button', { name: 'Codex · 外部 AI', exact: true }).click();
@@ -179,7 +189,10 @@ try {
   await expect(card).toContainText('¥4.50');
   await expect(card).toContainText('外部 AI 测试片');
   const refusal = await request('tools/call', { name: 'lumi_quote_confirm', arguments: { quoteId: quote.quoteId } });
-  expect(refusal.result).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('MCP_INVALID_ARGUMENTS') }] });
+  expect(refusal.result).toMatchObject({
+    isError: true,
+    content: [{ type: 'text', text: expect.stringContaining('MCP_INVALID_ARGUMENTS') }],
+  });
   expect(platforms.creates).toHaveLength(0);
   const result = await tool('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: '费用4.50元我确认，开始生成' });
   expect(result).toMatchObject({ confirmed: true, amount: '¥4.50' });
@@ -219,7 +232,8 @@ try {
   await card.getByRole('button', { name: '保存标题' }).click();
   await expect(card).toContainText('人工发布标题');
   expect(await tool('lumi_video_title_set', { jobId: job.id, title: '覆盖尝试' })).toMatchObject({
-    title: '人工发布标题', source: 'user',
+    title: '人工发布标题',
+    source: 'user',
   });
 
   await tool('lumi_video_cover_set', { jobId: job.id, second: 0 });
@@ -229,7 +243,10 @@ try {
   expect(cover.subarray(0, 3).toString('hex')).toBe('ffd8ff');
   await expect.poll(async () => card.getByAltText('成片封面').evaluate((img) => img.naturalWidth)).toBe(withCut ? 64 : 32);
   const repeat = await request('tools/call', { name: 'lumi_video_cover_set', arguments: { jobId: job.id, second: 0 } });
-  expect(repeat.result).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('VIDEO_COVER_EXISTS_OR_PENDING') }] });
+  expect(repeat.result).toMatchObject({
+    isError: true,
+    content: [{ type: 'text', text: expect.stringContaining('VIDEO_COVER_EXISTS_OR_PENDING') }],
+  });
   expect(readFileSync(coverFile).equals(cover)).toBe(true);
   checks.push('标题保留人工定稿，封面与视频同名并保留首张 JPG');
 
@@ -268,9 +285,19 @@ try {
   await expect(review.getByText(/移入废片.*声音未核/)).toBeVisible();
   checks.push('作品审核可播放成片，人工检查后按账号命名，废片和派生封面一起归档');
 
-  writeFileSync(path.join(evidenceRoot, 'mcp-probe.json'), JSON.stringify({
-    passed: true, checks, platformCreates: platforms.creates.length, realVideoRequests: 0,
-  }, null, 2));
+  writeFileSync(
+    path.join(evidenceRoot, 'mcp-probe.json'),
+    JSON.stringify(
+      {
+        passed: true,
+        checks,
+        platformCreates: platforms.creates.length,
+        realVideoRequests: 0,
+      },
+      null,
+      2,
+    ),
+  );
   console.log('MCP UI probe PASS:', checks.length, 'groups; hidden window; fake platform only.');
 } finally {
   stdio.stdin.end();

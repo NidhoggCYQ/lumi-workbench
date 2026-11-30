@@ -22,8 +22,12 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
       show: false,
       skipTaskbar: true,
       webPreferences: {
-        preload: path.join(build, 'qc-preload.cjs'), offscreen: true,
-        backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, sandbox: true,
+        preload: path.join(build, 'qc-preload.cjs'),
+        offscreen: true,
+        backgroundThrottling: false,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
       },
     });
     scanner = win;
@@ -34,8 +38,12 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
       await win.loadFile(target);
       return await new Promise<unknown>((resolve, reject) => {
         const onResult = (event: Electron.IpcMainEvent, data: unknown) => {
-          if (event.sender !== win.webContents || event.senderFrame?.url !== expectedOrigin
-              || event.senderFrame !== win.webContents.mainFrame) return;
+          if (
+            event.sender !== win.webContents ||
+            event.senderFrame?.url !== expectedOrigin ||
+            event.senderFrame !== win.webContents.mainFrame
+          )
+            return;
           cleanup();
           resolve(data);
         };
@@ -116,7 +124,9 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
     }
   }
 
-  const interval = setInterval(() => { void tick().catch(() => undefined); }, 1500);
+  const interval = setInterval(() => {
+    void tick().catch(() => undefined);
+  }, 1500);
   return () => {
     stopped = true;
     clearInterval(interval);

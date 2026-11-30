@@ -35,7 +35,7 @@ async function digest(file: string) {
 }
 
 async function verify(file: string, hash: string) {
-  if (await digest(file) !== hash) throw new Error('VIDEO_REVIEW_FILE_CHANGED');
+  if ((await digest(file)) !== hash) throw new Error('VIDEO_REVIEW_FILE_CHANGED');
 }
 
 async function cleanMove(file: FileMove, committed: boolean) {
@@ -56,8 +56,7 @@ function files(move: Move) {
 export function videoReview(ledger: Ledger) {
   const busy = new Set<string>();
   const accounts = () => ledger.call<ReturnType<typeof PublishAccounts.parse>>('video.publishAccounts');
-  const clear = (jobId: string, phase: MoveRecord['phase'], code?: string) =>
-    ledger.call('video.clearReviewMove', { jobId, phase, code });
+  const clear = (jobId: string, phase: MoveRecord['phase'], code?: string) => ledger.call('video.clearReviewMove', { jobId, phase, code });
 
   async function recover() {
     const pending = await ledger.call<MoveRecord[]>('video.reviewMoves');
@@ -92,8 +91,13 @@ export function videoReview(ledger: Ledger) {
       const coverPath = job.coverPath && path.join(dir, path.parse(target).name + '.jpg');
       const cover = coverPath ? { from: job.coverPath, to: coverPath, hash: await digest(job.coverPath) } : null;
       const move: Move = {
-        action: input.action, account, watched: input.watched, heard: input.heard, basePath,
-        video: { from: job.filePath, to: target, hash: job.sha256 }, cover,
+        action: input.action,
+        account,
+        watched: input.watched,
+        heard: input.heard,
+        basePath,
+        video: { from: job.filePath, to: target, hash: job.sha256 },
+        cover,
       };
       await verify(move.video.from, move.video.hash);
       if (input.action === 'discard') {
@@ -101,7 +105,7 @@ export function videoReview(ledger: Ledger) {
         if (!(await lstat(dir)).isDirectory()) throw new Error('VIDEO_REVIEW_FOLDER_INVALID');
       }
       for (const file of files(move)) {
-        if (file.from !== file.to && await fileOrNull(file.to)) throw new Error('VIDEO_REVIEW_FILE_EXISTS');
+        if (file.from !== file.to && (await fileOrNull(file.to))) throw new Error('VIDEO_REVIEW_FILE_EXISTS');
       }
       await ledger.call('video.beginReviewMove', { jobId, move });
       const created: FileMove[] = [];
@@ -137,7 +141,9 @@ export function videoReview(ledger: Ledger) {
   }
 
   return {
-    accounts, recover, review,
+    accounts,
+    recover,
+    review,
     saveAccounts: (raw: unknown) => ledger.call('video.savePublishAccounts', PublishAccounts.parse(raw)),
     record: (raw: unknown) => ledger.call('video.reviewRecord', VideoJobId.parse(raw)),
   };

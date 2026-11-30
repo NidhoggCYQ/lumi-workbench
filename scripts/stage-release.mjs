@@ -45,7 +45,10 @@ function collectPackages(source, dest, roots, inventory) {
     const packageFile = path.join(from, 'package.json');
     const entry = json(packageFile);
     inventory.set(entry.name + '@' + entry.version, {
-      name: entry.name, version: entry.version, license: entry.license ?? 'UNDECLARED', packageMetadataSha256: digest(packageFile),
+      name: entry.name,
+      version: entry.version,
+      license: entry.license ?? 'UNDECLARED',
+      packageMetadataSha256: digest(packageFile),
     });
     for (const dependency of Object.keys(entry.dependencies ?? {})) {
       add(dependency, from, target, dependency in (entry.optionalDependencies ?? {}));
@@ -58,7 +61,7 @@ function collectPackages(source, dest, roots, inventory) {
   for (const name of roots) add(name, source, dest);
 }
 
-const packageName = (id) => id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0];
+const packageName = (id) => (id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0]);
 
 export async function stageRelease(staging, config) {
   const dir = path.join(staging, 'app');
@@ -75,8 +78,18 @@ export async function stageRelease(staging, config) {
   for (const rel of ['resources/materials', 'resources/rules', 'build/materials-manifest.json', 'integrations/mcp/lumi-mcp.mjs']) {
     copy(path.join(root, rel), path.join(runtime, rel));
   }
-  for (const name of ['approved-plugins.json','business-tools.mjs','host-server.mjs','mock-model.mjs','model-router.mjs',
-    'profile.cordis.yml','restricted-entry.mjs','runtime.mjs','sample-plan.mjs','tools.json']) {
+  for (const name of [
+    'approved-plugins.json',
+    'business-tools.mjs',
+    'host-server.mjs',
+    'mock-model.mjs',
+    'model-router.mjs',
+    'profile.cordis.yml',
+    'restricted-entry.mjs',
+    'runtime.mjs',
+    'sample-plan.mjs',
+    'tools.json',
+  ]) {
     const rel = path.join('integrations', 'agent', 'dsh', name);
     copy(path.join(root, rel), path.join(runtime, rel));
   }
@@ -85,9 +98,12 @@ export async function stageRelease(staging, config) {
   const nodeLicense = path.join(path.dirname(settings.node), 'LICENSE');
   copy(nodeLicense, path.join(runtime, 'licenses', 'Node-LICENSE'));
   for (const [source, target] of [
-    ['LICENSE', 'BeatDesign-LICENSE'], ['public/model-icons/NOTICE.md', 'BeatDesign-model-icons-NOTICE.md'],
-    ['third_party/openreel/LICENSE', 'OpenReel-LICENSE'], ['third_party/mediabunny/LICENSE', 'Mediabunny-LICENSE'],
-  ]) copy(path.join(root, 'vendor', 'beatdesign', source), path.join(runtime, 'licenses', target));
+    ['LICENSE', 'BeatDesign-LICENSE'],
+    ['public/model-icons/NOTICE.md', 'BeatDesign-model-icons-NOTICE.md'],
+    ['third_party/openreel/LICENSE', 'OpenReel-LICENSE'],
+    ['third_party/mediabunny/LICENSE', 'Mediabunny-LICENSE'],
+  ])
+    copy(path.join(root, 'vendor', 'beatdesign', source), path.join(runtime, 'licenses', target));
 
   const inventory = new Map();
   collectPackages(root, runtime, ['better-sqlite3', 'electron-updater'], inventory);
@@ -104,18 +120,34 @@ export async function stageRelease(staging, config) {
   mkdirSync(mediaScripts, { recursive: true });
   writeFileSync(path.join(mediaTarget, 'package.json'), JSON.stringify({ type: 'module' }));
   const { metafile } = await bundle({
-    absWorkingDir: media, entryPoints: ['scripts/lumi-media-worker.mts'], outfile: path.join(mediaScripts, 'lumi-media-worker.mjs'),
-    bundle: true, platform: 'node', target: 'node24', format: 'esm', packages: 'external', metafile: true,
+    absWorkingDir: media,
+    entryPoints: ['scripts/lumi-media-worker.mts'],
+    outfile: path.join(mediaScripts, 'lumi-media-worker.mjs'),
+    bundle: true,
+    platform: 'node',
+    target: 'node24',
+    format: 'esm',
+    packages: 'external',
+    metafile: true,
   });
   for (const name of ['lumi-media-offline.mjs', 'lumi-schema.sql']) copy(path.join(media, 'scripts', name), path.join(mediaScripts, name));
-  const dependencies = Object.values(metafile.outputs).flatMap(({ imports }) => imports)
+  const dependencies = Object.values(metafile.outputs)
+    .flatMap(({ imports }) => imports)
     .filter(({ external, path: id }) => external && !id.startsWith('node:') && packageFolder(packageName(id), media))
     .map(({ path: id }) => packageName(id));
   collectPackages(media, mediaTarget, [...new Set(['mediabunny', ...dependencies])], inventory);
 
   const inventoryFile = path.join(staging, 'runtime-dependency-inventory.json');
-  writeFileSync(inventoryFile, JSON.stringify({
-    version, components: [...inventory.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)),
-  }, null, 2));
+  writeFileSync(
+    inventoryFile,
+    JSON.stringify(
+      {
+        version,
+        components: [...inventory.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)),
+      },
+      null,
+      2,
+    ),
+  );
   return { dir, runtime, inventoryFile };
 }
