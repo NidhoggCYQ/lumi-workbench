@@ -19,8 +19,12 @@ export class FakeVideoPlatforms {
   succeedAfterPolls = 1;
   origin = '';
   private server: Server;
+  private readonly acceptedKey: string;
+  private readonly videoBytes: Buffer;
 
-  constructor(private readonly acceptedKey: string, private readonly videoBytes: Buffer) {
+  constructor(acceptedKey: string, videoBytes: Buffer) {
+    this.acceptedKey = acceptedKey;
+    this.videoBytes = videoBytes;
     this.server = createServer((req, res) => {
       let raw = '';
       req.on('data', (chunk) => (raw += chunk));

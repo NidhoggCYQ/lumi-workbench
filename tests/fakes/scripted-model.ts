@@ -10,8 +10,12 @@ export class ScriptedModel {
   origin = '';
   calls = 0;
   private server: Server;
+  private readonly key: string;
+  private readonly script: Script;
 
-  constructor(private readonly key: string, private readonly script: Script) {
+  constructor(key: string, script: Script) {
+    this.key = key;
+    this.script = script;
     this.server = createServer((req, res) => {
       let raw = '';
       req.on('data', (chunk) => (raw += chunk));

@@ -25,7 +25,9 @@
     "check:tools": "node scripts/probe-business-tools.mjs",
     "check:document": "node scripts/probe-document-gateway.mjs",
     "check:canvas-ui": "node scripts/probe-canvas-ui.mjs",
-    "check:plan": "node scripts/probe-production-plan.mjs"
+    "check:plan": "node scripts/probe-production-plan.mjs",
+    "check:video": "node scripts/probe-video-flow.mjs",
+    "screenshots": "node scripts/screenshot-ui.mjs"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",

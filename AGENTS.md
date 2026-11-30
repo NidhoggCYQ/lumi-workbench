@@ -80,6 +80,8 @@ $node = (Get-Content -Raw .local/dev-paths.json | ConvertFrom-Json).node
 & $node scripts/probe-desktop.mjs          # 主界面离屏测试
 & $node scripts/probe-canvas-ui.mjs        # 画布离屏测试
 & $node scripts/probe-production-plan.mjs  # 制作方案流程离屏测试
+& $node scripts/probe-video-flow.mjs       # 真实生成界面流程（假 AI + 假视频平台）：填 Key、报价、对话确认、收片存盘
+& $node scripts/screenshot-ui.mjs          # 隐藏窗口截取主要页面到缓存 evidence/ui/
 & $node scripts/test.mjs --card M0-05      # 只跑某张任务卡的测试
 ```
 改了哪部分就至少跑 `verify.mjs` 加对应的探针。缺测试、跳过、未验不算通过。真实音画、安装升级这类需要人工的验收，单独写“待人工验收”，不能写成通过。

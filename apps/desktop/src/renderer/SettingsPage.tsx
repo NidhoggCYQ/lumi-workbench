@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from './ui.js';
+import { VideoChannels } from './VideoSettings.js';
 
 type ProviderId = 'deepseek' | 'qwen' | 'kimi' | 'glm' | 'claude' | 'gpt' | 'gemini' | 'custom';
 type ProviderConfig = { baseUrl: string; model: string; priceInputPerMillion?: number; priceOutputPerMillion?: number };
@@ -212,28 +213,7 @@ function ModelsSection({ view, setView }: { view: AiSettingsView | null; setView
         </div>
       </div>
 
-      <div className="sgroup">
-        <h5>视频生成<span>按厂商填一个 Key，即可任选该厂商的模型版本</span></h5>
-        <div className="prov">
-          {[
-            { name: '火山方舟 · Seedance', logo: '火', color: '#2F6BFF', models: ['2.0', '2.0 Fast', '2.0 Mini', '2.5', '2.5 Flash'], billing: '按 token 计费' },
-            { name: '阿里云百炼 · 万相 Wan', logo: '阿', color: '#FF6A00', models: ['Wan 3.0', 'Wan 3.0 Prime', 'Wan 2.7', 'Wan 2.6'], billing: '按秒计费' },
-          ].map((item) => (
-            <div key={item.name} className="pv-wrap">
-              <div className="pv static">
-                <span className="plogo" style={{ background: item.color }}>{item.logo}</span>
-                <span className="pv-text">
-                  <span className="nm">{item.name}</span>
-                  <span className="ds">{item.billing}</span>
-                </span>
-                <span className="status warn">开发中</span>
-              </div>
-              <div className="models">{item.models.map((m) => <span key={m} className="mdl">{m}</span>)}</div>
-            </div>
-          ))}
-        </div>
-        <p className="help-text"><Icon name="info" size={14} />视频生成通道正在开发，接入后在这里填 Key。当前所有生成都是本机模拟，不产生费用。</p>
-      </div>
+      <VideoChannels />
     </>
   );
 }
@@ -281,9 +261,9 @@ export function SettingsPage(props: {
         {section === 'storage' && (
           <>
             <h2>存放与资料</h2>
-            <p className="lead">成片会按“制作日期-模型 / 剧情类别 / 原片、废片”自动建目录存放（规则见项目文档《工作流与目录规则》）。正式视频目录在接入真实生成时启用。</p>
+            <p className="lead">成片会按“制作日期-模型 / 剧情类别 / 原片、废片”自动建目录存放（规则见项目文档《工作流与目录规则》）。视频总目录在“模型与 Key”页最下方修改。</p>
             <div className="prov settings-card">
-              {[['视频总目录（规划）', '桌面\\噜咪-视频'], ['数据分析目录（规划）', '桌面\\数据分析-噜咪'], ['当前会话与本地账本', props.paths?.profile], ['开发缓存', props.paths?.cache]].map(([label, value]) => (
+              {[['视频总目录（默认）', '桌面\\噜咪-视频'], ['数据分析目录（规划）', '桌面\\数据分析-噜咪'], ['当前会话与本地账本', props.paths?.profile], ['开发缓存', props.paths?.cache]].map(([label, value]) => (
                 <div className="setting-row path-setting" key={label}><strong>{label}</strong><code>{value ?? '读取中…'}</code></div>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import {app,BrowserWindow,ipcMain,dialog,session,safeStorage} from 'electron';
+import {app,BrowserWindow,ipcMain,dialog,session,safeStorage,shell} from 'electron';
 import {fork,type ChildProcess} from 'node:child_process';import path from 'node:path';
 import {readFileSync,mkdirSync,writeFileSync,existsSync,renameSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';import {signProof} from '../../../../packages/domain/src/hash.js';
@@ -102,13 +102,20 @@ async function start(){
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
- const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs']);let approvalBusy=false;
+ const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs','revealVideo']);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
   if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
   if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');
   if(method==='paths')return {source,cache:cfg.cacheRoot,profile,production:false};
   if(method==='setAiKey')return setAiKey(p);
   if(method==='setVideoKey')return setVideoKey(p);
+  if(method==='revealVideo'){
+   // Path comes from the ledger record of a saved job, never from the renderer.
+   const job=await call('videoJob',{jobId:String(p?.jobId??'')});
+   if(job.state!=='SAVED'||!job.filePath||!existsSync(job.filePath))throw new Error('VIDEO_FILE_NOT_AVAILABLE');
+   if(process.env.LUMI_BACKGROUND_TEST!=='1')shell.showItemInFolder(job.filePath);
+   return {revealed:true};
+  }
   if(method==='saveAiSettings'){
    const result=await call('saveAiSettings',p);
    if(result.keysCleared?.length){const keys=readKeyStore();for(const provider of result.keysCleared)delete keys[provider];writeKeyStore(keys);await pushKeys();}

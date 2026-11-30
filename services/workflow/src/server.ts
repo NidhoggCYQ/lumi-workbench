@@ -242,6 +242,8 @@ async function execute(method: string, input: any) {
       return production.saveSettings(input);
     case 'videoJobs':
       return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
+    case 'videoJob':
+      return ledger.call('video.getJob', { jobId: String(input?.jobId ?? '') });
     case 'videoTick':
       await production.tick();
       return { ok: true };

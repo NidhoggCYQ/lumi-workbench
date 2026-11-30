@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Icon, dateTime } from './ui.js';
+import { modelLabel, yuan as fenToYuan, type VideoJob } from './VideoQuoteCard.js';
 
 type UsageRow = { provider: string; model: string; calls: number; inputTokens: number; outputTokens: number; estimatedCostCny: number | null };
 type Recent = { provider: string; model: string; inputTokens: number; outputTokens: number; estimatedCostCny: number | null; at: number };
@@ -32,12 +33,17 @@ export function BillingPage({ simulatedBatches }: { simulatedBatches: number }) 
   const [period, setPeriod] = useState<Period>('month');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState('');
+  const [jobs, setJobs] = useState<VideoJob[]>([]);
   useEffect(() => {
     let current = true;
     window.lumi
       .call('aiUsage', { since: since(period) })
       .then((value: Summary) => current && setSummary(value))
       .catch((e: Error) => current && setError(e.message));
+    window.lumi
+      .call('videoJobs', {})
+      .then((rows: VideoJob[]) => current && setJobs(rows.filter((job) => job.createdAt >= since(period))))
+      .catch(() => undefined);
     return () => {
       current = false;
     };
@@ -49,6 +55,13 @@ export function BillingPage({ simulatedBatches }: { simulatedBatches: number }) 
   const priced = rows.filter((row) => row.estimatedCostCny !== null);
   const totalCost = priced.reduce((sum, row) => sum + (row.estimatedCostCny ?? 0), 0);
   const maxTokens = Math.max(1, ...rows.map((row) => row.inputTokens + row.outputTokens));
+  // Rejected requests created nothing; everything else was confirmed by the user and may be billed.
+  const billable = jobs.filter((job) => job.state !== 'REJECTED');
+  const unknown = jobs.filter((job) => job.state === 'UNKNOWN');
+  const videoTotal = billable.reduce((sum, job) => sum + job.amountFen, 0);
+  const byModel = new Map<string, number>();
+  for (const job of billable) byModel.set(job.modelId, (byModel.get(job.modelId) ?? 0) + job.amountFen);
+  const maxModel = Math.max(1, ...byModel.values());
 
   return (
     <div className="billing-page">
@@ -83,9 +96,15 @@ export function BillingPage({ simulatedBatches }: { simulatedBatches: number }) 
           </div>
         </section>
         <section className="bc" aria-label="视频生成费用">
-          <div className="hd2"><Icon name="canvas" size={16} />视频生成<span className="status warn">尚未接入真实通道</span></div>
-          <div className="amt">¥ 0.00<small>{simulatedBatches} 个本机模拟批次 · 不产生费用</small></div>
-          <p className="help-text">接入 Seedance / Wan 后，这里按每条的报价、确认金额、平台实际用量对账；“可能已扣费、待核对”的任务单独列出。</p>
+          <div className="hd2"><Icon name="canvas" size={16} />视频生成{unknown.length > 0 ? <span className="status unknown">{unknown.length} 条待核对 {fenToYuan(unknown.reduce((s, j) => s + j.amountFen, 0))}</span> : <span className="status">按报价</span>}</div>
+          <div className="amt">{fenToYuan(videoTotal)}<small>{billable.length} 条已确认 · 按官方价目表报价{simulatedBatches ? ' · 另有 ' + simulatedBatches + ' 个本机模拟批次（不收费）' : ''}</small></div>
+          <div className="mbar">
+            {byModel.size === 0 && <p className="muted">这段时间没有确认过视频生成。</p>}
+            {[...byModel.entries()].map(([model, fen]) => (
+              <div className="mb" key={model}><span>{modelLabel(model)}</span><div className="tk"><i style={{ width: (fen / maxModel) * 100 + '%' }} /></div><span>{fenToYuan(fen)}</span></div>
+            ))}
+          </div>
+          <p className="help-text">金额是确认时的报价；平台实际扣费以账单为准，“待核对”的任务可能已扣费。</p>
         </section>
       </div>
       <section className="tbl" aria-label="最近的 AI 调用">
