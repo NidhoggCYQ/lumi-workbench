@@ -83,6 +83,8 @@ $node = (Get-Content -Raw .local/dev-paths.json | ConvertFrom-Json).node
 & $node scripts/probe-video-flow.mjs       # 真实生成界面流程（假 AI + 假视频平台）：填 Key、报价、对话确认、收片存盘
 & $node scripts/probe-mcp.mjs              # 外部 AI 接入：本机管道、报价确认、界面和收片（假视频平台）
 & $node scripts/probe-mcp.mjs --qc-cut     # 使用离屏录制的黑白切镜样片验证自动质检
+& $node scripts/probe-canvas-quote.mjs     # 画布发起报价、对话确认和已存盘视频节点
+& $node scripts/probe-mcp.mjs --background # 关闭主窗口后继续查询和收片
 & $node scripts/screenshot-ui.mjs          # 隐藏窗口截取主要页面到缓存 evidence/ui/
 & $node scripts/test.mjs --card M0-05      # 只跑某张任务卡的测试
 ```

@@ -276,6 +276,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         }).immediate();
       case 'video.jobsByState':
         return db.prepare(`SELECT * FROM video_jobs WHERE state IN (${(p.states as string[]).map(() => '?').join(',')}) ORDER BY createdAt`).all(...p.states);
+      case 'video.activeCount':
+        return db.prepare("SELECT COUNT(*) FROM video_jobs WHERE state IN ('APPROVED','SENDING','ACCEPTED','RUNNING','SUCCEEDED')").pluck().get();
       case 'video.listJobs':
         return db.prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500').all(p.projectId ?? null, p.projectId ?? null);
       case 'video.getJob':

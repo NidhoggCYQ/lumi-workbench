@@ -4,6 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 export class MediaClient{
  private child:ChildProcess;
+ private readonly exited: Promise<void>;
  private pending=new Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void}>();
  readonly ready:Promise<any>;
  get available(){return this.child.connected && this.child.exitCode===null && this.child.signalCode===null;}
@@ -15,6 +16,10 @@ export class MediaClient{
    env:{SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(process.execPath),TEMP:path.join(options.cacheRoot,'temp'),TMP:path.join(options.cacheRoot,'temp'),BEATDESIGN_DATA_DIR:options.home},
   });
   this.child.stdout?.resume();this.child.stderr?.resume();
+  this.exited = new Promise((resolve) => {
+   this.child.once('exit', () => resolve());
+   this.child.once('error', () => resolve());
+  });
   this.child.on('message',(m:any)=>{const call=this.pending.get(m.id);if(!call)return;this.pending.delete(m.id);m.error?call.reject(new Error(m.error)):call.resolve(m.result);});
   this.child.on('error',()=>{for(const call of this.pending.values())call.reject(new Error('MEDIA_PROCESS_UNAVAILABLE'));this.pending.clear();});
   this.child.on('exit',()=>{for(const call of this.pending.values())call.reject(new Error('MEDIA_PROCESS_EXITED'));this.pending.clear();});
@@ -24,5 +29,11 @@ export class MediaClient{
   if(!this.child.connected)return Promise.reject(new Error('MEDIA_PROCESS_UNAVAILABLE'));
   return new Promise((resolve,reject)=>{const id=randomUUID();this.pending.set(id,{resolve,reject});this.child.send({id,method,params},error=>{if(error){this.pending.delete(id);reject(new Error('MEDIA_PROCESS_UNAVAILABLE'));}});});
  }
- async close(){if(this.child.connected)await this.call('shutdown');}
+ async close() {
+  try {
+   if (this.child.connected) await this.call('shutdown');
+  } finally {
+   await this.exited;
+  }
+ }
 }

@@ -377,7 +377,7 @@ function App() {
         <div className="dispatcher-card statusbar" role="status">
           <div className="svc-row"><i className={'dot ' + (connected ? 'ok' : 'error')}/>{connected ? '业务服务已连接' : '等待连接'}</div>
           <div className="svc-row muted">生成中 {overview.counters.cloudActive ?? 0} · 待核对 {overview.counters.unknownReservations ?? 0} · {overview.counters.dispatcher === 'RUNNING' ? '派发中' : '派发器已停止'}</div>
-          <div className="svc-row muted">开发版 · 关闭窗口会退出服务</div>
+          <div className="svc-row muted">开发版 · 关闭窗口后继续跟进</div>
         </div>
       </div>
     </aside>

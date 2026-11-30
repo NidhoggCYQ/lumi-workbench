@@ -75,6 +75,16 @@ let quality: ReturnType<typeof videoQuality>;
 let reviewing: ReturnType<typeof videoReview>;
 let external: ReturnType<typeof externalTools>;
 let dispatcherTimer: ReturnType<typeof setInterval> | undefined;
+let closing: Promise<void> | undefined;
+
+function closeServices() {
+  closing ??= (async () => {
+    if (dispatcherTimer) clearInterval(dispatcherTimer);
+    if (harnessStarting) await harnessStarting.catch(() => undefined);
+    await Promise.allSettled([harness?.close(), media?.close(), fake?.close(), ledger?.close()]);
+  })();
+  return closing;
+}
 
 /** Adds this chat's video quotes (with jobs) so the UI can render quote cards under their message. */
 async function withQuotes(chat: Record<string, any>): Promise<Record<string, any>> {
@@ -257,6 +267,8 @@ async function execute(method: string, input: any) {
       return production.saveSettings(input);
     case 'videoJobs':
       return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
+    case 'videoActiveCount':
+      return ledger.call('video.activeCount');
     case 'videoCanvasQuote': {
       const { projectId, chatId, canvasNodeId, ...args } = CanvasVideoQuote.parse(input);
       const chat = await ledger.call('workspace.getChat', { projectId, id: chatId });
@@ -452,12 +464,7 @@ async function execute(method: string, input: any) {
       return ledger.call('receipt', { attemptId: a.id, provider: 'fake', accountScope: 'account-demo', region: 'local', providerTaskId: task.taskId });
     }
     case 'shutdown':
-      if (dispatcherTimer) clearInterval(dispatcherTimer);
-      if (harnessStarting) await harnessStarting.catch(() => undefined);
-      if (harness) await harness.close();
-      if (media) await media.close();
-      if (fake) await fake.close();
-      if (ledger) await ledger.close();
+      await closeServices();
       return { closed: true };
     default: throw new Error('SERVICE_METHOD_DENIED');
   }
@@ -465,14 +472,15 @@ async function execute(method: string, input: any) {
 
 process.on('message', async (message: any) => {
   try {
+    if (closing && message.method !== 'shutdown') throw new Error('WORKFLOW_PROCESS_UNAVAILABLE');
     const result = await execute(message.method, message.params ?? {});
-    process.send?.({ id: message.id, result });
-    if (message.method === 'shutdown') process.disconnect?.();
-  } catch (error) { process.send?.({ id: message.id, error: error instanceof Error ? error.message : 'SERVICE_ERROR' }); }
+    if (process.connected) process.send?.({ id: message.id, result }, () => {
+      if (message.method === 'shutdown' && process.connected) process.disconnect?.();
+    });
+  } catch (error) {
+    if (process.connected) process.send?.({ id: message.id, error: error instanceof Error ? error.message : 'SERVICE_ERROR' }, () => undefined);
+  }
 });
 process.on('disconnect', () => {
-  void (async () => {
-    try { if (harness) await harness.close(); if (media) await media.close(); if (fake) await fake.close(); if (ledger) await ledger.close(); }
-    finally { process.exit(0); }
-  })();
+  void closeServices().finally(() => process.exit(0));
 });

@@ -1,15 +1,18 @@
-import {app,BrowserWindow,ipcMain,dialog,protocol,session,safeStorage,shell} from 'electron';
+import {app,BrowserWindow,ipcMain,dialog,Menu,nativeImage,protocol,session,safeStorage,shell,Tray} from 'electron';
 import {fork,type ChildProcess} from 'node:child_process';import path from 'node:path';
 import {readFileSync,mkdirSync,writeFileSync,existsSync,renameSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';import {signProof} from '../../../../packages/domain/src/hash.js';
 import {startMcpPipe} from './mcp-pipe.js';
 import { videoMediaRequest } from './media-protocol.js';
 import { runVideoQuality } from './quality-window.js';
+import { WorkflowChannel } from './workflow-channel.js';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'lumi-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
-const source=process.env.LUMI_SOURCE_ROOT;if(!source)throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
+const sourceArg = process.argv.indexOf('--lumi-source');
+const source = process.env.LUMI_SOURCE_ROOT ?? (sourceArg >= 0 ? process.argv[sourceArg + 1] : undefined);
+if (!source) throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
 const cfg=JSON.parse(readFileSync(path.join(source,'.local/dev-paths.json'),'utf8')) as {cacheRoot:string;node:string};
 const build=path.join(cfg.cacheRoot,'build'),profile=process.env.LUMI_TEST_PROFILE??path.join(cfg.cacheRoot,'profiles/desktop-m0');
 mkdirSync(profile,{recursive:true});app.setPath('userData',path.join(profile,'electron'));app.setPath('sessionData',path.join(profile,'chromium'));app.setAppUserModelId('local.lumi.workbench.m0');
@@ -17,8 +20,62 @@ if(!app.requestSingleInstanceLock())app.exit(0);
 const approvalKey=randomBytes(32).toString('hex');let worker:ChildProcess,win:BrowserWindow,closing=false;
 let mcpPipe:ReturnType<typeof startMcpPipe>|undefined;
 let stopVideoQuality: (() => void) | undefined;
-const pending=new Map<string,{resolve:(v:any)=>void;reject:(e:Error)=>void}>();
-function call(method:string,params:unknown={}):Promise<any>{return new Promise((resolve,reject)=>{const id=randomUUID();pending.set(id,{resolve,reject});worker.send({id,method,params});});}
+const backgroundTest = process.env.LUMI_BACKGROUND_TEST === '1';
+let tray: Tray | undefined;
+let trayTimer: ReturnType<typeof setInterval> | undefined;
+let quitRequested = false;
+let workflow: WorkflowChannel | undefined;
+
+function showWindow() {
+  if (!backgroundTest && win && !win.isDestroyed()) {
+    win.show();
+    win.focus();
+  }
+}
+
+function setupBackground() {
+  win.on('close', (event) => {
+    if (closing) return;
+    event.preventDefault();
+    win.hide();
+  });
+  if (backgroundTest) return;
+  const icon = nativeImage.createFromPath(path.join(build, 'renderer/materials/guga.jpg')).resize({ width: 32, height: 32 });
+  tray = new Tray(icon);
+  tray.setToolTip('噜咪工作台');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '打开', click: showWindow },
+    { label: '退出', click: () => app.quit() },
+  ]));
+  tray.on('double-click', showWindow);
+  const refreshTray = () => {
+    void call('videoActiveCount').then((count: number) => {
+      tray?.setToolTip(count ? `噜咪工作台 · 生成中 ${count} 条` : '噜咪工作台');
+    }).catch(() => undefined);
+  };
+  refreshTray();
+  trayTimer = setInterval(refreshTray, 3000);
+}
+
+const loginOptions = { path: process.execPath, args: [path.join(build, 'main.cjs'), '--lumi-source', source] };
+async function confirmQuit() {
+  if (backgroundTest) return true;
+  const count = await call('videoActiveCount').catch(() => 0) as number;
+  if (!count) return true;
+  const choice = await dialog.showMessageBox({
+    type: 'warning',
+    title: '退出噜咪工作台',
+    message: `还有 ${count} 条生成任务需要跟进`,
+    detail: '退出后会保留任务记录，下次打开工作台会继续跟进。',
+    buttons: ['继续在后台运行', '退出工作台'],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  return choice.response === 1;
+}
+function call(method: string, params: unknown = {}): Promise<any> {
+ return workflow?.call(method, params) ?? Promise.reject(new Error('WORKFLOW_PROCESS_UNAVAILABLE'));
+}
 
 // ---- Conversation-model API keys --------------------------------------------------------
 // Encrypted with Electron safeStorage (Windows DPAPI, current user) in this profile only.
@@ -102,9 +159,8 @@ async function start(){
   }
   cb({cancel:!permitted});});
  worker=fork(path.join(build,'workflow.cjs'),[],{execPath:cfg.node,windowsHide:true,cwd:profile,stdio:['ignore','pipe','pipe','ipc'],env:{SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(cfg.node),TEMP:path.join(cfg.cacheRoot,'temp'),TMP:path.join(cfg.cacheRoot,'temp')}});
+ workflow = new WorkflowChannel(worker);
  worker.stdout?.resume();worker.stderr?.resume();
- worker.on('message',(m:any)=>{const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(new Error(m.error)):p.resolve(m.result);});
- worker.on('exit',()=>{for(const p of pending.values())p.reject(new Error('WORKFLOW_PROCESS_EXITED'));pending.clear();});
  // Desktop location comes from Windows (Known Folder), never a hard-coded drive or USERPROFILE\Desktop.
  await call('init',{home:path.join(profile,'workflow'),source,cacheRoot:cfg.cacheRoot,approvalKey,desktopDir:app.getPath('desktop')});
  await pushKeys();
@@ -113,6 +169,7 @@ async function start(){
  protocol.handle('lumi-media', videoMediaRequest((jobId) => call('videoJob', { jobId })));
  stopVideoQuality = runVideoQuality(build, profile, call);
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
+ setupBackground();
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
  session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) => {
   done(permission === 'clipboard-sanitized-write' && contents === win.webContents
@@ -123,13 +180,23 @@ async function start(){
     && details.isMainFrame === true && details.requestingUrl === indexURL);
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
  const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs','revealVideo','externalAccess',
-  'videoAttachTask', 'videoMarkNotCreated', 'videoSetTitle', 'videoSetCover', 'videoReview', 'videoReviewRecord', 'videoPublishAccounts', 'videoSaveAccounts', 'videoCanvasQuote', 'videoCanvasResults',]);let approvalBusy=false;
+  'videoAttachTask', 'videoMarkNotCreated', 'videoSetTitle', 'videoSetCover', 'videoReview', 'videoReviewRecord', 'videoPublishAccounts', 'videoSaveAccounts', 'videoCanvasQuote', 'videoCanvasResults',
+  'backgroundSettings', 'saveBackgroundSettings',
+ ]);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
   if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
   if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');
   if(method==='paths')return {source,cache:cfg.cacheRoot,profile,production:false};
   if(method==='setAiKey')return setAiKey(p);
   if(method==='setVideoKey')return setVideoKey(p);
+  if (method === 'backgroundSettings' || method === 'saveBackgroundSettings') {
+   if (method === 'saveBackgroundSettings') {
+    if (typeof p?.openAtLogin !== 'boolean') throw new Error('LOGIN_SETTINGS_INVALID');
+    if (backgroundTest) throw new Error('NATIVE_UI_REQUIRES_FOREGROUND_VALIDATION');
+    app.setLoginItemSettings({ ...loginOptions, openAtLogin: p.openAtLogin });
+   }
+   return { openAtLogin: !backgroundTest && app.getLoginItemSettings(loginOptions).openAtLogin };
+  }
   if(method==='externalAccess'){
    // The command an external AI app runs to start the MCP bridge (no secrets in it; the token stays in the profile).
    return {node:cfg.node,script:path.join(source!,'integrations','mcp','lumi-mcp.mjs'),connectionFile:mcpPipe?.connectionFile??null,running:Boolean(mcpPipe)};
@@ -157,8 +224,25 @@ async function start(){
   return call(method,p);
  });
  await win.loadFile(path.join(build,'renderer/index.html'));if(process.env.LUMI_BACKGROUND_TEST!=='1')win.show();
- app.on('second-instance',()=>{if(process.env.LUMI_BACKGROUND_TEST!=='1'){win.show();win.focus();}});
+ app.on('second-instance', showWindow);
+ app.on('activate', showWindow);
 }
-app.on('before-quit',event=>{if(closing||!worker)return;event.preventDefault();closing=true;mcpPipe?.close();stopVideoQuality?.();void call('shutdown').finally(()=>app.quit());});
+app.on('before-quit', (event) => {
+ if (closing || !worker) return;
+ event.preventDefault();
+ if (quitRequested) return;
+ quitRequested = true;
+ void confirmQuit().then(async (confirmed) => {
+  if (!confirmed) return;
+  closing = true;
+  if (trayTimer) clearInterval(trayTimer);
+  tray?.destroy();
+  tray = undefined;
+  mcpPipe?.close();
+  stopVideoQuality?.();
+  await call('shutdown').catch(() => undefined);
+  app.quit();
+ }).catch(() => undefined).finally(() => { quitRequested = false; });
+});
 app.on('window-all-closed',()=>app.quit());
 start().catch(e=>{console.error('LUMI_STARTUP_FAILED',e);if(worker)worker.kill();app.exit(1);});

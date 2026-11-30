@@ -278,6 +278,43 @@ function ExternalSection() {
   );
 }
 
+function BackgroundSettings() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    void window.lumi.call('backgroundSettings').then((settings) => {
+      if (active) setEnabled(settings.openAtLogin);
+    }).catch(() => { if (active) setMessage('无法读取开机启动设置。'); });
+    return () => { active = false; };
+  }, []);
+  const save = async (openAtLogin: boolean) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const saved = await window.lumi.call('saveBackgroundSettings', { openAtLogin });
+      setEnabled(saved.openAtLogin);
+      setMessage(saved.openAtLogin === openAtLogin ? '开机启动设置已保存。' : 'Windows 未能保存开机启动设置。');
+    } catch {
+      setMessage('无法更改开机启动设置。');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="sgroup">
+    <h5>后台运行<span>关闭窗口后，可从系统托盘重新打开工作台</span></h5>
+    <div className="prov settings-card">
+      <label className="setting-row">
+        <span>登录 Windows 时启动</span>
+        <input type="checkbox" disabled={enabled === null || busy} checked={enabled === true}
+          onChange={(event) => void save(event.target.checked)} />
+      </label>
+    </div>
+    {message && <p role="status">{message}</p>}
+  </div>;
+}
+
 export function SettingsPage(props: {
   theme: string; onTheme: (value: string) => void; glass: boolean; onGlass: (value: boolean) => void;
   highContrast: boolean; onHighContrast: (value: boolean) => void; fontScale: string; onFontScale: (value: string) => void;
@@ -335,6 +372,7 @@ export function SettingsPage(props: {
           <>
             <h2>关于</h2>
             <p className="lead">噜咪工作台 1.0 开发版。软件更新将通过 GitHub Releases 提供，有新版本时会提示。</p>
+            <BackgroundSettings />
           </>
         )}
       </div>

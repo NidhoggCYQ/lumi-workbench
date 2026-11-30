@@ -12,6 +12,7 @@ const profile = mkdtempSync(path.join(cacheRoot, 'profiles/mcp-'));
 const connectionFile = path.join(profile, 'mcp', 'connection.json');
 const bridge = path.join(root, 'integrations/mcp/lumi-mcp.mjs');
 const withCut = process.argv.includes('--qc-cut');
+const closeToBackground = process.argv.includes('--background');
 let video = readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
 const fakeKey = 'wan-' + randomUUID();
 let platforms;
@@ -126,6 +127,7 @@ try {
   const page = await app.firstWindow();
   if (withCut) video = await recordCutFixture(page);
   platforms = await new FakeVideoPlatforms(fakeKey, video).start();
+  if (closeToBackground) platforms.succeedAfterPolls = 4;
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((window) => !window.isVisible()))).toBe(true);
   await expect.poll(() => existsSync(connectionFile)).toBe(true);
@@ -181,12 +183,20 @@ try {
   expect(platforms.creates).toHaveLength(0);
   const result = await tool('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: '费用4.50元我确认，开始生成' });
   expect(result).toMatchObject({ confirmed: true, amount: '¥4.50' });
+  if (closeToBackground) {
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows().find((item) => item.getTitle().includes('噜咪工作台'));
+      window.close();
+      if (window.isDestroyed() || window.isVisible()) throw new Error('BACKGROUND_WINDOW_DID_NOT_HIDE');
+    });
+  }
   await expect(card.getByText('已存盘')).toBeVisible({ timeout: 30000 });
   expect(platforms.creates).toHaveLength(1);
   const status = await tool('lumi_video_status', { quoteId: quote.quoteId });
   const job = status.quotes[0].jobs[0];
   expect(job.state).toBe('SAVED');
   expect(readFileSync(job.file).equals(video)).toBe(true);
+  if (closeToBackground) checks.push('关闭主窗口后原任务继续查询并在后台收片');
   await expect.poll(async () => (await tool('lumi_video_qc', { jobId: job.id })).state, { timeout: 20000 }).toBe('DONE');
   const qc = await tool('lumi_video_qc', { jobId: job.id });
   if (withCut) {
