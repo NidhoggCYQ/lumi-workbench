@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "purpose": "development-material-integrity",
+  "productionChannelBindingVerified": false,
+  "files": [
+    {
+      "path": "resources/materials/roles/咕嘎.jpg",
+      "bytes": 424241,
+      "sha256": "e3e1b992716a52b6667795f57087fecfdd1051427b1a7b48e3738e4baa43d9f3"
+    },
+    {
+      "path": "resources/materials/roles/筋肉狗.png",
+      "bytes": 909743,
+      "sha256": "22a0e3f0daa94cd62f69f04256e3001c006134a302ec7a2dde81d431fe5ff9ec"
+    },
+    {
+      "path": "resources/materials/stories/door-reveal.md",
+      "bytes": 5911,
+      "sha256": "af654fb2968ffbf27d767b1f50da3c3212158e575996a13660b8679f4c2a1f24"
+    },
+    {
+      "path": "resources/materials/stories/giant-chase.md",
+      "bytes": 7580,
+      "sha256": "c5a14a0e21c00454a0246a8f70a8b69a84960ea616f7de0cb90fafcbd8b34e09"
+    },
+    {
+      "path": "resources/materials/stories/milk-tea-prank.md",
+      "bytes": 5735,
+      "sha256": "ff13828a65cdf2dfd6cf4710c2652a3ca3076e12d5482b597635138e05a5f7e2"
+    },
+    {
+      "path": "resources/materials/stories/mischief.md",
+      "bytes": 5172,
+      "sha256": "525d11fecb3c77b9389bbde8655c178fabc04d9a2b4cc1e852903b04aee31b71"
+    },
+    {
+      "path": "resources/materials/stories/tool-replace.md",
+      "bytes": 7956,
+      "sha256": "d5278686495c404770fffc8040c00b74c71c4b3156e04f5e186f1ad48a2867f9"
+    },
+    {
+      "path": "resources/materials/基础制作与规则绑定.md",
+      "bytes": 921,
+      "sha256": "8f94fb35b3e81eae1d81157a7e6bac256d769266b45fcd6ab1d88831db1ad647"
+    }
+  ]
+}

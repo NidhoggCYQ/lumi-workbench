@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "purpose": "development-verification-only",
+  "platform": "win32-x64",
+  "node": {
+    "version": "24.22.0",
+    "mode": "private-development-node",
+    "releaseReady": false
+  },
+  "dependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "better-sqlite3": "13.2.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1",
+    "vite": "8.3.8",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/better-sqlite3": "9.6.0",
+    "@tanstack/react-virtual": "3.14.26",
+    "esbuild": "0.28.1"
+  },
+  "productionReady": false,
+  "requiredReleaseChecks": [
+    "dsh-runtime-isolation",
+    "beatdesign-full-canvas",
+    "dependency-license-closure",
+    "windows-packaged-abi",
+    "native-approval",
+    "manifest-trust",
+    "clean-windows-install"
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "recordedUtc": "2026-11-30T03:16:14.714560+00:00",
+  "version": "1.0.0-m0.1",
+  "stage": "M0_PARTIAL",
+  "release": "BLOCKED",
+  "verified": {
+    "corePassed": 62,
+    "nativeDialogAcceptance": "PENDING",
+    "desktopGroups": 9,
+    "canvasGroups": 5,
+    "newHiddenPlanFlow": "PASSED",
+    "quoteExpiredCannotApprove": "PASSED_WITH_LEDGER_CLOCK",
+    "sameBatchQuoteRenewal": "PASSED",
+    "confirmationReplayKeepsSameBatch": "PASSED",
+    "mockPostsAfterLostReceiptAndRestart": 1,
+    "createdRealVideo": 0
+  },
+  "limits": [
+    "One deterministic offline sample with genuine DSH tool calls. No online model configuration.",
+    "One item per batch. Offline flow stops at original accepted-task receipt.",
+    "No full canvas context binding, result collection, media review, delivery, or installer acceptance.",
+    "Upstream suite was not rerun because this iteration leaves its source unchanged."
+  ],
+  "evidence": [
+    {
+      "path": "iteration5/verification/20261130T031614Z/vitest.json",
+      "sha256": "5b184e823768b479383b79a0a04ecd094fd6ec5f82b4f512443a8ec8167cd35c"
+    },
+    {
+      "path": "iteration5/verification/20261130T031614Z/production-plan-ui-probe.json",
+      "sha256": "be87d6d49b3f2380315f59821f597f2148ee578c323c86575a243fc40e643054"
+    },
+    {
+      "path": "iteration5/verification/20261130T031614Z/desktop-design-probe.json",
+      "sha256": "91b1fa10f5bf6e4ec67fdd4480e7ad75618817571b30a3af9850ab7d3e8f9dc0"
+    },
+    {
+      "path": "iteration5/verification/20261130T031614Z/canvas-ui-probe.json",
+      "sha256": "c06a570f624910fb7f4162a6c2e2303dbb50186a1305c574b81f2c365afa8a4b"
+    },
+    {
+      "path": "iteration5/verification/20261130T031614Z/M0-05-vitest.json",
+      "sha256": "d2f8ac1a7a4497343d661230d95a63771e3df44da29c90e450e648f735e78dea"
+    },
+    {
+      "path": "iteration5/verification/20261130T031614Z/M0-06-vitest.json",
+      "sha256": "d81eabc49d1e4646bb74536001926c63cdc927cd4fc920607637cbc2240a3aea"
+    }
+  ],
+  "testedSourceSha256": {
+    "apps/desktop/src/main/main.ts": "1aa8a1203fb8649937aed178101b3f71569f5a91ff540b7c1e157817d5fef234",
+    "apps/desktop/src/main/preload.ts": "3889c0e06639bb820756449036e7dced3935a2df43b3131f0e5320371838c72d",
+    "apps/desktop/src/renderer/BatchCard.tsx": "967b58890bfb426cfab001a1ea4cc286de4bfe25e23b0e0c037b7fd14c4283e5",
+    "apps/desktop/src/renderer/main.tsx": "e9c8da56240ace809bbde1a9ca3acae243e2fbf7209557139c992775f79f52f4",
+    "apps/desktop/src/renderer/ProductionPlanCard.tsx": "2690f595fb3e8c912ae8d8923f61ee5599d149175a3c8e5bfa17ccfa4e750239",
+    "apps/desktop/src/renderer/ToolActivity.tsx": "2a958c5829cca6dccc015c36e6570a1c27c29f459e3b4b14e5ecfa04fced6eb2",
+    "apps/desktop/src/renderer/ui.tsx": "dcca2fab6bbf36583203a83ca759380cbab3879f39b930f8aa982404599fd72e",
+    "integrations/agent/dsh/mock-model.mjs": "8b0b6f8700de7482ee0c41d59ea5e1f11342dbbf2389b621b3a3851afc7edcf7",
+    "integrations/agent/dsh/sample-plan.mjs": "4425d13b6ca65aa6f534f27663fc8276ba0fcd1aeaf2efc9f4a479291cdad166",
+    "integrations/agent/dsh/tools.json": "a45790a5debacd3a62ba11ea8d213d5f93a9a10b4ec6cd294a11b17b9acde65b",
+    "packages/contracts/src/production-plan.ts": "3cfb1c95890ab3cad1c934d451290c3d5d6530de4a6e01b3aad2a28bbc2a18d1",
+    "packages/contracts/src/workspace.ts": "bfe9603cda672f32af892b0814ca317ddf01bab7697ae51dbd54b2f87e8f2c84",
+    "services/workflow/src/db/production-plans.ts": "aae4d9a41e38b1571186e271ead72874de6060af88ac368dd9820e09dc95fde0",
+    "services/workflow/src/db/worker.ts": "a64a96c5e741e3b0147455e869b03b29d3ef5d9f4553898aaf842f3bcf76e145",
+    "services/workflow/src/db/workspace.ts": "9f1413efb25fb202ffc840b1129e601ca5de5deff7f4b795dbc09f61ea68fc43",
+    "services/workflow/src/server.ts": "5822ad888b194cc0ed4ceddf9ca5ca079797c3e14d052cbb9e2c3c7b44b9cd60",
+    "services/workflow/src/simulation-quote.ts": "ee6e9a6bb01f47a5bc244d0e1f1cb93ac6fcbffe98e5836ff3797fe2b5a99085",
+    "services/workflow/src/tools/read-bridge.ts": "e64ec6eeb21755a7eeaa1eb8595936d84c6e8696406abe35cc8fac19d62bbbcb",
+    "tests/cards/tool-bridge-regression.test.ts": "5394bff2599a796f6837354b74ada9483f67fba27715cca5d8a4ab6c8322145f",
+    "scripts/probe-production-plan.mjs": "52b5cb5e029da8cb1fdf066494020236b80d70955ea3aa30a67b94fa97227cc2",
+    "tests/cards/production-plan-flow.test.ts": "10bfa83885ae563b5e108aa86fb688e2f63fee93bfcdcf761f0fd82b74128ef4",
+    "apps/desktop/src/renderer/TaskPanel.tsx": "1726a2d653271c0755c37bd6319cb1d54a79fd3f1590653bac5d972a26200114",
+    "package.json": "e799f782f738b58a8fe80c608318a121105d2037eb586ad34d9f4ea9239cc93b"
+  }
+}

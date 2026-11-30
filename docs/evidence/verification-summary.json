@@ -1,0 +1,850 @@
+{
+  "recordedUtc": "2026-11-20T07:40:12.592559+00:00",
+  "iteration": "actual-beatdesign-editor-and-scoped-dsh-handoff",
+  "version": "1.0.0-m0.1",
+  "stage": "M0_PARTIAL_WITH_PREPARATORY_UI_TOOL_MEDIA_WORK",
+  "productionReady": false,
+  "release": "BLOCKED",
+  "core": {
+    "passed": 61,
+    "failed": 0,
+    "skipped": 0,
+    "newMediaServiceRegressions": 4,
+    "command": "node scripts/verify.mjs",
+    "observedExitCode": 0
+  },
+  "desktop": {
+    "passed": true,
+    "groups": 9,
+    "offscreen": true,
+    "visibleWindows": 0,
+    "checks": [
+      "Hidden Electron only; design shell has project tree, five tabs, collapsible state pane",
+      "Project creation, concurrent real DSH fake-model sessions, project scope rejection, unsent draft switching",
+      "Same-batch binding and real exact-quote display; no automatic approval; cross-project binding refused; POST zero",
+      "1000 virtual rows with stable selection; presentation samples never enter ledger",
+      "Full verified story body and actual reference image display; no fabricated channel binding",
+      "Keyboard tabs, actual embedded canvas and honest unavailable review, collapsed panels, 960/800 widths with 120% in-app text scale",
+      "Cold restart restores original DSH identity, history, draft, preferences and batch binding without creating POST",
+      "Actual DSH business tool read shown under its assistant message with real source SHA",
+      "Tool receipts survive UI and service cold restart under original session; no generation POST"
+    ],
+    "nativeApproval": "PENDING_NOT_COUNTED"
+  },
+  "canvasUi": {
+    "passed": true,
+    "checks": [
+      "Real BeatDesign editor rendered with local bundled assets; actual prompt edits persisted without replacing the editor on autosave",
+      "Real pointer drag and zoom persisted; unconnected generation/import produced no placeholder outputs, tasks or native file picker",
+      "Trusted UI pause disables pointer/keyboard editing; actual DSH fake-model tool loop edits the same document with durable message traces; UI resumes original document",
+      "Cold restart preserves canvas/node identities, prompt, layout and original DSH session/tool receipts; no generation batch or POST",
+      "Lost save response recovers persisted local journal against the original committed receipt across a cold restart without duplicated nodes"
+    ],
+    "errors": [],
+    "outbound": [],
+    "realModelRequests": 0,
+    "realVideoRequests": 0,
+    "fakeVideoPosts": 0,
+    "nativeUiShown": false
+  },
+  "dsh": {
+    "realSdk": true,
+    "fakeModel": true,
+    "registeredReadTools": 4,
+    "registeredLocalMediaTools": 1,
+    "productionTools": 0,
+    "sameSessionRecovery": "PASSED"
+  },
+  "media": {
+    "realBeatDesign": true,
+    "embeddedEditor": "BeatCanvasShell",
+    "localDraftEdits": "PASSED",
+    "uiAgentHandoff": "PASSED",
+    "atomicSnapshotReceipt": "PASSED",
+    "strongKillRecovery": "PASSED",
+    "lostReplyColdRecovery": "PASSED",
+    "projectChatViewScope": "PASSED",
+    "generationAndUpload": "DISABLED_BEFORE_UPSTREAM_SIDE_EFFECTS",
+    "originalWebMcpServers": "NOT_STARTED"
+  },
+  "beatdesignUpstream": {
+    "total": 432,
+    "passed": 427,
+    "failed": 0,
+    "skipped": 5,
+    "rerunThisIteration": true,
+    "skipReason": "FFmpeg missing; five decode/filter tests remain unaccepted"
+  },
+  "typecheck": {
+    "root": "PASSED_IN_VERIFY",
+    "beatdesign": "PASSED_NON_INCREMENTAL"
+  },
+  "audit": {
+    "source": "PASSED_75_FILES",
+    "gitDiffCheck": "PASSED_READ_ONLY_WITH_NORMAL_APPROVAL",
+    "cacheOutsideSource": true
+  },
+  "realModelRequests": 0,
+  "realVideoRequests": 0,
+  "oldApplicationModified": false,
+  "productionDataRead": false,
+  "verificationIssuesResolved": [
+    "Windows --import needs file URL for absolute loader paths",
+    "Explicit Tailwind source scan required in ignored external cache",
+    "Autosave must not rehydrate and reset editor focus",
+    "Native shape: node IDs must remain compatible with Agent commands",
+    "Paused keyboard target may be Window instead of Element",
+    "Fault injection revised to demonstrably drop exactly one committed response before delivery"
+  ],
+  "verificationNotes": [
+    "Final test run followed by documentation, package script alias and comment-only cleanup; no behavior changed after passing probes.",
+    "Initial sandbox Git diff invocation could not recognize work tree; approved read-only invocation passed without config/index changes.",
+    "Earlier failed UI fault-injection attempts were not counted as successful recovery."
+  ],
+  "remaining": [
+    "Full media context query and resource bridge",
+    "Production generation, analysis, timeline, review and delivery tools",
+    "Conflict comparison/export and dedicated conflict-button acceptance",
+    "DSH long-context, cancellation, tool deadlines and complete plugin/network closure",
+    "Credential isolation and production adapters",
+    "Independent persistent background lifecycle and safe update drain",
+    "Native UI, Windows DPI/accessibility and genuine media acceptance",
+    "Installer, rollback, licenses and distribution closure"
+  ],
+  "evidence": [
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/vitest.json",
+      "bytes": 20567,
+      "sha256": "f2f2fe57e134ad4afe6621d0f1947282094d8ad9136ae76a82253ac6208df34c"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/canvas-ui-probe.json",
+      "bytes": 1044,
+      "sha256": "b6563ce5c535c04b080256065144a1c60820ecc285f392f86dd754462cb49d0f"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/desktop-design-probe.json",
+      "bytes": 1323,
+      "sha256": "0de37cde71fb0ab72448d864ca31f5eab7f64317fd6df741f7d27c8f75959001"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/business-tools-probe.json",
+      "bytes": 522,
+      "sha256": "8f4f60b8fd4fe93fef0ece6ba77ad52328744b84854ea1121b2aaa0fec75bc13"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/document-gateway-probe.json",
+      "bytes": 2074,
+      "sha256": "7d882cdf48019d2a342fe2e6048fa079f83dade995ffa6cd8c605bdbcb9ca3cf"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/dsh-probe.json",
+      "bytes": 590,
+      "sha256": "3bbb715328b5f905977e7ccaaebc5f7ffc1db4465b1b6c38528d0b59bab5332d"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/beatdesign-canvas-probe.json",
+      "bytes": 1803,
+      "sha256": "d0dc84d62ce0476128626f8dd886473e8b4107ab1b66d8423c3c2fb89a344709"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/iteration4-upstream.log",
+      "bytes": 34910,
+      "sha256": "e10ae6c55d6e8880117d29989d7d2984610101a3b40f8a85a951dc47a90285ab"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/iteration4-upstream-command.json",
+      "bytes": 213,
+      "sha256": "02683f183954fab3c420b2a7590f61cbdfff1a395c941de1fe46dbebb808aae5"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/iteration4-typecheck.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/iteration4-typecheck-command.json",
+      "bytes": 277,
+      "sha256": "4d1ef4172a7421b70f2d0a6fadfb516dc9d3c961e0176efd90e535b82fb654ef"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/canvas-embed-build.log",
+      "bytes": 2603,
+      "sha256": "23807c6c70321b986ed2c075aa0086972e3c95b6a79266ccc8e0e431a279ce82"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/canvas-integrated-empty.png",
+      "bytes": 226668,
+      "sha256": "f11bbcaba7117f657875cbc8088294d5d5d65391384e0164f1a11fd9c00575ff"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/canvas-integrated-handoff.png",
+      "bytes": 126422,
+      "sha256": "0aa4ad7859528bb3c38c282b71aec323d0fa85a4db82fc35ab4fd18e47e9061a"
+    },
+    {
+      "cacheRelativePath": "iteration4/verification/20261120T074012Z/workbench-design-tool-trace.png",
+      "bytes": 130382,
+      "sha256": "900df24e2c8ee65f99b4e2394f737979c7ebf3eab04b96dd6fdca31c7a153b38"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "apps/desktop/src/main/main.ts",
+      "bytes": 5795,
+      "sha256": "529db53359ddfee7334a88dfcbf9f78bf99beda42a679d0dc3a5cd9ec52efd3f"
+    },
+    {
+      "path": "apps/desktop/src/main/preload.ts",
+      "bytes": 609,
+      "sha256": "ff912a393e3b57b83a7062be76df85ff0c7f27c119345f73b7ec7d55bd103fb3"
+    },
+    {
+      "path": "apps/desktop/src/renderer/CanvasPanel.tsx",
+      "bytes": 3619,
+      "sha256": "59af16bf436a741cbe408544233ca1fe43e0c26550ce43bdeab69b4a3165c554"
+    },
+    {
+      "path": "apps/desktop/src/renderer/index.html",
+      "bytes": 537,
+      "sha256": "0f71bef54b2a4d383bdb9c926ef751db659a8abd00feb9dfe38159852b20273f"
+    },
+    {
+      "path": "apps/desktop/src/renderer/main.tsx",
+      "bytes": 35184,
+      "sha256": "a0ba365927e04c7e338ae300ec757eba92c3f0fbb4228113b0a15a715b499f33"
+    },
+    {
+      "path": "apps/desktop/src/renderer/ToolActivity.tsx",
+      "bytes": 1692,
+      "sha256": "b2bdf1f569b698c8dd98cbf74c55e38a38c5b3fb5cb16e1636118820c4dc6707"
+    },
+    {
+      "path": "apps/desktop/src/renderer/workbench.css",
+      "bytes": 32699,
+      "sha256": "08501b11958c75120ed3471cca13af11b1af170614760f2b892ba25ddddee848"
+    },
+    {
+      "path": "docs/工具与画布接入进度.md",
+      "bytes": 9006,
+      "sha256": "beff7b7dd2c9727f49535bf7bd5ae888317463e39202d97fcdf936455a50cd54"
+    },
+    {
+      "path": "docs/开发进度.md",
+      "bytes": 7724,
+      "sha256": "2511a264d60e9730070af00412bd2d72a643f33685686198145ad8772fb8f1dc"
+    },
+    {
+      "path": "docs/画布融合与交接验收.md",
+      "bytes": 8198,
+      "sha256": "52d80f6b041fe2fdfea4421da3251d5887a4f181379be1baee340c3ce8417595"
+    },
+    {
+      "path": "integrations/agent/dsh/host-server.mjs",
+      "bytes": 2023,
+      "sha256": "869659d58d61436c53a0783c6e7c573ba6c433072d3b5a8c648662327714c1ba"
+    },
+    {
+      "path": "integrations/agent/dsh/mock-model.mjs",
+      "bytes": 6080,
+      "sha256": "4a2010aa38e702f3b664eb7bd533f180a2b5e605fe81d0c8de3b018fd3bc718d"
+    },
+    {
+      "path": "integrations/agent/dsh/tools.json",
+      "bytes": 9543,
+      "sha256": "33c14867724dc459471941d4ed582b875c1f75e07a9e335f2a82dc6b93dbddd4"
+    },
+    {
+      "path": "integrations/canvas/beatdesign/offline-boundary.mjs",
+      "bytes": 692,
+      "sha256": "9fc9625040bb82efc010023c8d7b3c7450e835fa5077a7917d692e42f02dd9b2"
+    },
+    {
+      "path": "integrations/canvas/beatdesign/worker.mts",
+      "bytes": 7155,
+      "sha256": "2d831497684317a40d244cb4f9ff7ca368bb6470ed8c9bcd6dbd8b5a23e53cfa"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1609,
+      "sha256": "0e68224e06fab8ccbc50cdd51a6dd622c5712e8064cefcd685c99b32104ecd05"
+    },
+    {
+      "path": "packages/contracts/src/media.ts",
+      "bytes": 1171,
+      "sha256": "4e7832de723d8fa8abb680485cdb94dc1445650e5e237bcb26adfbf2f2d0a4ee"
+    },
+    {
+      "path": "packages/contracts/src/workspace.ts",
+      "bytes": 1665,
+      "sha256": "228359a4c661f17948f850212572972e347e3f6b7639f5ac02f85ea06fb4f57a"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4518,
+      "sha256": "02b27da6dd1c02cb0b58cbdd82512ebe067eb37c4274928aac4d628cc7998b7e"
+    },
+    {
+      "path": "scripts/build-canvas.mjs",
+      "bytes": 1670,
+      "sha256": "123abd587d62247d8878c87c8455e67fab2c735a0b0edafe5e82db104c4c0925"
+    },
+    {
+      "path": "scripts/build.mjs",
+      "bytes": 1842,
+      "sha256": "ae89167b6490df3c98466cfaf8fc10cdd15720156463c3fbb1f3a2f1080eba45"
+    },
+    {
+      "path": "scripts/probe-canvas-ui.mjs",
+      "bytes": 10289,
+      "sha256": "189abfcdd438bb57e5b5676c1c6809aa47d9e37d1527aa37ee53aaea3b40eead"
+    },
+    {
+      "path": "scripts/probe-desktop.mjs",
+      "bytes": 13728,
+      "sha256": "700bec0737118d743b72423ffe50180ed6ea329beed6d126448775da891db308"
+    },
+    {
+      "path": "services/workflow/src/db/workspace.ts",
+      "bytes": 10656,
+      "sha256": "9863ae0a4a7e406521e4af79ae8177dbfcd43e4fb41dd14a23a24fedf05d4112"
+    },
+    {
+      "path": "services/workflow/src/media-client.ts",
+      "bytes": 2172,
+      "sha256": "df747be4226917e3a6d20f738844aa05fecb6f14cdb592fb3a716436925da94e"
+    },
+    {
+      "path": "services/workflow/src/server.ts",
+      "bytes": 12252,
+      "sha256": "22b21ea442e7e35064c57e29e64ea5a7f0726ae237f72edacd04539ef3b8a814"
+    },
+    {
+      "path": "services/workflow/src/tools/read-bridge.ts",
+      "bytes": 7404,
+      "sha256": "c85708a30daf313bedc33d487b4508443921909d6838f2cfb956f7d4024d92fc"
+    },
+    {
+      "path": "tests/cards/canvas-embed-regression.test.ts",
+      "bytes": 8494,
+      "sha256": "a1b9b4c5f0148af5c05a664c910ed3d2e9f82b6f7768640e9dc81f09d4a664e5"
+    },
+    {
+      "path": "tests/cards/tool-bridge-regression.test.ts",
+      "bytes": 8178,
+      "sha256": "3e1185c9bf7febf3d1f8a1f3e09bba45915d06263e481ba2e9570902f74a8608"
+    },
+    {
+      "path": "vendor/beatdesign/LUMI_FORK.md",
+      "bytes": 2828,
+      "sha256": "a05478a6473312f2021b5a782ce0df34191c6aec8b421e893705910835e58f9e"
+    },
+    {
+      "path": "vendor/beatdesign/src/components/beatcanvas/beatcanvas-shell.tsx",
+      "bytes": 54081,
+      "sha256": "a33cc61a938629f87583c96a62a7fb979c0700a6562f57e08ce4e14724fdf1d7"
+    },
+    {
+      "path": "vendor/beatdesign/src/components/beatcanvas/use-beatcanvas-generation-runtime.ts",
+      "bytes": 11371,
+      "sha256": "b0a226135166dbef67d119f67ffa0d4657fd26d6af8a69a3750cb99403d5d2d1"
+    },
+    {
+      "path": "vendor/beatdesign/src/components/beatcanvas/use-beatcanvas-upload-actions.ts",
+      "bytes": 21944,
+      "sha256": "55101618014b0438ca89a6cfff0b32e77841160899dff3fbdf554e59093136fa"
+    },
+    {
+      "path": "vendor/beatdesign/src/components/beatcanvas/use-project-snapshot-lifecycle.ts",
+      "bytes": 20473,
+      "sha256": "35c9f350a14bb82da38cda0b7906f21a1a266216e3b656c6c2d8a2194380654c"
+    },
+    {
+      "path": "vendor/beatdesign/src/core/lumi/document-gateway.ts",
+      "bytes": 16479,
+      "sha256": "2c8d8ee6e071dc0b00eff8051ea85983f7c2f59028ce7c0fa6f9691d34cad4c4"
+    },
+    {
+      "path": "vendor/beatdesign/src/lumi/browser-generation-providers.ts",
+      "bytes": 893,
+      "sha256": "9f0a4bae98299e9a5c6e2fd516edfc411e97c7824108f9f814c2957713f5ab82"
+    },
+    {
+      "path": "vendor/beatdesign/src/lumi/controlled-snapshot.tsx",
+      "bytes": 4576,
+      "sha256": "f0233ded68b3e02676f7eb853fba6fb3677b8a18a860004ef973841ea5b9f679"
+    },
+    {
+      "path": "vendor/beatdesign/src/lumi/embed.css",
+      "bytes": 1184,
+      "sha256": "505c564f7d2b43fcf70fba5cbf563982d21659e3e1f3fc149d3f16218c5476bc"
+    },
+    {
+      "path": "vendor/beatdesign/src/lumi/entry.tsx",
+      "bytes": 8160,
+      "sha256": "8bcfeed64a7e3cfc47b68b5acbf8dfcb30ae22400fb932ea61aa20aa82228ae9"
+    },
+    {
+      "path": "vendor/beatdesign/src/lumi/index.html",
+      "bytes": 506,
+      "sha256": "eda2de7719972fbacbdf0eb4349b48507bab4162fbb20aab6b3f67f7085803fb"
+    },
+    {
+      "path": "vendor/beatdesign/src/lumi/styles.css",
+      "bytes": 252,
+      "sha256": "c1e0bbf5897c662e4a6d290ff0033937735c7ee9f9b9642c7286ed7a00cee548"
+    },
+    {
+      "path": "vendor/beatdesign/vite.lumi.config.ts",
+      "bytes": 864,
+      "sha256": "ca16210ba62174487ea4d644fb20bfbf5e007a8effb454103499a4960021ab04"
+    }
+  ],
+  "developmentBuildFiles": [
+    {
+      "path": "build-info.json",
+      "bytes": 118,
+      "sha256": "c063d032ed7f5913997b7a713f43279659be5899487756053f524f94ccc89d2a"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-context-toolbar-BMwLC3nj.js",
+      "bytes": 2381,
+      "sha256": "254962b827ebeeb6f683d7bc175aa98ffe3e0bd9c7e0505d7cf8041ca9424b86"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-context-toolbar-BpizB9A8.js",
+      "bytes": 2381,
+      "sha256": "1f1cd1b37a66f190b8bfa24856589d3a429106d80403404ce79e3b8e7073991c"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-context-toolbar-C-5dczKB.js",
+      "bytes": 2381,
+      "sha256": "790f27656113a49f869aa2f4f7448dabe8ddd35cceee31a882815cd0e59f22e5"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-context-toolbar-Cw8ySdwh.js",
+      "bytes": 2381,
+      "sha256": "c3ef9e442615141cacbe44b38279725d3dda51e44c4fe7b0378a30899b41ae54"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-context-toolbar-DgJwp5eh.js",
+      "bytes": 2381,
+      "sha256": "d8749ff2b3dfd078cb864a1a2c3be1cb899f8ad50bb3ee3b993af55610a68469"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-context-toolbar-DS3qALoa.js",
+      "bytes": 2381,
+      "sha256": "67a32df8d8342aea9d4c42287e2f4d0295e8e40a03e8d65a02ffa2dcf7bcf64f"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-front-layer-85qEKj2r.js",
+      "bytes": 72842,
+      "sha256": "291677978c67c2774122b7e92bffd2fabaed3eb6f104e3f57420e8e09a439ea5"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-front-layer-CRmccyEQ.js",
+      "bytes": 56440,
+      "sha256": "23cb3dd48b2d1d139c3404a46e8430ae9737ad3a23dc8bf2c01088c1c1e66321"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-front-layer-D3AQNBaq.js",
+      "bytes": 72842,
+      "sha256": "21f9713fd4376f4be7d770349ff1ead8ae4d504c244f2f6c9106a499f2170fc5"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-front-layer-DRuYg7QQ.js",
+      "bytes": 56440,
+      "sha256": "b1a7700db7b01688176b546ba368bbc909a4b4be812722aacd505d80d655c139"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-front-layer-DsYBV-qu.js",
+      "bytes": 72842,
+      "sha256": "adabba92ff943af78e631a16636ce695b1338453aae9f4d55b9e7742770b8211"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-front-layer-vpZtgjsB.js",
+      "bytes": 56440,
+      "sha256": "606e50a2dda73b44a6ed565701de490e2ce95c7d1cae9c81e8f4fa13d4063de8"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-generation-hover-bridge-BuiRji6a.js",
+      "bytes": 987,
+      "sha256": "e829e73d4fec30480e2dbf7e6e61ff06d2eb9ccfddacefc24efee12e1bbcec19"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-generation-hover-bridge-DstIFpan.js",
+      "bytes": 987,
+      "sha256": "172620c2c0c57eb1c8799520d2848dba063836fc937d3f18e0cd0a5e00807c9b"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-generation-hover-bridge-DW8XB8Ki.js",
+      "bytes": 987,
+      "sha256": "a6d1292e73413fdb0c6d9c83194ee24684fe8c8d6bf6839e524eab29e3b296e2"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-generation-hover-bridge-I0B-5EPI.js",
+      "bytes": 987,
+      "sha256": "43ea6b9f4be1b2ee81c9bd9a65ee13263b076dd87e9e8cf28974e2ddc24bcdd5"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-generation-hover-bridge-MU4BI8mW.js",
+      "bytes": 987,
+      "sha256": "bcff0ad1c0ec0f9872b286bcfc7bedd0998de875d1ec70a75ccf6c33697f41b5"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-generation-hover-bridge-nE0Ppwhc.js",
+      "bytes": 987,
+      "sha256": "1b20f7da213860e5ae8876a556ba8fdcda5877be1d5abff9919d211a71edf2ba"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-media-preview-overlay-BRUhSE7D.js",
+      "bytes": 1565,
+      "sha256": "bea350ba0ea6cea59283c7e781f797680eabae0be508e0da94b5854d7e5436e3"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-media-preview-overlay-Bzb63aG3.js",
+      "bytes": 1565,
+      "sha256": "7b28d1990bd027df09a2dc1b139951ca463896c7fa9510215577b6b5222f8fc7"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-media-preview-overlay-C-oTuKsH.js",
+      "bytes": 1565,
+      "sha256": "37f46b708228553f00d9dc3bbe686d8f70b6d884a693f05ca7c0bb2a3abec434"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-media-preview-overlay-Da5p5N6w.js",
+      "bytes": 1565,
+      "sha256": "7e9203eff67610bf18951f66104ba94474aca077f8a4363e8900f7344d15265a"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-media-preview-overlay-IGY_CZ9J.js",
+      "bytes": 1565,
+      "sha256": "dfa4fd7895f36f5b5f219016f49c2d5c3ea4e8361a2033f8bdea2f2f05b05688"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-media-preview-overlay-rZVDTI9V.js",
+      "bytes": 1565,
+      "sha256": "3301015b2725f03995edbd816bbae1542a626622fbf11ccf3bb0e95126136d20"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-sidebar-panels-6W1nEPrT.js",
+      "bytes": 3582,
+      "sha256": "f0093c234f450d433316b3cae513be76e5d3b3de3be01ba0725fb95350d43de1"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-sidebar-panels-CcUv3US0.js",
+      "bytes": 3582,
+      "sha256": "aa896e2c8edc3f35e41f8c74fbebb1664e2ca0524cb02ae10cd22b3796ea3180"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-sidebar-panels-CmDTHGcw.js",
+      "bytes": 3582,
+      "sha256": "97693e656ff1701c620f449198c8a32f39214d031ed5f14c01d8f51dcccb9a40"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-sidebar-panels-DLoGpNkD.js",
+      "bytes": 3582,
+      "sha256": "12448228c085168f3ff204375fcd6e170f54f54a09b90f3e3835faa2639776e0"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-sidebar-panels-DMIBwh31.js",
+      "bytes": 3582,
+      "sha256": "6d3a6070ac582f84c8a68df7860c7e32062578af08fc5b482b8733093c2462f6"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-sidebar-panels-e4P64qKo.js",
+      "bytes": 3582,
+      "sha256": "634764c94e018ff106cc4e58f5725199409056654f4516edabd729838afea02f"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-status-pill-BNBnU_7X.js",
+      "bytes": 987,
+      "sha256": "f79f049343751dc4e73c58088b88878a69db68c0f2204c10d5f1c4ee5b03e2ac"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-status-pill-D-UI7Vc4.js",
+      "bytes": 987,
+      "sha256": "f0e57639eedd64c90846235d479feff198197ee67307a053cf979fd21981c3a8"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-status-pill-D40eEPgA.js",
+      "bytes": 987,
+      "sha256": "a6de9f6b8b109e6a968794226c69d000b25641dcd693a17fc8a6808bcaf5ad0c"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-status-pill-DjIh7CVE.js",
+      "bytes": 987,
+      "sha256": "3303adfd724d477ae7ba55698f28ee65b65a96ff243e0ecdd214b010d3e6503c"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-status-pill-DUA1Fj6G.js",
+      "bytes": 987,
+      "sha256": "bdb64b7b5bcd1934ee4ef61b0cac62caf3b01823d52baa758c6309157f91c8a8"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-status-pill-OWP9W9q6.js",
+      "bytes": 987,
+      "sha256": "190fb1a4b89a1fa1272d0d043105965c6a7ac40a146fee2e49ff5a5e7972292f"
+    },
+    {
+      "path": "canvas/assets/beatcanvas-theme-BC2M__M2.js",
+      "bytes": 205,
+      "sha256": "ff131545250805fba99a660cfdc9f6748bbd0de0489f0ef72ce8dc49b28547c1"
+    },
+    {
+      "path": "canvas/assets/composer-styles-B3W7m9uY.js",
+      "bytes": 2439,
+      "sha256": "07ffbd9217eaba55f0b379e41233ad11152a22f73a393760093dc8c4ecf27798"
+    },
+    {
+      "path": "canvas/assets/composer-styles-C3grup6x.js",
+      "bytes": 2439,
+      "sha256": "115bcc736ea813c1cb4942e2d6443f2d626ceaa0b91fe0fbd0cb37c237c8122a"
+    },
+    {
+      "path": "canvas/assets/composer-styles-Cbr9PN-b.js",
+      "bytes": 2439,
+      "sha256": "fdbc24884a1b280a8eba32a645da91caa9dcddcee50206fc581e2cca9b9adfe9"
+    },
+    {
+      "path": "canvas/assets/composer-styles-CQrCu7py.js",
+      "bytes": 2439,
+      "sha256": "110f4ab49d534fb3f7bf544005f2673d60764df917774523d44b202c0eb5c9d0"
+    },
+    {
+      "path": "canvas/assets/composer-styles-G_C5co_-.js",
+      "bytes": 2439,
+      "sha256": "96c1ffbce46c5b6238479fd8265374ae43976fa77640ec6d10e78ac78325b689"
+    },
+    {
+      "path": "canvas/assets/composer-styles-YNDBbm9G.js",
+      "bytes": 2439,
+      "sha256": "3f1ee17b56c39b2b25ad289e493023e187e44c7aaf6fef55e444a46356092998"
+    },
+    {
+      "path": "canvas/assets/create-thumb-character-zds-q1uJ.webp",
+      "bytes": 16404,
+      "sha256": "e79fe15c3ccef14d2d95650549403bd2302b276341f8e7888ea65f56286b8d85"
+    },
+    {
+      "path": "canvas/assets/create-thumb-forest-DII4ksQK.webp",
+      "bytes": 30934,
+      "sha256": "542ceeef5327e809a12e0496145a6fab4122f3fbb1563434e427a89253ef78c9"
+    },
+    {
+      "path": "canvas/assets/create-thumb-mask-CtXO7xgB.webp",
+      "bytes": 13436,
+      "sha256": "615acd947ce66e2184ba44d7f242001d37cce69b069b87eb33f4aaece29755de"
+    },
+    {
+      "path": "canvas/assets/create-thumb-texture-BPdiEyGa.webp",
+      "bytes": 15156,
+      "sha256": "9cfbc7b16760d91cca31ecc8d61a2a45415b069e16067e313e2cb3a6ffbbcaf7"
+    },
+    {
+      "path": "canvas/assets/index-BC9M2jGx.js",
+      "bytes": 565669,
+      "sha256": "01f76598b84d35e165782cb88063be9907e3cf6a85bec1d5d2df71ad4c43c89c"
+    },
+    {
+      "path": "canvas/assets/index-Bl2fbZvG.js",
+      "bytes": 566590,
+      "sha256": "b16abcb272a01844375d9a45c2b0e75e5d2fc6364d8d808c7b2390ab5b3bb9d5"
+    },
+    {
+      "path": "canvas/assets/index-CFFeswKh.js",
+      "bytes": 566590,
+      "sha256": "05f58ff309923d9a81d0dcb2976c7a28c7cbbda9c83d70919acd0471191a5fc0"
+    },
+    {
+      "path": "canvas/assets/index-COS5AgBq.css",
+      "bytes": 21374,
+      "sha256": "80bfb534b6b43679d8ec1ec6f356f96c707d0e828710448804a38264d9d9431d"
+    },
+    {
+      "path": "canvas/assets/index-D0PIWasJ.css",
+      "bytes": 139337,
+      "sha256": "03a902b04f3366ec6e403d1b80bc45a51fe3efef8fed4e7ac0f1557814fb8b22"
+    },
+    {
+      "path": "canvas/assets/index-DcS6BmzJ.js",
+      "bytes": 566590,
+      "sha256": "42aef2a6ed376491f74b2e28605891c270529244faa5ab9802a36f9454719923"
+    },
+    {
+      "path": "canvas/assets/index-DScNgDO9.js",
+      "bytes": 566568,
+      "sha256": "128dddd68e1d5f653473bb1a75fb1724ea52898f55372596e74946e269cccfd1"
+    },
+    {
+      "path": "canvas/assets/index-E5csa8kU.js",
+      "bytes": 567129,
+      "sha256": "195972a87f29ae82fabfa612cfbd69d5e01f8265a5e6f13de9f142ac218dd393"
+    },
+    {
+      "path": "canvas/assets/jszip.min-Du9ITKYx.js",
+      "bytes": 95836,
+      "sha256": "1c0bcc10b2dd79afe864032682ba886c17922b3dc9ba8fd08b9059f22d26b122"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-BI8yce6x.js",
+      "bytes": 210433,
+      "sha256": "5662e6a8b502f9e688bc984aa86cfd97cb113ccf23b6490b46950d97c76e2583"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-CDkA0X-E.js",
+      "bytes": 210433,
+      "sha256": "8434c8581abdcef7911170d72d92acf923a89f62edb1acfbadeb4b9405bbbbda"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-D_CsWX-R.js",
+      "bytes": 210433,
+      "sha256": "843cfe427b94e2d72dde70cfc9e640db4c3eb7e0d7b1f02f117ea091b2880b7c"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-DBeZPnmP.js",
+      "bytes": 210433,
+      "sha256": "ba7d2a338c7649c05a245cd98854d3028f538bb71f751c594c9a0a3c1c1c38c7"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-DLioOiRN.css",
+      "bytes": 15413,
+      "sha256": "b0cb7bd6fec5951c9c8f5808821438206604b1629a912c96009ac427f38e7d69"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-DOtoOWpZ.js",
+      "bytes": 210433,
+      "sha256": "de07267228dff77b95c894f0dd8451715a9562cd64b3ba8589491ab53351f83c"
+    },
+    {
+      "path": "canvas/assets/react-flow-editor-wyPR-IKr.js",
+      "bytes": 210433,
+      "sha256": "1264e5a3d0001ac7a380dc1223dc380990eb1c2455f8fbb5352f1e7c4dfee75b"
+    },
+    {
+      "path": "canvas/assets/rolldown-runtime-pP25SEvz.js",
+      "bytes": 989,
+      "sha256": "c7d5a9b5d4023712538018b5b2ca9c285054e9b3ad27dc9f9189d24e73ce8395"
+    },
+    {
+      "path": "canvas/assets/sparkles-BdmKPPy0.js",
+      "bytes": 543,
+      "sha256": "ad89c48ded0eeb85acac69e052147d01f310c313868669f2197176af57f89c08"
+    },
+    {
+      "path": "canvas/assets/sparkles-BzytED_M.js",
+      "bytes": 543,
+      "sha256": "34109aa58358df7f06c553c0f8721d1e3cfc02376ec08f5028e1eeaf910fcc8f"
+    },
+    {
+      "path": "canvas/assets/sparkles-CMo_oIBw.js",
+      "bytes": 543,
+      "sha256": "1024a71e296ad6648d6a5b05ec6c0ceed08712e8e1a40d838173c5300ad5a6cd"
+    },
+    {
+      "path": "canvas/assets/sparkles-Co7Ex4oJ.js",
+      "bytes": 543,
+      "sha256": "ade86323888cb9c6ecb86f1fd93c0802bd78012d6545adf3e5c2c184054274eb"
+    },
+    {
+      "path": "canvas/assets/sparkles-D5ZqRfOC.js",
+      "bytes": 543,
+      "sha256": "77927c89a779a6823d8a3b0f6cf2eba8f16a67df620f4db674e9a925b5f6f543"
+    },
+    {
+      "path": "canvas/assets/sparkles-fqOFBqQd.js",
+      "bytes": 543,
+      "sha256": "09ecf220be90317ab8fbba029f111d546a52ae21a9ba3a394edc892c82637c53"
+    },
+    {
+      "path": "canvas/assets/utils-DgsTa8l_.js",
+      "bytes": 26383,
+      "sha256": "a8ced6ceb64a3e055ac73a18f28f0fb0a8532ad8cf9482494d229c23a413498b"
+    },
+    {
+      "path": "canvas/assets/x-B2K0CE4v.js",
+      "bytes": 182,
+      "sha256": "681791216142375c86b99677df738b33f16d92b5c0c5e77f03477990f38a2a28"
+    },
+    {
+      "path": "canvas/assets/x-COsmjwjI.js",
+      "bytes": 182,
+      "sha256": "a8a872b2a355520ae2322fcc2b1bfd9350e204d5d574c13b27aa44c90023f288"
+    },
+    {
+      "path": "canvas/assets/x-DAyh_6i3.js",
+      "bytes": 182,
+      "sha256": "4e9dcd9e399262a40f3984e8b933cd52e890bc9eca65d98281355246335e1f59"
+    },
+    {
+      "path": "canvas/assets/x-E9FWRGMv.js",
+      "bytes": 182,
+      "sha256": "9ad0dba7efdaf549b40e6f871ee17f96078353da346368bb7a43103cc74a3ca1"
+    },
+    {
+      "path": "canvas/assets/x-NIMcIhOV.js",
+      "bytes": 182,
+      "sha256": "49eb318963925fda82b4a5d0b85d8218515ea2effc3af1c1dda729e51702cad3"
+    },
+    {
+      "path": "canvas/assets/x-v2Y985Ts.js",
+      "bytes": 182,
+      "sha256": "a788f71f4a3a557217381027e316cf8e64d640cf6df9decc7ba2f8a563067795"
+    },
+    {
+      "path": "canvas/index.html",
+      "bytes": 695,
+      "sha256": "24f52f612b4084fd3328b437eff7b94cf986c69447f481007df74e01b523cd3e"
+    },
+    {
+      "path": "crash-child.cjs",
+      "bytes": 6073,
+      "sha256": "c0677e2d623a61f3d11b7e36b1d765eed0b252ffa38303554c28d938445c49e9"
+    },
+    {
+      "path": "db-worker.cjs",
+      "bytes": 803901,
+      "sha256": "9ee48aca2b8580508fe8803979e1ec4b9e9a212a6f7a6df0935a39343b8d990c"
+    },
+    {
+      "path": "main.cjs",
+      "bytes": 777084,
+      "sha256": "c87e1fffdfc507dbbe63efb618b350ff65afb91b11a7fb374516f3cbe3478139"
+    },
+    {
+      "path": "preload.cjs",
+      "bytes": 708,
+      "sha256": "bcdb6516897c538156cc2676dc222ae5c2457b8b7ccfe5be44324d6599f0c1a7"
+    },
+    {
+      "path": "renderer/index.html",
+      "bytes": 537,
+      "sha256": "0f71bef54b2a4d383bdb9c926ef751db659a8abd00feb9dfe38159852b20273f"
+    },
+    {
+      "path": "renderer/main.css",
+      "bytes": 38699,
+      "sha256": "f0450b6c8bfdf8f7f207b899afa55645cb79a81b98844e6a59a7d68025b8f4b3"
+    },
+    {
+      "path": "renderer/main.js",
+      "bytes": 1382329,
+      "sha256": "ba63bda76e6494e157bf1d0828d5bfefc41967d04a855036d56af6c2116771db"
+    },
+    {
+      "path": "renderer/materials/guga.jpg",
+      "bytes": 424241,
+      "sha256": "e3e1b992716a52b6667795f57087fecfdd1051427b1a7b48e3738e4baa43d9f3"
+    },
+    {
+      "path": "renderer/materials/muscle-dog.png",
+      "bytes": 909743,
+      "sha256": "22a0e3f0daa94cd62f69f04256e3001c006134a302ec7a2dde81d431fe5ff9ec"
+    },
+    {
+      "path": "workflow.cjs",
+      "bytes": 805673,
+      "sha256": "958a0a46060807419326a69f9de5e5de9a5a86d3b63afc6a692f84449baf05f6"
+    }
+  ]
+}

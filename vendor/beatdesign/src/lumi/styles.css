@@ -1,0 +1,6 @@
+@import '../styles/globals.css';
+/* This explicit scope is required when the owned build directory is ignored by
+   the enclosing chat repository. Tailwind must still scan the actual editor. */
+@source '../components';
+@source '../core';
+@source './';

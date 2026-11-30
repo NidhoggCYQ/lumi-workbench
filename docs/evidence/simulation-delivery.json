@@ -1,0 +1,77 @@
+{
+  "recordedUtc": "2026-11-30T03:30:41.076834+00:00",
+  "stage": "M0_PARTIAL",
+  "release": "BLOCKED",
+  "corePassed": 63,
+  "desktopGroups": 9,
+  "canvasGroups": 5,
+  "planUiProbe": "PASSED",
+  "verified": [
+    "Original simulated task receipt ties fixture bytes to the same attempt.",
+    "Existing conflicting file is preserved; matching file after an interrupted intake is registered without another download.",
+    "Node MP4 container verification and hidden Electron playback to end succeeded.",
+    "Passing review is required before archiving. Archive file bytes and manifest are read back.",
+    "Missing intake before archive is recovered via one GET under the old task; an existing archive can answer preview locally.",
+    "The isolation test records exactly one mock creating POST across reopens and recovery."
+  ],
+  "fixture": {
+    "upstream": "BeatDesign 0.2.5",
+    "path": "vendor/beatdesign/tests/fixtures/tiny-black.mp4",
+    "sha256": "e909da091f93670165236ae1c1a8c677ab687532951b2d2a285a41edeefaf99b",
+    "containsAudio": false
+  },
+  "remaining": [
+    "Online model and video platforms",
+    "Audio and visual production quality acceptance",
+    "Native approval acceptance",
+    "Stable production directory selection",
+    "Background service, update drain and distributable installer"
+  ],
+  "evidence": [
+    {
+      "cacheRelativePath": "iteration6/verification/20261130T033041Z/vitest.json",
+      "sha256": "97b3f5bafc8e60934ca20d2c8c1503646816f2e88fc46bbe2e60243bb536f4c9"
+    },
+    {
+      "cacheRelativePath": "iteration6/verification/20261130T033041Z/desktop-design-probe.json",
+      "sha256": "0cfcb30066856a5d763f8cca79ff294073490b878fbbc47fbe8768417958696a"
+    },
+    {
+      "cacheRelativePath": "iteration6/verification/20261130T033041Z/canvas-ui-probe.json",
+      "sha256": "840344d3e3f8a52486aa063d36b0614ddd230c85e1aea5518dfe56f1ec95934e"
+    },
+    {
+      "cacheRelativePath": "iteration6/verification/20261130T033041Z/production-plan-ui-probe.json",
+      "sha256": "be87d6d49b3f2380315f59821f597f2148ee578c323c86575a243fc40e643054"
+    },
+    {
+      "cacheRelativePath": "iteration6/verification/20261130T033041Z/M0-05-vitest.json",
+      "sha256": "502ec0e49a8706f3ae596892e83aaea0d951bfe2b8d952061cadf8b7e481dc8c"
+    },
+    {
+      "cacheRelativePath": "iteration6/verification/20261130T033041Z/M0-07-vitest.json",
+      "sha256": "78f866f5793ab403385b8e53997370a66cd9a2d8967ce5290b0fdb7256c1ce21"
+    }
+  ],
+  "testedSourceSha256": {
+    "apps/desktop/src/main/main.ts": "b9f401eeb5f346afa8773930e576e7dad5a3c5b0a7cc46c5b6510521592e77b1",
+    "apps/desktop/src/main/preload.ts": "981f713d3ba48b0412562578048043c989b124ab10daf572613fe99021761d43",
+    "apps/desktop/src/renderer/BatchCard.tsx": "40c46d403e0000f2b46f7a5f196baa2736e4140948a031576d717f49f1cf0bb4",
+    "apps/desktop/src/renderer/index.html": "fdd74e3f0b2c9d20a5ef799069b18e071b313132942e1607b8a74132e4249398",
+    "apps/desktop/src/renderer/main.tsx": "8131e79e0b04470b56f4c0406a6636b2b1b5a173ea31f8de488b39123d417076",
+    "apps/desktop/src/renderer/SimulationReviewPanel.tsx": "6660484a923ac37ecea8bc400802022d633af84d6772733a0fe784031c96f276",
+    "apps/desktop/src/renderer/TaskPanel.tsx": "8fbd12f67ffc25d766cf5fc5b37a57f70bd13ea571d0f0627c29e6b9a34a940d",
+    "apps/desktop/src/renderer/ui.tsx": "51093092822792942c31319da07a06f6c57ecc7234f8c07e5db2b8816b688f00",
+    "apps/desktop/src/renderer/workbench.css": "918dafb24451a4bad59af227ac4776f184e6d7eb72158be7846a501a1f97bba5",
+    "packages/contracts/src/simulation-result.ts": "66d7558aa15ed2d7a344b3126423cd76d8375ac3598ffdddb1c55a0de1f5c8e1",
+    "packages/ui/src/status-map.ts": "2307524a49cb7c4b54469ae079aece05b75522c992535a62ba0c9957def42d1c",
+    "scripts/probe-desktop.mjs": "a63e62e9723f7f57a2dfaf37e75ea08fceda4c09aeb54cd8f5743995470fae38",
+    "services/workflow/src/db/simulation-results.ts": "9733b8ac7c3a7d7e5f4e4c40b765cd3d9d8dbcb51042dfda82c5c076ac7c6ebe",
+    "services/workflow/src/db/worker.ts": "090e89ab8cddde3680be64c9ba5b880c41a8762ca643a7f8d6498eaa88239ecb",
+    "services/workflow/src/server.ts": "22024448aca4e6a219fb98f3f556fb3dbbd2312b4082a73a3736c40e0f44875b",
+    "services/workflow/src/simulation-delivery.ts": "5e2e603da7eff5326654a67bf06bcf213197696d6228d9c090f494a78ffe454a",
+    "services/workflow/src/tools/read-bridge.ts": "3954a25d7eda8388e23253fb8aca41b449ecdb317855149f5fc8a7ad85c2fe3c",
+    "tests/fakes/video-server.ts": "78d48ae77626e69c325507dd1aaae24dfd004d343b6eadc87251e77b0292f0ae",
+    "tests/cards/production-plan-flow.test.ts": "41db2607474c09677e0458ebbe1a41a59a34fb9757ec99a9bd59dab23721c125"
+  }
+}

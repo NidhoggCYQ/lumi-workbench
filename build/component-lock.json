@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "route": "DSH + BeatDesign",
+  "components": [
+    {
+      "id": "dsh",
+      "version": "0.2.2-rc.5",
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "2e39e70496aa02986ca6a820c5d497e816b69d7e",
+      "archiveSha256": "759ecf1db57493718accc17a709b55685a2d83ef32ecb5b820f26f4ec48d3d7e",
+      "license": "MIT",
+      "status": "DEVELOPMENT_RUNTIME_VERIFIED_RELEASE_BLOCKED"
+    },
+    {
+      "id": "beatdesign",
+      "version": "0.2.5",
+      "repository": "https://github.com/BeatAPI/BeatDesign",
+      "commit": "796d89f0f451b436877836f91392152f43c3e270",
+      "license": "Apache-2.0",
+      "status": "DEVELOPMENT_RUNTIME_VERIFIED_RELEASE_BLOCKED",
+      "archiveSha256": "e6ca26b652c1827e20035d85ad5eccbb13e5789024921fbf838a7820f85adb98"
+    }
+  ]
+}

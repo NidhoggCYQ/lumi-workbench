@@ -1,0 +1,28 @@
+{
+  "recordedLocal": "2026-11-30",
+  "kind": "claude-code-handoff-baseline",
+  "version": "1.0.0-m0.1",
+  "host": "Different Windows x64 PC from the original dev machine; no prior verified cache",
+  "cacheRoot": "E:\\Lumi-DevCache (outside source and handoff tree)",
+  "runtimes": {
+    "node": { "version": "v24.22.0", "zipSha256": "f9683a19877e12a9b167305c8db71040d812876359de21f0d2e97c3f321f80c3", "zipMatchesOfficialShasums": true, "nodeExeMatchesLock": true },
+    "electron": { "version": "45.4.1", "zipSha256": "2ba6223afa9121f42831fefe92c434334907540165294fc56697449d12e7cfe9", "zipMatchesOfficialShasums": true, "electronExeMatchesLock": true },
+    "pnpm": "11.25.0 (canvas workspace switched to its upstream-declared pnpm 10.32.1 via packageManager)",
+    "vcruntime140": "App-local copy of Microsoft-signed 14.51.36247.0 taken from the installed Edge folder; lock records 14.52 from vc_redist. Dev-only; no system install."
+  },
+  "deviations": [
+    "Prepare-Dev.ps1 needs PowerShell 7 (utf8NoBOM) and hard-codes registry.npmjs.org, whose TLS is reset on this network. Its -InstallLocked steps were run equivalently under Windows PowerShell 5.1 with registry.npmmirror.com. All three installs used --frozen-lockfile --ignore-scripts, so packages are verified against the lockfiles' integrity hashes.",
+    "pnpm itself was installed from npmmirror; its tarball was not cross-checked against registry.npmjs.org."
+  ],
+  "results": {
+    "verify": { "exit": 0, "testFiles": 12, "passed": 63, "failed": 0, "skipped": 0, "vitestJsonSha256": "17bdc62deb32f2ee09931ea0b99e107314aa898c0036a645593a6cde730fef98" },
+    "probeDesktop": { "exit": 0, "groups": 9, "sha256": "8c35730a6ca5d9623cc9cc400f6b098fcee82963e3f389986b05b796617faa50" },
+    "probeCanvasUi": { "exit": 0, "groups": 5, "sha256": "7f89e268a8558a3055e0ae356425c983369427363bdc29ae0e851cb47fc8d212" },
+    "probeProductionPlan": { "exit": 0, "sha256": "be87d6d49b3f2380315f59821f597f2148ee578c323c86575a243fc40e643054" },
+    "release": { "exit": 2, "result": "RELEASE_BLOCKED (expected)" },
+    "allElectronWindowsHidden": true,
+    "realModelRequests": 0,
+    "realVideoRequests": 0
+  },
+  "notRun": ["Native approval window (foreground, needs manual acceptance)", "Real media listening/viewing", "Accessibility", "Installer/upgrade/rollback"]
+}

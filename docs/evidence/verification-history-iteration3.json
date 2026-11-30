@@ -1,0 +1,301 @@
+{
+  "recordedUtc": "2026-11-20T06:53:25.774048+00:00",
+  "iteration": "dsh-business-read-tools-and-atomic-media-document",
+  "version": "1.0.0-m0.1",
+  "stage": "M0_PARTIAL_WITH_PREPARATORY_TOOL_MEDIA_WORK",
+  "productionReady": false,
+  "release": "BLOCKED",
+  "core": {
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "newToolRegressions": 7,
+    "newIntegrationProbes": 2
+  },
+  "desktop": {
+    "passed": true,
+    "groups": 9,
+    "offscreen": true,
+    "visibleWindows": 0,
+    "checks": [
+      "Hidden Electron only; design shell has project tree, five tabs, collapsible state pane",
+      "Project creation, concurrent real DSH fake-model sessions, project scope rejection, unsent draft switching",
+      "Same-batch binding and real exact-quote display; no automatic approval; cross-project binding refused; POST zero",
+      "1000 virtual rows with stable selection; presentation samples never enter ledger",
+      "Full verified story body and actual reference image display; no fabricated channel binding",
+      "Keyboard tabs, honest unavailable canvas/review, collapsed panels, 960/800 widths with 120% in-app text scale",
+      "Cold restart restores original DSH identity, history, draft, preferences and batch binding without creating POST",
+      "Actual DSH business tool read shown under its assistant message with real source SHA",
+      "Tool receipts survive UI and service cold restart under original session; no generation POST"
+    ],
+    "nativeDialog": "PENDING_FAILED_ATTEMPT_NOT_COUNTED"
+  },
+  "dsh": {
+    "realSdk": true,
+    "fakeModel": true,
+    "registeredReadTools": 4,
+    "durableToolRecords": 4,
+    "videoPosts": 0
+  },
+  "media": {
+    "realBeatDesign": true,
+    "coreLeaseHandoff": "PASSED",
+    "uiLeaseHandoff": "NOT_IMPLEMENTED",
+    "atomicSnapshotReceipt": "PASSED",
+    "strongKillBeforeCommit": "PASSED",
+    "coldRecovery": "PASSED",
+    "networkCalls": 0
+  },
+  "beatdesignUpstream": {
+    "total": 432,
+    "passed": 427,
+    "failed": 0,
+    "skipped": 5,
+    "rerunThisIteration": true,
+    "skipReason": "FFmpeg unavailable; five media decode/filter tests remain unaccepted"
+  },
+  "typecheck": {
+    "root": "PASSED_IN_VERIFY",
+    "beatdesign": "PASSED_DIRECT_COMMAND",
+    "beatdesignCommand": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--incremental",
+      "false"
+    ]
+  },
+  "realModelRequests": 0,
+  "realVideoRequests": 0,
+  "oldApplicationModified": false,
+  "remaining": [
+    "Complete editor write routes and visible save/pause handoff",
+    "Other six designed Agent tools",
+    "Production model/video adapters and credential isolation",
+    "Native approval acceptance",
+    "All implicit network/plugin exits",
+    "Background service and update drain",
+    "Installer, rollback and redistribution closure"
+  ],
+  "verificationIssues": [
+    {
+      "issue": "Two upstream tests failed under a globally injected test data root",
+      "resolution": "Removed only the test-runner injection; original default-directory assertions preserved; full rerun 427 passed, 0 failed, 5 skipped",
+      "initialLog": "iteration3-upstream-initial-failed.log"
+    },
+    {
+      "issue": "One restricted background typecheck spun without diagnostics",
+      "resolution": "Stopped only the verified owned compiler process; normal approved direct typecheck exited 0; root cause of that invocation not established"
+    },
+    {
+      "issue": "A Python log printer could not emit a checkmark with GBK after verify had exited 0",
+      "resolution": "Printer uses UTF-8; original exit code and UTF-8 verification log retained"
+    }
+  ],
+  "evidence": [
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/vitest.json",
+      "bytes": 18871,
+      "sha256": "58debcd69cce28ab9918cdacb6c83270135716c73b3212e25e48870577704ec5"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/desktop-design-probe.json",
+      "bytes": 1303,
+      "sha256": "1c2246eb380f0b47c3e2eb0535481c355a4e6218c894806fd56308fc62557ba7"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/business-tools-probe.json",
+      "bytes": 522,
+      "sha256": "5de128d4afaad73feed089ba05fe8282cf7dadedbb5da9937b4bf4920617524d"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/document-gateway-probe.json",
+      "bytes": 2074,
+      "sha256": "9316bf6d765ec237bfba67e34ba7851b1071ffdb4d06414fa58b216bd9e599cd"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/dsh-probe.json",
+      "bytes": 590,
+      "sha256": "18aee1d4728542ee60563c0da626791722d6a69cee381f1d09739f00bdab6f4f"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/beatdesign-canvas-probe.json",
+      "bytes": 1803,
+      "sha256": "5912a1555742c2d9e06b30e4844b0abeecde12a2c75cdb6c331fc3b04eb6b764"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/iteration3-core-0.log",
+      "bytes": 2076,
+      "sha256": "f730baa4d2cb3aedabb1bd2dadd1e973ceb8021b4f65c567e869cbbc04ea5fb9"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/iteration3-core-commands.json",
+      "bytes": 232,
+      "sha256": "38d0773978ef01e383eaf97da7711b9ed5d7d26aa7ff70d4bbdadf41f78b597e"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/iteration3-upstream-0.log",
+      "bytes": 34900,
+      "sha256": "175156ef7e2bbdf40580585324a71159270bbe90aa573e41fd7c200bb4c1a1c4"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/iteration3-upstream-commands.json",
+      "bytes": 239,
+      "sha256": "bb96794bda67ecceed6ac199d38ce9d552b08fc81970420d11104a7dba6ec6c5"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/iteration3-upstream-initial-failed.log",
+      "bytes": 37095,
+      "sha256": "4080434225e0e8d70fc3f6c9e12c1678c49419d9afe6e42f2f23af74a66b103c"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/iteration3-canvas-commands.json",
+      "bytes": 558,
+      "sha256": "0b7a9ada4ea9c0271566feee04185a83d82b340be5a77a4f30de5fe8ed24411c"
+    },
+    {
+      "cacheRelativePath": "iteration3/verification/20261120T065325Z/workbench-design-tool-trace.png",
+      "bytes": 131112,
+      "sha256": "6f93fbda48773f8ffab2089dc8f07cf15bf8395fc8b0f2c5a8c5b76b83d54a67"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": ".gitignore",
+      "bytes": 173,
+      "sha256": "cf1b1765967058cd3f8f2a3b3d6511ef0cdda62f3523f464decc1e5e47f4bfad"
+    },
+    {
+      "path": "apps/desktop/src/renderer/main.tsx",
+      "bytes": 35589,
+      "sha256": "4bd897ecf2dd49b8ebde8209dcc2ab4f3504a2b60a21c8a6b17814ff81167f0b"
+    },
+    {
+      "path": "apps/desktop/src/renderer/ToolActivity.tsx",
+      "bytes": 1410,
+      "sha256": "44e7be1cfb6c07a689a37bb25797287409cadce9f667b9f19ee5cb42b42731d2"
+    },
+    {
+      "path": "apps/desktop/src/renderer/workbench.css",
+      "bytes": 32389,
+      "sha256": "870982ba4ac77364b91d086cb930dab368ee373d30e9dfbf9ea4f151792b7376"
+    },
+    {
+      "path": "integrations/agent/dsh/approved-plugins.json",
+      "bytes": 494,
+      "sha256": "83a3ba196b6c9e748e355939054968bb9b4f0a3de4d7c4a8c6d492f5a55939b0"
+    },
+    {
+      "path": "integrations/agent/dsh/business-tools.mjs",
+      "bytes": 906,
+      "sha256": "6a4de2eb719c712e00a9803085fd7d9765edbe2d9eb12b87b55547e3dbeeb6c3"
+    },
+    {
+      "path": "integrations/agent/dsh/host-server.mjs",
+      "bytes": 1940,
+      "sha256": "4b91d33c8eceb79547ab42133c0e763c8d3e6e24dcd4646c84336fa45b981b40"
+    },
+    {
+      "path": "integrations/agent/dsh/mock-model.mjs",
+      "bytes": 4757,
+      "sha256": "112abfb385606c9e3596ee71090a3404f4ce25ce0df65ccdcb39a7943c485cea"
+    },
+    {
+      "path": "integrations/agent/dsh/profile.cordis.yml",
+      "bytes": 2495,
+      "sha256": "1eecc68855df3c54013795c1521030fc9002e73ba9fc518f8926177660e48776"
+    },
+    {
+      "path": "integrations/agent/dsh/runtime.mjs",
+      "bytes": 2558,
+      "sha256": "41aeeccfacd3b9beb2e469dc3d11ff86830ac1618c81a5c8e885869c6a6fda79"
+    },
+    {
+      "path": "integrations/agent/dsh/tools.json",
+      "bytes": 2055,
+      "sha256": "d6aac39fcb317c1132e44009507930278b64150002c2aa9a84c2ce4ff895e591"
+    },
+    {
+      "path": "integrations/canvas/beatdesign/document-gateway-probe.mts",
+      "bytes": 7243,
+      "sha256": "5502243a0ff54a6da88fcc2c093366a6a0fb6b77c5c3db7d6cc90992283dcaa0"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1549,
+      "sha256": "e420ac2efe723c818b2ae83aa5e88c8d21e6eb8237ac110a70f77e6cb6caf9ff"
+    },
+    {
+      "path": "packages/contracts/src/workspace.ts",
+      "bytes": 1665,
+      "sha256": "228359a4c661f17948f850212572972e347e3f6b7639f5ac02f85ea06fb4f57a"
+    },
+    {
+      "path": "scripts/prepare-beatdesign.mjs",
+      "bytes": 2276,
+      "sha256": "6707aae839562cf5c69d89d2f8d6703c2460e9f006e3c081f7f398106390354e"
+    },
+    {
+      "path": "scripts/probe-business-tools.mjs",
+      "bytes": 3427,
+      "sha256": "97f2419cf5eb96b530e44138ec7df1b0176619696737f21d7ec24321e12a1aa8"
+    },
+    {
+      "path": "scripts/probe-desktop.mjs",
+      "bytes": 13578,
+      "sha256": "7a8b75ec98ea7d42909bc085f2ac582d2f537d0719c1d067048449bb7f25d3d9"
+    },
+    {
+      "path": "scripts/probe-document-gateway.mjs",
+      "bytes": 2533,
+      "sha256": "c6699ca1fabc114dce343367cd645aaec101e70b47459ff6e61bd71936a0474b"
+    },
+    {
+      "path": "services/workflow/src/db/worker.ts",
+      "bytes": 18166,
+      "sha256": "c8793c1c046f375a65113a9d3442191c7b5818c05d19e6f300940633ee446ef8"
+    },
+    {
+      "path": "services/workflow/src/db/workspace.ts",
+      "bytes": 10635,
+      "sha256": "1329bc143eb3ea4f38c2d3b8b081a6e82e353118d7cf3f163272b0c97a251c58"
+    },
+    {
+      "path": "services/workflow/src/server.ts",
+      "bytes": 9878,
+      "sha256": "687a6191a3cdcbec28255fcc9e2f80cbc75715e2ee9aeecf13eaf93e59ad4372"
+    },
+    {
+      "path": "services/workflow/src/tools/read-bridge.ts",
+      "bytes": 6549,
+      "sha256": "791510c09b6ff22f0db24a847e5837bb785dfef89fd6f700a7ebc264f0ac9d3a"
+    },
+    {
+      "path": "tests/cards/media-gateway-regression.test.ts",
+      "bytes": 1300,
+      "sha256": "36c7f3c267abf13a76a5903d6ed9f2fcbbf8eb3c9af3ae83634ebcb2da969f36"
+    },
+    {
+      "path": "tests/cards/tool-bridge-regression.test.ts",
+      "bytes": 7935,
+      "sha256": "ee6f568212427a63a893f07208029ab32c2e478d2275d244bc556e42879c0669"
+    },
+    {
+      "path": "vendor/beatdesign/src/config/db/schema.sqlite.ts",
+      "bytes": 14343,
+      "sha256": "4e4cd70062f74e1d362705c8a54f7de6d355320da69e1d1dd886d9c95139b7eb"
+    },
+    {
+      "path": "vendor/beatdesign/src/core/lumi/document-gateway.ts",
+      "bytes": 12899,
+      "sha256": "314cab7cf372f9d4537075d9b90fb7a6b1f2b37378460d1330334843b34f3795"
+    },
+    {
+      "path": "vendor/beatdesign/src/core/projects/projects.ts",
+      "bytes": 8960,
+      "sha256": "5a2759ffeaa25c229069b3abfaae376406c1dc3133044219a4990dceb3dc2331"
+    }
+  ],
+  "sourceFilesDigest": "5f53dd6575213cbdffe80aaded6a0b88a2814829606922b4a510fbfa7ecd8f08",
+  "history": "verification-history-iteration2.json retains the previous source summary; older immutable snapshots remain in iteration2/verification."
+}

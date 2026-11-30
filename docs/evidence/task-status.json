@@ -1,0 +1,233 @@
+{
+  "date": "2026-11-20",
+  "stage": "M0",
+  "release": "BLOCKED",
+  "cards": [
+    {
+      "card": "M0-01",
+      "status": "PARTIAL",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M0-02",
+      "status": "PARTIAL",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M0-03",
+      "status": "PARTIAL",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M0-04",
+      "status": "PARTIAL",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M0-05",
+      "status": "PARTIAL",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M0-06",
+      "status": "PARTIAL",
+      "productionAcceptance": false,
+      "latestPreparatoryEvidence": "Actual editor UI, controlled local-media tool handoff and cold receipt recovery tested; complete card acceptance pending."
+    },
+    {
+      "card": "M0-07",
+      "status": "PARTIAL",
+      "productionAcceptance": false,
+      "latestPreparatoryEvidence": "Actual editor UI, controlled local-media tool handoff and cold receipt recovery tested; complete card acceptance pending."
+    },
+    {
+      "card": "M1-01",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-02",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-03",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-04",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-05",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-06",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-07",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-08",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-09",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M1-10",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-01",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-02",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-03",
+      "status": "PARTIAL",
+      "productionAcceptance": false,
+      "note": "M0 preparatory integration only; full card dependencies and production acceptance pending. See tool-media-integration.json.",
+      "latestPreparatoryEvidence": "Actual editor UI, controlled local-media tool handoff and cold receipt recovery tested; complete card acceptance pending."
+    },
+    {
+      "card": "M2-04",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-05",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-06",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-07",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-08",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M2-09",
+      "status": "PARTIAL",
+      "productionAcceptance": false,
+      "note": "M0 preparatory integration only; full card dependencies and production acceptance pending. See tool-media-integration.json.",
+      "latestPreparatoryEvidence": "Actual editor UI, controlled local-media tool handoff and cold receipt recovery tested; complete card acceptance pending."
+    },
+    {
+      "card": "M3-01",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-02",
+      "status": "PARTIAL",
+      "productionAcceptance": false,
+      "note": "Preparatory implementation only; dependencies and full card acceptance remain pending. See ui-design-implementation.json.",
+      "latestPreparatoryEvidence": "Actual editor UI, controlled local-media tool handoff and cold receipt recovery tested; complete card acceptance pending."
+    },
+    {
+      "card": "M3-03",
+      "status": "PARTIAL",
+      "productionAcceptance": false,
+      "note": "Preparatory implementation only; dependencies and full card acceptance remain pending. See ui-design-implementation.json.",
+      "latestPreparatoryEvidence": "Actual editor UI, controlled local-media tool handoff and cold receipt recovery tested; complete card acceptance pending."
+    },
+    {
+      "card": "M3-04",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-05",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-06",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-07",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-08",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-09",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-10",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-11",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-12",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M3-13",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M4-01",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M4-02",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M4-03",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    },
+    {
+      "card": "M4-04",
+      "status": "NOT_STARTED",
+      "productionAcceptance": false
+    }
+  ],
+  "latestEvidence": "canvas-ui-integration.json"
+}

@@ -1,0 +1,8 @@
+node_modules/
+.local/
+dist/
+*.log
+*.sqlite*
+# The upstream schema is source code, not a runtime SQLite database.
+!vendor/beatdesign/src/config/db/schema.sqlite.ts
+.DS_Store

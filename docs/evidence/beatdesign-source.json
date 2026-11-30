@@ -1,0 +1,27 @@
+{
+  "upstream": "https://github.com/BeatAPI/BeatDesign",
+  "commit": "796d89f0f451b436877836f91392152f43c3e270",
+  "archiveSha256": "e6ca26b652c1827e20035d85ad5eccbb13e5789024921fbf838a7820f85adb98",
+  "forkFiles": [
+    "LUMI_FORK.md",
+    "pnpm-workspace.yaml",
+    "src/config/generation-providers.ts",
+    "src/core/effects/registered-effects.test.ts",
+    "src/core/generation-providers/beatapi-model-bindings.ts",
+    "src/core/generation-providers/beatapi-provider.ts",
+    "src/core/generation-providers/registry.test.ts",
+    "src/core/generation-providers/registry.ts",
+    "src/mcp/stdio-probe.test.ts",
+    "src/lumi",
+    "vite.lumi.config.ts",
+    "src/components/beatcanvas/use-project-snapshot-lifecycle.ts",
+    "src/components/beatcanvas/use-beatcanvas-generation-runtime.ts",
+    "src/components/beatcanvas/use-beatcanvas-upload-actions.ts",
+    "src/core/lumi/document-gateway.ts",
+    "src/config/db/schema.sqlite.ts",
+    "src/core/projects/projects.ts"
+  ],
+  "sourceFiles": 543,
+  "productionReady": false,
+  "latestEvidence": "canvas-ui-integration.json"
+}

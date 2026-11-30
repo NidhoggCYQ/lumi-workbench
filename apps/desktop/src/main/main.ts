@@ -1,0 +1,50 @@
+import {app,BrowserWindow,ipcMain,dialog,session} from 'electron';
+import {fork,type ChildProcess} from 'node:child_process';import path from 'node:path';
+import {readFileSync,mkdirSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
+import {fileURLToPath,pathToFileURL} from 'node:url';import {signProof} from '../../../../packages/domain/src/hash.js';
+const source=process.env.LUMI_SOURCE_ROOT;if(!source)throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
+const cfg=JSON.parse(readFileSync(path.join(source,'.local/dev-paths.json'),'utf8')) as {cacheRoot:string;node:string};
+const build=path.join(cfg.cacheRoot,'build'),profile=process.env.LUMI_TEST_PROFILE??path.join(cfg.cacheRoot,'profiles/desktop-m0');
+mkdirSync(profile,{recursive:true});app.setPath('userData',path.join(profile,'electron'));app.setPath('sessionData',path.join(profile,'chromium'));app.setAppUserModelId('local.lumi.workbench.m0');
+if(!app.requestSingleInstanceLock())app.exit(0);
+const approvalKey=randomBytes(32).toString('hex');let worker:ChildProcess,win:BrowserWindow,closing=false;
+const pending=new Map<string,{resolve:(v:any)=>void;reject:(e:Error)=>void}>();
+function call(method:string,params:unknown={}):Promise<any>{return new Promise((resolve,reject)=>{const id=randomUUID();pending.set(id,{resolve,reject});worker.send({id,method,params});});}
+async function start(){
+ await app.whenReady();session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));session.defaultSession.setPermissionCheckHandler(()=>false);
+ session.defaultSession.webRequest.onBeforeRequest((details,cb)=>{const u=new URL(details.url);
+  let permitted=['devtools:','data:','blob:'].includes(u.protocol);
+  if(u.protocol==='file:'){
+   const requested=path.resolve(fileURLToPath(u));
+   permitted=['renderer','canvas'].some(folder=>{const relative=path.relative(path.join(build,folder),requested);return relative!==''&&!relative.startsWith('..')&&!path.isAbsolute(relative);});
+  }
+  cb({cancel:!permitted});});
+ worker=fork(path.join(build,'workflow.cjs'),[],{execPath:cfg.node,windowsHide:true,cwd:profile,stdio:['ignore','pipe','pipe','ipc'],env:{SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(cfg.node),TEMP:path.join(cfg.cacheRoot,'temp'),TMP:path.join(cfg.cacheRoot,'temp')}});
+ worker.stdout?.resume();worker.stderr?.resume();
+ worker.on('message',(m:any)=>{const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(new Error(m.error)):p.resolve(m.result);});
+ worker.on('exit',()=>{for(const p of pending.values())p.reject(new Error('WORKFLOW_PROCESS_EXITED'));pending.clear();});
+ await call('init',{home:path.join(profile,'workflow'),source,cacheRoot:cfg.cacheRoot,approvalKey});
+ win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
+ const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
+ win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
+ const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths']);let approvalBusy=false;
+ ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
+  if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
+  if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');
+  if(method==='paths')return {source,cache:cfg.cacheRoot,profile,production:false};
+  if(method==='approveDemo'){
+   if(process.env.LUMI_BACKGROUND_TEST==='1')throw new Error('NATIVE_UI_REQUIRES_FOREGROUND_VALIDATION');
+   if(approvalBusy)throw new Error('APPROVAL_DIALOG_BUSY');approvalBusy=true;
+   try{const ch=await call('challenge',{projectId:p.projectId,batchId:p.batchId});
+    const decision=await dialog.showMessageBox(win,{type:'question',title:'仅批准本地模拟实验',message:'这次操作只向本机假平台发出请求，不收费、不生成视频。',detail:`${ch.review.prompt}\n\n数量：${ch.review.quantity} 条；时长：${ch.review.durationSeconds} 秒；比例：${ch.review.aspectRatio}\n模拟报价：${ch.quote.amount.currency} ${ch.quote.amount.atoms.slice(0,-2)}.${ch.quote.amount.atoms.slice(-2)}（真实费用 0 元）\n回执丢失实验：${p.ackLoss===true?'开启':'关闭'}\n批准仅绑定当前快照。`,buttons:['取消','批准本地模拟'],defaultId:0,cancelId:0,noLink:true});
+    if(decision.response!==1)return {cancelled:true};return await call('approvedDemo',{projectId:p.projectId,batchId:p.batchId,ackLoss:p.ackLoss===true,nonce:ch.nonce,snapshotHash:ch.snapshotHash,proof:signProof(approvalKey,ch.nonce,ch.snapshotHash)});
+   }finally{approvalBusy=false;}
+  }
+  return call(method,p);
+ });
+ await win.loadFile(path.join(build,'renderer/index.html'));if(process.env.LUMI_BACKGROUND_TEST!=='1')win.show();
+ app.on('second-instance',()=>{if(process.env.LUMI_BACKGROUND_TEST!=='1'){win.show();win.focus();}});
+}
+app.on('before-quit',event=>{if(closing||!worker)return;event.preventDefault();closing=true;void call('shutdown').finally(()=>app.quit());});
+app.on('window-all-closed',()=>app.quit());
+start().catch(e=>{console.error('LUMI_STARTUP_FAILED',e);if(worker)worker.kill();app.exit(1);});

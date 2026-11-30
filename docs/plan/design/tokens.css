@@ -1,0 +1,72 @@
+/* 噜咪工作台 设计令牌（Design Tokens）— 示意稿共享，一处修改四页同步
+   命名对齐 DSH 的 --dsw-* 约定，可在实现时直接映射到 dsh-client-ui-theme */
+:root{
+  --dsw-bg: 247 247 250;        /* 画布 */
+  --dsw-surface: 255 255 255;   /* 卡片/面板 */
+  --dsw-surface-2: 243 243 247; /* 次级面板/表头 */
+  --dsw-border: 228 228 234;
+  --dsw-border-strong: 210 210 220;
+  --dsw-text: 24 24 32;
+  --dsw-text-2: 82 82 96;
+  --dsw-text-3: 132 132 148;
+  --dsw-brand: 101 80 230;      /* 噜咪紫 #6550E6 */
+  --dsw-brand-soft: 238 235 255;
+  --dsw-accent: 245 184 61;     /* 大黄 #F5B83D 品牌辅色，仅用于插画/强调点 */
+  --dsw-ok: 22 163 74;  --dsw-ok-soft: 220 252 231;
+  --dsw-run: 37 99 235; --dsw-run-soft: 219 234 254;
+  --dsw-warn: 217 119 6; --dsw-warn-soft: 254 243 199;
+  --dsw-err: 225 29 72; --dsw-err-soft: 255 228 230;
+  --dsw-unknown: 192 86 33; --dsw-unknown-soft: 255 237 213; /* 受理未知：橙棕 + 虚线框，区别于失败 */
+  --dsw-idle: 100 116 139; --dsw-idle-soft: 241 245 249;
+  --radius-sm: 6px; --radius: 10px; --radius-lg: 14px;
+  --shadow-1: 0 1px 2px rgb(16 16 32 / .05), 0 1px 1px rgb(16 16 32 / .03);
+  --shadow-2: 0 8px 24px -8px rgb(16 16 32 / .14), 0 2px 6px rgb(16 16 32 / .05);
+}
+.dark{
+  --dsw-bg: 14 14 18;
+  --dsw-surface: 22 22 28;
+  --dsw-surface-2: 30 30 38;
+  --dsw-border: 44 44 54;
+  --dsw-border-strong: 62 62 76;
+  --dsw-text: 236 236 242;
+  --dsw-text-2: 172 172 186;
+  --dsw-text-3: 120 120 136;
+  --dsw-brand: 139 122 255;
+  --dsw-brand-soft: 42 36 78;
+  --dsw-ok: 74 222 128;  --dsw-ok-soft: 20 54 34;
+  --dsw-run: 96 165 250; --dsw-run-soft: 22 40 72;
+  --dsw-warn: 251 191 36; --dsw-warn-soft: 60 44 12;
+  --dsw-err: 251 113 133; --dsw-err-soft: 70 20 32;
+  --dsw-unknown: 251 146 60; --dsw-unknown-soft: 66 36 14;
+  --dsw-idle: 148 163 184; --dsw-idle-soft: 36 40 50;
+}
+html,body{font-family:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC","Noto Sans SC",sans-serif;
+  -webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1,"cv11" 1;}
+.mono{font-family:"JetBrains Mono","Cascadia Mono","SFMono-Regular",Consolas,"Noto Sans Mono CJK SC",monospace;}
+svg.lucide{width:16px;height:16px;stroke-width:1.8;flex-shrink:0}
+.ic-14 svg.lucide, svg.lucide.ic-14{width:14px;height:14px}
+.ic-18 svg.lucide, svg.lucide.ic-18{width:18px;height:18px}
+.ic-20 svg.lucide, svg.lucide.ic-20{width:20px;height:20px}
+/* 状态胶囊：颜色 + 图标 + 文字，不只靠颜色 */
+.pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap;line-height:1}
+.pill svg.lucide{width:12px;height:12px;stroke-width:2.2}
+.pill-ok{color:rgb(var(--dsw-ok));background:rgb(var(--dsw-ok-soft))}
+.pill-run{color:rgb(var(--dsw-run));background:rgb(var(--dsw-run-soft))}
+.pill-warn{color:rgb(var(--dsw-warn));background:rgb(var(--dsw-warn-soft))}
+.pill-err{color:rgb(var(--dsw-err));background:rgb(var(--dsw-err-soft))}
+.pill-unknown{color:rgb(var(--dsw-unknown));background:rgb(var(--dsw-unknown-soft));outline:1px dashed rgb(var(--dsw-unknown) / .6);outline-offset:-1px}
+.pill-idle{color:rgb(var(--dsw-idle));background:rgb(var(--dsw-idle-soft))}
+.pill-brand{color:rgb(var(--dsw-brand));background:rgb(var(--dsw-brand-soft))}
+.kbd{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;font-size:10.5px;font-weight:600;
+  color:rgb(var(--dsw-text-2));background:rgb(var(--dsw-surface));border:1px solid rgb(var(--dsw-border-strong));box-shadow:0 1px 0 rgb(var(--dsw-border-strong))}
+.card{background:rgb(var(--dsw-surface));border:1px solid rgb(var(--dsw-border));border-radius:var(--radius-lg);box-shadow:var(--shadow-1)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:500;white-space:nowrap}
+.btn-primary{background:rgb(var(--dsw-brand));color:#fff;box-shadow:0 1px 0 rgb(255 255 255 / .2) inset,0 1px 2px rgb(var(--dsw-brand) / .4)}
+.btn-ghost{color:rgb(var(--dsw-text-2))}
+.btn-outline{border:1px solid rgb(var(--dsw-border-strong));background:rgb(var(--dsw-surface));color:rgb(var(--dsw-text))}
+.seg{display:inline-flex;padding:2px;border-radius:8px;background:rgb(var(--dsw-surface-2));border:1px solid rgb(var(--dsw-border))}
+.seg>span{white-space:nowrap;height:26px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;border-radius:6px;font-size:12.5px;color:rgb(var(--dsw-text-2))}
+.seg>span.on{background:rgb(var(--dsw-surface));color:rgb(var(--dsw-text));box-shadow:var(--shadow-1);font-weight:500}
+.dot{width:7px;height:7px;border-radius:99px;display:inline-block}
+.scroll-thin::-webkit-scrollbar{width:0;height:0}
+.stripe{background-image:repeating-linear-gradient(45deg,rgb(var(--dsw-run) / .18) 0 6px,transparent 6px 12px)}

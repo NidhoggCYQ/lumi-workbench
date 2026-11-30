@@ -1,0 +1,315 @@
+{
+  "recordedUtc": "2026-11-20T06:14:15.329973+00:00",
+  "iteration": "design-shell-and-workspace-persistence",
+  "productionReady": false,
+  "release": "BLOCKED",
+  "milestones": {
+    "M0": "PARTIAL",
+    "M3-02": "PARTIAL_PREPARATORY",
+    "M3-03": "PARTIAL_PREPARATORY"
+  },
+  "core": {
+    "passed": 48,
+    "failed": 0,
+    "skipped": 0,
+    "newWorkspaceRegressions": 7
+  },
+  "desktop": {
+    "passed": true,
+    "groups": 7,
+    "offscreen": true,
+    "visibleWindows": 0,
+    "checks": [
+      "Hidden Electron only; design shell has project tree, five tabs, collapsible state pane",
+      "Project creation, concurrent real DSH fake-model sessions, project scope rejection, unsent draft switching",
+      "Same-batch binding and real exact-quote display; no automatic approval; cross-project binding refused; POST zero",
+      "1000 virtual rows with stable selection; presentation samples never enter ledger",
+      "Full verified story body and actual reference image display; no fabricated channel binding",
+      "Keyboard tabs, honest unavailable canvas/review, collapsed panels, 960/800 widths with 120% in-app text scale",
+      "Cold restart restores original DSH identity, history, draft, preferences and batch binding without creating POST"
+    ]
+  },
+  "actualWindowsDpiScaling": "NOT_TESTED",
+  "nativeApproval": "PENDING",
+  "screenReader": "NOT_TESTED",
+  "realModelRequests": 0,
+  "realVideoRequests": 0,
+  "fakeVideoPostsInDesktopProbe": 0,
+  "oldApplicationModified": false,
+  "fullBeatDesignEditorEmbedded": false,
+  "designReferences": [
+    {
+      "planRelativePath": "design/README.md",
+      "bytes": 3474,
+      "sha256": "a50711033d498302feec5a0d6bf256025491bb53b1319824c3155cc0e3685b43"
+    },
+    {
+      "planRelativePath": "design/界面规范与功能追踪.md",
+      "bytes": 8494,
+      "sha256": "d93691cebee7231e64c6115b98e7455cb8104e3f005138f8b086f014062c4ed5"
+    },
+    {
+      "planRelativePath": "design/design-review.md",
+      "bytes": 736,
+      "sha256": "0190e9b75e359f760d96f5f38536e4f8a8ea45ddc49efcfc2ad7280fdcf4c659"
+    },
+    {
+      "planRelativePath": "design/00-主聊天工作台.html",
+      "bytes": 20138,
+      "sha256": "271cacba5731a0e739a336bb1ade907acf24fd5f20bcacca28b577fe902cb9f9"
+    },
+    {
+      "planRelativePath": "design/tokens.css",
+      "bytes": 4915,
+      "sha256": "ed9b55adc4339c9387284702ea14250b33db9801c272e5e2099663bd7aa339a2"
+    },
+    {
+      "planRelativePath": "design/tokens.js",
+      "bytes": 732,
+      "sha256": "f8d20c70fb29e54620ec685b9de816d0175dc507d3b1f1dbe2c6de11f33bcba5"
+    },
+    {
+      "planRelativePath": "design/mockups/a-production-chat.png",
+      "bytes": 216140,
+      "sha256": "6f365f69a249c626afc7479f3b5a6bf8b6312fc67bcea7003bc953aca0665959"
+    },
+    {
+      "planRelativePath": "design/02-queue.png",
+      "bytes": 291119,
+      "sha256": "0729c3532879833c88ba58b265c5feabb7ccb3458657b9add20603c1a6ef0005"
+    }
+  ],
+  "evidence": [
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/vitest.json",
+      "bytes": 15622,
+      "sha256": "4bd56dc9ea7264ac0cc3519f35a8ea71f5bcee3e7864b06f36b516bdbfc35264"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/desktop-design-probe.json",
+      "bytes": 1111,
+      "sha256": "f7a638ff68b0bd20633589a79fab94af009be46602766cbdd53b4be2b0d41540"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/workbench-design-light.png",
+      "bytes": 108828,
+      "sha256": "c9462972da8b7292f345b8091c966cfb3bee63835b4760fb5e9d834833569c9c"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/workbench-design-dark.png",
+      "bytes": 141712,
+      "sha256": "09ab4f806d50252f8a1467c6ccedc51e2221bd7d693d79b6a52046bda5e5c349"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/workbench-design-tasks.png",
+      "bytes": 120696,
+      "sha256": "4befb6696f983287774d64cb3ba926f5e355906124c8eda83507622c87d9a404"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/workbench-design-library.png",
+      "bytes": 195858,
+      "sha256": "83d82c81df431a436ee87d7260b26aed1bfac9cf46f21f32bcffcaf810a51fec"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/workbench-design-narrow.png",
+      "bytes": 46083,
+      "sha256": "dabd5794f8b653b9b3b46dac7b13986afa9b53f1135cb119066b465eefb87bfc"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/workbench-design-conversation.png",
+      "bytes": 129125,
+      "sha256": "f653eec009352461c1c4b22207a349c240d9b3517677e2b79eac7f456a849e4d"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/dsh-probe.json",
+      "bytes": 590,
+      "sha256": "3bc2de054648a3f2c16ce30bf083133d7af11ad7482f36ce450c7b6da7f2dc07"
+    },
+    {
+      "cacheRelativePath": "iteration2/verification/20261120T061415Z/beatdesign-canvas-probe.json",
+      "bytes": 1803,
+      "sha256": "4e57d3be3d08c70a73bd2da78ca1493ea9aee9284b41db9518c6c1b063e385d5"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "apps/desktop/src/main/main.ts",
+      "sha256": "81feae4feab1618890c35d54313632e5522ed5cf72a4f9e7a9f2cd36964cd09c"
+    },
+    {
+      "path": "apps/desktop/src/main/preload.ts",
+      "sha256": "8398c36a9dab5a9d358d5c339f4f2ce06b2707d20207d45cf17c9ebe7fed1022"
+    },
+    {
+      "path": "apps/desktop/src/renderer/assets.d.ts",
+      "sha256": "da5bf71d48cf909584a01c80b445f730507068f5b34c920f352e2bfcf0315e4c"
+    },
+    {
+      "path": "apps/desktop/src/renderer/BatchCard.tsx",
+      "sha256": "547b7a4eded4dd43256e2bf2e647fd34edd536d01ff5e7012e2781b8cfd7517f"
+    },
+    {
+      "path": "apps/desktop/src/renderer/index.html",
+      "sha256": "02ee0837a894de5ef19728f93242574ccf6e4f25ddc6de9bc7c8b693af033034"
+    },
+    {
+      "path": "apps/desktop/src/renderer/LibraryPanel.tsx",
+      "sha256": "4adef6651129acedea057ec10beed7d004565359b3f1e2beffad4d2d108d82e2"
+    },
+    {
+      "path": "apps/desktop/src/renderer/main.tsx",
+      "sha256": "6f0c484558c17681067f9015f7a0bd69770bb83ecbfd4a8e4b9e7188febf5bda"
+    },
+    {
+      "path": "apps/desktop/src/renderer/SettingsPanel.tsx",
+      "sha256": "55ef568e58f3c8bc0bc5292b0e625080a98447f56ee5973cf2588fa3c1825774"
+    },
+    {
+      "path": "apps/desktop/src/renderer/TaskPanel.tsx",
+      "sha256": "cccab5d7a638e9ece71dc544b2240e872e9588c5dd11fe4d82685e39d6f056f9"
+    },
+    {
+      "path": "apps/desktop/src/renderer/ui.tsx",
+      "sha256": "2fc6bde209c805b0206adc261d24793dc332c743aafef06af4a4fa72dcd4f65f"
+    },
+    {
+      "path": "apps/desktop/src/renderer/workbench.css",
+      "sha256": "f1f71711022854d372ab600438818872c1de7b1136fc9f2f0a636fd73545b148"
+    },
+    {
+      "path": "services/workflow/src/dispatch.ts",
+      "sha256": "2e17155a6118cd5c2a0858a44cdf1fa4143f4bfc9f5e30f80c03e1230c3da8e3"
+    },
+    {
+      "path": "services/workflow/src/materials.ts",
+      "sha256": "167e43aeaa3d92d3fd52c8049c18d15f769ebb793b575111474e8a3de1c73b41"
+    },
+    {
+      "path": "services/workflow/src/server.ts",
+      "sha256": "498c49ca60cdd6ad7b42964cf5eb8c806b58e5382865fdaef5b0a84295f3fb9c"
+    },
+    {
+      "path": "services/workflow/src/db/client.ts",
+      "sha256": "b546161c6b1096512523307a6151845fae791e5f2a21273622f13741985ddc7b"
+    },
+    {
+      "path": "services/workflow/src/db/owner.ts",
+      "sha256": "a8ba75b3472ac96b07cd1b5a8ecebc94e9c386a8700451c9ff613619589777b5"
+    },
+    {
+      "path": "services/workflow/src/db/worker.ts",
+      "sha256": "79900221acce9674b49c136e7efb78281c44f97b8446f6c0b90b85409b69f01b"
+    },
+    {
+      "path": "services/workflow/src/db/workspace.ts",
+      "sha256": "4050cdb60c4609935ca30c2877373c3eedd8b4176db7eccc7e0337dc82207f32"
+    },
+    {
+      "path": "packages/contracts/src/command.ts",
+      "sha256": "faada85e28d24745ae3606335ebe4c5185986e90a15fd5f08479408ad754104e"
+    },
+    {
+      "path": "packages/contracts/src/events.ts",
+      "sha256": "30130d00dbe59c1dcd3806943517da2a9e80283e53313d5e0019d7bc45a5a963"
+    },
+    {
+      "path": "packages/contracts/src/workspace.ts",
+      "sha256": "5eda853e71e11f2f3eec15d6ec75d3b0f92fbf0bc70b49eb56f38ffa99e722e5"
+    },
+    {
+      "path": "packages/ui/src/status-map.ts",
+      "sha256": "2307524a49cb7c4b54469ae079aece05b75522c992535a62ba0c9957def42d1c"
+    },
+    {
+      "path": "packages/ui/src/tokens.css",
+      "sha256": "f950dc96d123cd397e047c908bebab8ac6007df38267207f753df39b952052ab"
+    },
+    {
+      "path": "tests/cards/M0-01.test.ts",
+      "sha256": "e444b668dcabca719deee21aa9ba35135270746cb90d9b94f498f3af9e29797b"
+    },
+    {
+      "path": "tests/cards/M0-02.test.ts",
+      "sha256": "45bbf031e3ed32cead26683e25c6bf6f7445d53ecb616265ca00b85c4f5423bf"
+    },
+    {
+      "path": "tests/cards/M0-03.test.ts",
+      "sha256": "7626084c5357ca63ff59c84edd8a7d0caa293b43c91c49649e814d6cc8ed14b9"
+    },
+    {
+      "path": "tests/cards/M0-04.test.ts",
+      "sha256": "10bc43489ea98ae2c06947c32016dbce9cd8443f4676badfe536551f092602be"
+    },
+    {
+      "path": "tests/cards/M0-05.test.ts",
+      "sha256": "f01d6349070f466e363b97a106fcc97df1c0df47020e6ac8be8ed64a98f87f27"
+    },
+    {
+      "path": "tests/cards/M0-06.test.ts",
+      "sha256": "13f82dd670259cc768c4b63964f60da24a4ca834862e3dc70a88b3b6e01aa650"
+    },
+    {
+      "path": "tests/cards/M0-07.test.ts",
+      "sha256": "eff7c07e86d55df8a7dd01985132afacd1c1524cd40d45aaa910b9e962668d8d"
+    },
+    {
+      "path": "tests/cards/workspace-regression.test.ts",
+      "sha256": "2904a9f5ead7a8c6623be24a20f107652279985ccd3f28fffa7d047f6b30bdd2"
+    },
+    {
+      "path": "scripts/audit.mjs",
+      "sha256": "e240def333940f7cdb4591bb28c9e74b71a584ab1e328d5d9e1d950d10bda927"
+    },
+    {
+      "path": "scripts/build.mjs",
+      "sha256": "3cb16a1902954088979dd780fe13a1c3d492728ba4fb5c5578916af23aca7b25"
+    },
+    {
+      "path": "scripts/paths.mjs",
+      "sha256": "f7c757a6f5f0adce449005cb4c310d5e6ba2d3aed7f4478c2efda9e5b70b29f6"
+    },
+    {
+      "path": "scripts/prepare-beatdesign.mjs",
+      "sha256": "11ca55c46ec83b5c08cd61e87438e992324d3f4995877ad274cce4a78758aad8"
+    },
+    {
+      "path": "scripts/probe-beatdesign.mjs",
+      "sha256": "2f45de815a4b37c7be527dff9214c6fc44edbeb206fc6ce249c58bf7f0426c7e"
+    },
+    {
+      "path": "scripts/probe-desktop.mjs",
+      "sha256": "6b68277ab1b2b104995cf5d9a21a695390c5e0ee03367c0a6757a7e6c88de2c1"
+    },
+    {
+      "path": "scripts/probe-dsh.mjs",
+      "sha256": "bd85057e23f31ab38b0606866b5520038cd0697446e4992572a4b88cd959dcbb"
+    },
+    {
+      "path": "scripts/probe-native-approval.mjs",
+      "sha256": "760f0246dfe55c503f831123e275bbaf3a6fb4a66882cf28fb7162501c9dd205"
+    },
+    {
+      "path": "scripts/release.mjs",
+      "sha256": "3a29b39a4d3db8b9661819ad04cad6989e7f909f7c34cbe879f70d834ec92147"
+    },
+    {
+      "path": "scripts/start.mjs",
+      "sha256": "695f44369e64f7a70dc7ed75592b5449d7a5ab1a43b2b187c676b6cdf7463d8c"
+    },
+    {
+      "path": "scripts/test.mjs",
+      "sha256": "718d4dea6b68e466df98a14fc37abb7d9e5b96d256dd49700bfc8b41babb4bdd"
+    },
+    {
+      "path": "scripts/verify.mjs",
+      "sha256": "26d32c6c86230a0b2bda242e7be7fe4c1b9c5726a9769c010efc5e881c7d53a5"
+    }
+  ],
+  "remaining": [
+    "Complete controlled BeatDesign editor and document lease bridge",
+    "Unique business tool bridge and full event streaming",
+    "Native trusted approval foreground acceptance",
+    "Credential isolation and real provider implementation/acceptance",
+    "Independent background lifecycle, drain, backup, installer, update and rollback"
+  ]
+}
