@@ -336,15 +336,17 @@ svg.wires{position:absolute;inset:0;width:100%;height:100%}
               <div class="qrow"><span>2 屋顶积叶</span><span>¥ 8.40</span></div>
               <div class="qrow"><span>3 林荫道落叶</span><span>¥ 8.40</span></div>
               <div class="qtot"><span class="l">合计 3 条</span><span class="v">¥ 25.20</span></div>
-              <div class="qfoot"><span class="note">生成后按平台实际用量对账</span><span class="btn g sm ml">查看提示词</span><span class="btn p sm">批准并生成</span></div>
+              <div class="qfoot"><span class="note">报价号 Q-1130-03 · 11:14 前有效 · 生成后按平台实际用量对账</span><span class="btn g sm ml">查看提示词</span></div>
             </div>
+            <p style="margin-top:10px;color:var(--ink2)">确认费用请直接回复，例如“确认 25.20 元，开始生成”，也可以只生成其中几条。</p>
           </div></div>
         </div></div>
         <div class="composer"><div class="col">
+          <div style="display:flex;gap:6px;margin-bottom:8px"><span class="chip">确认 ¥25.20，开始生成</span><span class="chip">先生成第 1 条</span><span class="chip">改一下第 2 条</span></div>
           <div class="box"><div class="ph">继续说，或输入 / 使用快捷指令…</div>
             <div class="bar"><span class="pill"><svg class="i" style="width:14px;height:14px"><use href="#clip"/></svg>素材</span><span class="pill">DeepSeek<svg class="i" style="width:13px;height:13px"><use href="#chev"/></svg></span><span class="send"><svg class="i"><use href="#send"/></svg></span></div>
           </div>
-          <div class="hint">聊天内容不会代替费用批准</div>
+          <div class="hint">在对话里回复确认即批准费用；金额须与报价一致</div>
         </div></div>
       </div>
       <aside class="side">
@@ -352,7 +354,7 @@ svg.wires{position:absolute;inset:0;width:100%;height:100%}
           <div class="steps">
             <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">剧情确认</div><div class="dd">3 条 · 10:42</div></div></div>
             <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">提示词</div><div class="dd">自查修正 2 处</div></div></div>
-            <div class="st cur"><div class="o"></div><div><div class="tt">报价待批准</div><div class="dd">¥25.20 · 30 分钟内有效</div></div></div>
+            <div class="st cur"><div class="o"></div><div><div class="tt">报价待确认</div><div class="dd">¥25.20 · 在对话里回复确认</div></div></div>
             <div class="st"><div class="o"></div><div><div class="tt">生成</div></div></div>
             <div class="st"><div class="o"></div><div><div class="tt">收片与审核</div></div></div>
             <div class="st"><div class="o"></div><div><div class="tt">整理与同步</div></div></div>
@@ -365,37 +367,75 @@ svg.wires{position:absolute;inset:0;width:100%;height:100%}
   </section>
 </div>
 
-<!-- ============ 2 批准 ============ -->
-<div class="cap"><b>02 费用批准</b>唯一能花钱的地方。金额最醒目，逐条列出，说明何时失效；外部 AI 触发时也弹这个窗口。</div>
+<!-- ============ 2 对话中确认 ============ -->
+<div class="cap"><b>02 对话中确认</b>不弹窗。用户在对话里回复确认（内置对话、Codex、Claude Code、Gemini 都一样）；工具核对报价号、条目、金额和有效期后提交，AI 回一张确认卡。</div>
 <div class="frame" id="s2">
   <aside class="rail">
     <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
     <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
-    <div class="rsec"><span>项目</span></div>
+    <div class="rsec"><span>项目</span><svg class="i" style="width:14px;height:14px"><use href="#search"/></svg></div>
     <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
     <div class="sess on"><span class="dot"></span>工具替换 · 满院落叶</div>
     <div class="sess">奶茶整蛊 · 第 3 批</div>
+    <div class="sess">开门出现东西</div>
     <div class="spacer"></div>
     <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
     <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+    <div class="svc"><div class="row"><span class="pulse"></span>后台运行中</div><div class="row" style="color:var(--ink3)">生成中 2 · 排队 1 · 待核对 0</div></div>
   </aside>
   <section class="main">
-    <div class="top"><div class="crumb">咕嘎日常系列 / <b>工具替换 · 满院落叶</b></div></div>
-    <div class="content"><div class="chat"><div class="msgs"><div class="col" style="opacity:.5">
-      <div class="u"><div>按工具替换做 3 条，扫落叶那种，用 Seedance 2.5，竖屏 12 秒。</div></div>
-    </div></div></div></div>
-  </section>
-  <div class="scrim"><div class="modal">
-    <div class="mh"><h3>确认生成费用</h3><p>批准后立即提交到火山方舟，费用由平台从你的账户扣除。</p></div>
-    <div class="big"><span class="v">¥ 25.20</span><span class="s">3 条 · Seedance 2.5 · 720P 9:16 12s</span></div>
-    <div class="mt">
-      <div class="li"><div class="num">1</div><div class="t">满院落叶清扫</div><div class="x">¥ 8.40</div></div>
-      <div class="li"><div class="num">2</div><div class="t">屋顶积叶</div><div class="x">¥ 8.40</div></div>
-      <div class="li"><div class="num">3</div><div class="t">林荫道落叶</div><div class="x">¥ 8.40</div></div>
+    <div class="top">
+      <div class="crumb">咕嘎日常系列 / <b>工具替换 · 满院落叶</b></div>
+      <div class="seg"><div class="on"><svg class="i"><use href="#chat"/></svg>对话</div><div><svg class="i"><use href="#canvas"/></svg>画布</div><div><svg class="i"><use href="#list"/></svg>任务<span class="n">3</span></div><div><svg class="i"><use href="#film"/></svg>作品</div></div>
+      <div class="r"><div class="ib b"><svg class="i"><use href="#panel"/></svg></div></div>
     </div>
-    <div class="warnbox"><svg class="i"><use href="#info"/></svg><div>报价 11:14 前有效。修改提示词、参考图、模型或条数后需要重新批准。</div></div>
-    <div class="mf"><span class="note">价目表日期 2026-11-30 · 发起方：内置对话</span><span class="btn ml">取消</span><span class="btn p">批准 ¥25.20</span></div>
-  </div></div>
+    <div class="content">
+      <div class="chat">
+        <div class="msgs"><div class="col">
+          <div class="a"><div class="av">噜</div><div class="body">
+            <div class="card quote">
+              <div class="hd"><svg class="i"><use href="#wallet"/></svg><b>报价</b><span class="s">Q-1130-03 · Seedance 2.5 · 720P 9:16 12s</span></div>
+              <div class="qrow"><span>1 满院落叶清扫</span><span>¥ 8.40</span></div>
+              <div class="qrow"><span>2 屋顶积叶</span><span>¥ 8.40</span></div>
+              <div class="qrow"><span>3 林荫道落叶</span><span>¥ 8.40</span></div>
+              <div class="qtot"><span class="l">合计 3 条</span><span class="v">¥ 25.20</span></div>
+            </div>
+          </div></div>
+          <div class="u"><div>这 3 条可以，费用 25.20 元我确认，开始整批生成。开头翻白眼一定要明显。</div></div>
+          <div class="a"><div class="av">噜</div><div class="body">
+            <div class="tool"><svg class="i c" style="width:14px;height:14px"><use href="#check"/></svg>已核对：报价 Q-1130-03 · 3 条 · ¥25.20 · 有效期内</div>
+            <div class="card">
+              <div class="hd"><svg class="i"><use href="#check"/></svg><b>已确认，开始生成</b><span class="tag brand" style="margin-left:auto">¥ 25.20</span></div>
+              <div class="li"><div class="num">1</div><div><div class="t">满院落叶清扫</div><div class="d">已提交 · 方舟已受理</div></div><span class="tag brand" style="margin-left:auto">生成中</span></div>
+              <div class="li"><div class="num">2</div><div><div class="t">屋顶积叶</div><div class="d">已提交 · 方舟已受理</div></div><span class="tag brand" style="margin-left:auto">生成中</span></div>
+              <div class="li"><div class="num">3</div><div><div class="t">林荫道落叶</div><div class="d">等待并发名额</div></div><span class="tag" style="margin-left:auto">排队</span></div>
+              <div class="qfoot" style="padding-top:12px;border-top:1px solid var(--line2)"><span class="note">确认依据：你的原话 · 11:02 · 金额与报价一致 · 来源：内置对话</span></div>
+            </div>
+            <p style="margin-top:10px">已开始生成。成片会自动下载、检查切镜和台词，存到 11月30日-Seedance\工具替换\ 后告诉你。关闭窗口不影响生成。</p>
+          </div></div>
+        </div></div>
+        <div class="composer"><div class="col">
+          <div class="box"><div class="ph">继续说，或输入 / 使用快捷指令…</div>
+            <div class="bar"><span class="pill"><svg class="i" style="width:14px;height:14px"><use href="#clip"/></svg>素材</span><span class="pill">DeepSeek<svg class="i" style="width:13px;height:13px"><use href="#chev"/></svg></span><span class="send"><svg class="i"><use href="#send"/></svg></span></div>
+          </div>
+          <div class="hint">金额、条数或报价对不上时，工具会拒绝并让 AI 跟你重新确认</div>
+        </div></div>
+      </div>
+      <aside class="side">
+        <div><h4>本批进度</h4>
+          <div class="steps">
+            <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">剧情确认</div><div class="dd">3 条 · 10:42</div></div></div>
+            <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">提示词</div><div class="dd">自查修正 2 处</div></div></div>
+            <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">费用已确认</div><div class="dd">¥25.20 · 11:02 · 对话确认</div></div></div>
+            <div class="st cur"><div class="o"></div><div><div class="tt">生成中</div><div class="dd">2 条进行中 · 1 条排队</div></div></div>
+            <div class="st"><div class="o"></div><div><div class="tt">收片与检查</div></div></div>
+            <div class="st"><div class="o"></div><div><div class="tt">整理与同步</div></div></div>
+          </div>
+        </div>
+        <div><h4>确认记录</h4><div class="kv"><span>报价号</span><span class="mono">Q-1130-03</span></div><div class="kv"><span>条目</span><span>1、2、3</span></div><div class="kv"><span>金额</span><span>¥ 25.20</span></div><div class="kv"><span>来源</span><span>内置对话</span></div></div>
+      </aside>
+    </div>
+  </section>
 </div>
 
 <!-- ============ 3 任务 ============ -->
@@ -531,7 +571,7 @@ svg.wires{position:absolute;inset:0;width:100%;height:100%}
       <div class="node" style="left:300px;top:70px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>提示词 1</b><span style="margin-left:auto">满院落叶清扫</span></div><div class="nb">15 秒，竖屏，第一人称站立眼位。右手用小扫帚扫门槛落叶，两角色跑近…<br><span class="tg g">自查通过</span></div><span class="port l"></span><span class="port r"></span></div>
       <div class="node sel" style="left:300px;top:240px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>提示词 2</b><span style="margin-left:auto">屋顶积叶</span></div><div class="nb">竹耙清屋檐，筋肉狗离框后驾高空作业车返回…<br><span class="tg v">AI 编辑中</span></div><span class="port l"></span><span class="port r"></span></div>
       <div class="node" style="left:300px;top:410px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>提示词 3</b><span style="margin-left:auto">林荫道落叶</span></div><div class="nb">簸箕收不完整条林荫道，咕嘎催促…<br><span class="tg g">自查通过</span></div><span class="port l"></span><span class="port r"></span></div>
-      <div class="node" style="left:584px;top:220px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#video"/></svg><b>生成</b><span style="margin-left:auto">3 条</span></div><div class="nb">Seedance 2.5 · 720P<br>¥ 25.20 · <span style="color:#E6B860">待批准</span><div style="margin-top:8px;display:flex;gap:6px"><span class="tg">火山方舟</span><span class="tg">原生音频</span></div></div><span class="port l"></span><span class="port r"></span></div>
+      <div class="node" style="left:584px;top:220px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#video"/></svg><b>生成</b><span style="margin-left:auto">3 条</span></div><div class="nb">Seedance 2.5 · 720P<br>¥ 25.20 · <span style="color:#E6B860">待确认</span><div style="margin-top:8px;display:flex;gap:6px"><span class="tg">火山方舟</span><span class="tg">原生音频</span></div></div><span class="port l"></span><span class="port r"></span></div>
       <div class="node" style="left:846px;top:200px;width:120px"><div class="nh" style="padding:8px 10px"><b>成片</b></div><div style="height:140px;background:repeating-linear-gradient(45deg,#1E1E22 0 8px,#24242A 8px 16px);border-radius:0 0 11px 11px;display:grid;place-items:center;color:#6B6B75;font-size:11px">待生成</div><span class="port l"></span></div>
       <div class="ctb"><div class="on"><svg class="i"><use href="#cursor"/></svg></div><div><svg class="i"><use href="#hand"/></svg></div><span class="sep"></span><div><svg class="i"><use href="#text"/></svg></div><div><svg class="i"><use href="#image"/></svg></div><div><svg class="i"><use href="#video"/></svg></div><span class="sep"></span><div style="width:auto;padding:0 10px;font:12px var(--mono)">100%</div></div>
       <div class="mini"></div>
