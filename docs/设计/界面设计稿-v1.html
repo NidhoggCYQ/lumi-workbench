@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>噜咪工作台 · 界面设计稿 v1</title>
+<style>
+:root{
+  --bg:#F7F7F5; --panel:#FFFFFF; --rail:#F1F1EE; --line:#E7E6E1; --line2:#EFEEEA;
+  --ink:#18181B; --ink2:#52525B; --ink3:#8A8A93; --ink4:#B4B4BB;
+  --brand:#6E56CF; --brand-soft:#F1EEFC; --brand-ink:#4F3BB0;
+  --ok:#2F9E6B; --ok-soft:#E8F5EE; --warn:#B7791F; --warn-soft:#FBF3E4; --bad:#C8423F; --bad-soft:#FBEAEA; --info:#3C74D6; --info-soft:#EAF1FC;
+  --r:12px; --r2:8px;
+  --font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);color:var(--ink);background:#E9E8E4;font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.gallery{padding:48px 0 80px;display:flex;flex-direction:column;align-items:center;gap:56px}
+.gallery>header{width:1280px}
+.gallery>header h1{font-size:26px;font-weight:650;letter-spacing:-.2px}
+.gallery>header p{color:var(--ink2);margin-top:6px;font-size:14px}
+.cap{width:1280px;font-size:14px;color:var(--ink2);margin-bottom:-40px}
+.cap b{color:var(--ink);font-weight:600;margin-right:8px}
+body.single{background:var(--bg)} body.single .gallery{padding:0;gap:0} body.single .gallery>header, body.single .cap{display:none}
+body.single .frame{display:none;box-shadow:none;border-radius:0} body.single .frame.on{display:flex}
+
+.frame{width:1280px;height:800px;background:var(--bg);border-radius:14px;overflow:hidden;display:flex;position:relative;box-shadow:0 30px 80px rgba(20,20,30,.16),0 0 0 1px rgba(0,0,0,.06)}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* rail */
+.rail{width:236px;background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px 12px}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 6px 16px}
+.logo{width:26px;height:26px;border-radius:8px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.brand b{font-size:14.5px;font-weight:650;letter-spacing:.2px}
+.brand span{margin-left:auto;font-size:11px;color:var(--ink3);font-family:var(--mono)}
+.newbtn{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-weight:550;color:var(--ink)}
+.newbtn kbd{margin-left:auto;font:11px var(--mono);color:var(--ink3)}
+.rsec{margin-top:18px;font-size:11.5px;color:var(--ink3);padding:0 8px 6px;display:flex;justify-content:space-between}
+.proj{padding:6px 8px;border-radius:8px;display:flex;align-items:center;gap:8px;color:var(--ink2);font-weight:550}
+.sess{padding:6px 8px 6px 30px;border-radius:8px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.sess.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.sess .dot{position:absolute;left:16px;top:13px;width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.rail .spacer{flex:1}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;color:var(--ink2)}
+.nav.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.svc{margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:12px}
+.svc .row{display:flex;align-items:center;gap:7px;color:var(--ink2)}
+.svc .row+.row{margin-top:4px}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+
+/* main */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:56px;display:flex;align-items:center;padding:0 20px 0 24px;border-bottom:1px solid var(--line);background:var(--bg)}
+.crumb{color:var(--ink3);font-size:12.5px}
+.crumb b{color:var(--ink);font-weight:600;font-size:14px}
+.seg{margin-left:28px;display:flex;background:#ECEBE7;border-radius:9px;padding:3px}
+.seg div{padding:5px 14px;border-radius:7px;color:var(--ink2);display:flex;gap:6px;align-items:center;font-weight:550}
+.seg div.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.seg .n{font-size:11px;color:var(--ink3);font-family:var(--mono)}
+.top .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.ib{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--ink2)}
+.ib.b{border:1px solid var(--line);background:var(--panel)}
+.content{flex:1;display:flex;min-height:0}
+
+/* chat */
+.chat{flex:1;display:flex;flex-direction:column;min-width:0}
+.msgs{flex:1;overflow:hidden;padding:26px 0 0;display:flex;flex-direction:column;justify-content:flex-end}
+.tr>.tag{justify-self:start}
+.col{width:680px;margin:0 auto}
+.u{display:flex;justify-content:flex-end;margin-bottom:22px}
+.u div{background:#ECEBE7;border-radius:14px 14px 4px 14px;padding:9px 14px;max-width:460px;font-size:13.5px}
+.a{display:flex;gap:12px;margin-bottom:16px}
+.av{width:26px;height:26px;border-radius:8px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.a .body{flex:1;font-size:13.5px;color:var(--ink)}
+.a .body p+p{margin-top:6px}
+.meta{font-size:11.5px;color:var(--ink3);margin-bottom:4px;display:flex;gap:8px;align-items:center}
+.tool{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3);margin:2px 0 8px}
+.tool .c{color:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-top:10px}
+.card .hd{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line2)}
+.card .hd b{font-weight:600;font-size:13px}
+.card .hd .s{margin-left:auto;color:var(--ink3);font-size:12px}
+.li{display:flex;gap:12px;padding:10px 14px;align-items:flex-start}
+.li+.li{border-top:1px solid var(--line2)}
+.num{width:20px;height:20px;border-radius:6px;background:var(--rail);font:600 11px var(--mono);display:grid;place-items:center;color:var(--ink2);flex:none;margin-top:1px}
+.li .t{font-weight:600}
+.li .d{color:var(--ink2);font-size:12.5px;margin-top:2px}
+.li .x{margin-left:auto;color:var(--ink3);font-size:12px;white-space:nowrap;font-family:var(--mono)}
+.tag{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:550;background:var(--rail);color:var(--ink2)}
+.tag.ok{background:var(--ok-soft);color:var(--ok)} .tag.warn{background:var(--warn-soft);color:var(--warn)} .tag.bad{background:var(--bad-soft);color:var(--bad)} .tag.info{background:var(--info-soft);color:var(--info)} .tag.brand{background:var(--brand-soft);color:var(--brand-ink)}
+.tag.unk{background:var(--warn-soft);color:var(--warn);outline:1px dashed #D9A94F;outline-offset:-1px}
+.quote .spec{display:flex;gap:6px;flex-wrap:wrap;padding:12px 14px 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12.5px;color:var(--ink)}
+.chip .k{color:var(--ink3)}
+.qrow{display:flex;padding:7px 14px;font-size:12.5px;color:var(--ink2)}
+.qrow span:last-child{margin-left:auto;font-family:var(--mono);color:var(--ink)}
+.qtot{display:flex;align-items:baseline;padding:12px 14px;border-top:1px solid var(--line2);margin-top:4px}
+.qtot .l{font-size:12px;color:var(--ink3)}
+.qtot .v{margin-left:auto;font-size:22px;font-weight:650;letter-spacing:-.3px}
+.qfoot{display:flex;align-items:center;gap:10px;padding:0 14px 14px}
+.qfoot .note{font-size:11.5px;color:var(--ink3)}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:9px;font-weight:600;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.br{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.g{border-color:transparent;background:transparent;color:var(--ink2)}
+.btn.sm{height:28px;padding:0 10px;font-size:12px;border-radius:7px}
+.ml{margin-left:auto}
+.composer{padding:14px 0 18px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 12px 10px 16px;box-shadow:0 6px 24px rgba(0,0,0,.04)}
+.box .ph{color:var(--ink3);font-size:13.5px;height:40px}
+.box .bar{display:flex;align-items:center;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;font-size:12px;color:var(--ink2);background:var(--rail)}
+.send{margin-left:auto;width:32px;height:32px;border-radius:9px;background:var(--ink);color:#fff;display:grid;place-items:center}
+.hint{text-align:center;font-size:11.5px;color:var(--ink3);margin-top:8px}
+
+/* side panel */
+.side{width:292px;border-left:1px solid var(--line);background:var(--panel);padding:18px 18px;display:flex;flex-direction:column;gap:18px}
+.side h4{font-size:11.5px;color:var(--ink3);font-weight:550;margin-bottom:8px;letter-spacing:.2px}
+.steps{display:flex;flex-direction:column}
+.st{display:flex;gap:10px;align-items:flex-start;position:relative;padding-bottom:14px}
+.st:not(:last-child)::after{content:"";position:absolute;left:8px;top:20px;bottom:2px;width:1px;background:var(--line)}
+.st .o{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--ink4);background:var(--panel);flex:none;display:grid;place-items:center;margin-top:1px}
+.st.done .o{background:var(--ink);border-color:var(--ink);color:#fff}
+.st.cur .o{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.st.cur .o::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.st .tt{font-weight:550} .st .dd{font-size:12px;color:var(--ink3)}
+.st:not(.done):not(.cur) .tt{color:var(--ink3)}
+.kv{display:flex;font-size:12.5px;padding:4px 0}
+.kv span:first-child{color:var(--ink3)} .kv span:last-child{margin-left:auto}
+.roles{display:flex;gap:8px}
+.role{flex:1;border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;gap:8px;align-items:center;font-size:12px}
+.role img{width:30px;height:30px;border-radius:7px;object-fit:cover;background:var(--rail)}
+
+/* modal */
+.scrim{position:absolute;inset:0;background:rgba(24,24,27,.32);backdrop-filter:blur(2px);display:grid;place-items:center}
+.modal{width:520px;background:var(--panel);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.25);overflow:hidden}
+.modal .mh{padding:20px 22px 6px}
+.modal .mh h3{font-size:17px;font-weight:650}
+.modal .mh p{color:var(--ink2);font-size:12.5px;margin-top:4px}
+.big{padding:14px 22px 4px;display:flex;align-items:baseline;gap:10px}
+.big .v{font-size:34px;font-weight:650;letter-spacing:-.6px}
+.big .s{color:var(--ink3);font-size:12.5px}
+.mt{margin:10px 22px;border:1px solid var(--line);border-radius:10px}
+.mt .li{padding:9px 12px}
+.warnbox{margin:4px 22px 0;padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:#7A5212;font-size:12.5px;display:flex;gap:8px}
+.mf{display:flex;gap:8px;padding:18px 22px 20px;align-items:center}
+.mf .note{font-size:11.5px;color:var(--ink3)}
+
+/* tables */
+.page{flex:1;padding:22px 28px;overflow:hidden;display:flex;flex-direction:column;gap:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.stat .l{font-size:12px;color:var(--ink3)} .stat .v{font-size:24px;font-weight:650;margin-top:4px;letter-spacing:-.3px}
+.stat .v small{font-size:12px;color:var(--ink3);font-weight:500;margin-left:4px;letter-spacing:0}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.tr{display:grid;align-items:center;padding:0 16px;height:52px;border-top:1px solid var(--line2);font-size:12.5px}
+.tr.h{height:38px;border-top:0;color:var(--ink3);font-size:11.5px;background:#FBFBFA}
+.tasks .tr{grid-template-columns:44px 1.7fr 1fr 1.3fr .8fr .7fr 90px}
+.thumb{width:28px;height:40px;border-radius:5px;background:linear-gradient(160deg,#D9D3C6,#9C927E)}
+.thumb.b{background:linear-gradient(160deg,#C9D6CF,#7F978A)} .thumb.c{background:linear-gradient(160deg,#E5D8C9,#B39478)} .thumb.e{background:repeating-linear-gradient(45deg,#F1F1EE 0 6px,#E7E6E1 6px 12px)}
+.tt2{font-weight:600} .sub{color:var(--ink3);font-size:11.5px;font-family:var(--mono)}
+.bar2{height:4px;border-radius:2px;background:var(--line2);width:90px;overflow:hidden;margin-top:5px}
+.bar2 i{display:block;height:100%;background:var(--brand)}
+.grp{padding:10px 16px;background:#FBFBFA;font-size:12px;color:var(--ink2);display:flex;gap:10px;align-items:center;border-top:1px solid var(--line2)}
+.grp b{color:var(--ink);font-weight:600}
+
+/* review */
+.rv{flex:1;display:flex;min-height:0}
+.rlist{width:260px;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px;background:var(--bg)}
+.ri{display:flex;gap:10px;padding:8px;border-radius:10px;align-items:center}
+.ri.on{background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+.ri .tt2{font-size:12.5px}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;background:#121214;position:relative}
+.player{width:300px;height:533px;border-radius:12px;background:linear-gradient(170deg,#C8BEA6 0%,#8F8468 55%,#4D4636 100%);position:relative;overflow:hidden}
+.player .sun{position:absolute;right:-40px;top:-30px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#F8EFD5 0%,rgba(248,239,213,0) 70%)}
+.player .ground{position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(180deg,#A3895A,#6C5A3A)}
+.player .leaf{position:absolute;width:10px;height:6px;border-radius:50%;background:#C9822F;opacity:.85}
+.player img{position:absolute;bottom:22%;width:70px;border-radius:10px}
+.ctrl{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:420px;display:flex;align-items:center;gap:12px;color:#fff;font:12px var(--mono)}
+.ctrl .tl{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.18);position:relative}
+.ctrl .tl i{position:absolute;left:0;top:0;bottom:0;width:46%;background:#fff;border-radius:2px}
+.vers{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;background:rgba(255,255,255,.08);border-radius:9px;padding:3px}
+.vers div{padding:4px 12px;border-radius:7px;color:rgba(255,255,255,.6);font-size:12px}
+.vers div.on{background:rgba(255,255,255,.14);color:#fff}
+.insp{width:320px;border-left:1px solid var(--line);background:var(--panel);padding:18px;display:flex;flex-direction:column;gap:16px}
+.insp h4{font-size:11.5px;color:var(--ink3);font-weight:550;margin-bottom:6px}
+.field{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px}
+.chk{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12.5px}
+.chk .tag{margin-left:auto}
+.cover{display:flex;gap:8px}
+.cover div{width:54px;height:96px;border-radius:7px;background:linear-gradient(170deg,#C8BEA6,#6C5A3A)}
+.cover div.on{outline:2px solid var(--brand);outline-offset:2px}
+
+/* canvas */
+.cv{flex:1;position:relative;background:#141416;background-image:radial-gradient(#2A2A2E 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.node{position:absolute;background:#1E1E22;border:1px solid #2E2E34;border-radius:12px;color:#E9E9EC;width:220px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.node .nh{display:flex;align-items:center;gap:7px;padding:9px 12px;border-bottom:1px solid #2A2A30;font-size:12px;color:#A1A1AA}
+.node .nh b{color:#F4F4F5;font-weight:600}
+.node .nb{padding:10px 12px;font-size:12px;color:#C9C9CF;line-height:1.55}
+.node.sel{border-color:var(--brand);box-shadow:0 0 0 3px rgba(110,86,207,.25),0 10px 30px rgba(0,0,0,.35)}
+.node .tg{display:inline-flex;height:19px;align-items:center;padding:0 7px;border-radius:5px;background:#2A2A31;color:#C9C9CF;font-size:11px;margin:2px 4px 0 0}
+.node .tg.g{background:rgba(47,158,107,.16);color:#6FD3A2}
+.node .tg.v{background:rgba(110,86,207,.2);color:#B7A8F2}
+.node img{width:100%;height:110px;object-fit:cover;display:block;border-radius:0 0 11px 11px}
+.port{position:absolute;width:9px;height:9px;border-radius:50%;background:#1E1E22;border:1.5px solid #6B6B75;top:50%;margin-top:-4.5px}
+.port.r{right:-5px}.port.l{left:-5px}
+svg.wires{position:absolute;inset:0;width:100%;height:100%}
+.ctb{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:#1E1E22;border:1px solid #2E2E34;border-radius:12px;padding:4px;color:#C9C9CF}
+.ctb div{width:34px;height:32px;display:grid;place-items:center;border-radius:8px}
+.ctb div.on{background:#2C2C33;color:#fff}
+.ctb .sep{width:1px;background:#2E2E34;margin:4px 3px}
+.aibar{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:rgba(110,86,207,.16);border:1px solid rgba(110,86,207,.45);color:#D6CCFA;font-size:12px;padding:6px 12px;border-radius:9px;display:flex;gap:8px;align-items:center}
+.mini{position:absolute;right:16px;bottom:16px;width:150px;height:96px;border-radius:10px;background:#1A1A1D;border:1px solid #2E2E34}
+
+/* billing */
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.bc .hd2{display:flex;align-items:center;gap:8px;font-weight:600}
+.bc .hd2 .tag{margin-left:auto}
+.bc .amt{font-size:30px;font-weight:650;letter-spacing:-.5px;margin-top:10px}
+.bc .amt small{font-size:12.5px;color:var(--ink3);font-weight:500;margin-left:6px;letter-spacing:0}
+.mbar{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.mb{display:grid;grid-template-columns:120px 1fr 70px;align-items:center;gap:10px;font-size:12.5px}
+.mb .tk{height:6px;background:var(--line2);border-radius:3px;overflow:hidden}
+.mb .tk i{display:block;height:100%;background:var(--ink)}
+.mb .tk i.s{background:#8A8A93}.mb .tk i.t{background:#C4C3BE}
+.mb span:last-child{text-align:right;font-family:var(--mono)}
+.bill .tr{grid-template-columns:110px 1.6fr 1fr .9fr .9fr .9fr 110px}
+.mono{font-family:var(--mono)}
+
+/* settings */
+.set{flex:1;display:flex;min-height:0}
+.snav{width:210px;padding:22px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.sbody{flex:1;padding:24px 36px;overflow:hidden}
+.sbody h2{font-size:18px;font-weight:650}
+.sbody .lead{color:var(--ink2);margin-top:4px;font-size:12.5px}
+.sgroup{margin-top:20px}
+.sgroup h5{font-size:12px;color:var(--ink3);font-weight:550;margin-bottom:8px;display:flex;gap:8px}
+.prov{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pv{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.pv+.pv{border-top:1px solid var(--line2)}
+.plogo{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none}
+.pv .nm{font-weight:600} .pv .ds{font-size:12px;color:var(--ink3)}
+.pv .key{font-family:var(--mono);font-size:12px;color:var(--ink2);margin-left:auto;margin-right:10px}
+.models{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 14px 58px}
+.mdl{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line);font-size:12px}
+.mdl.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.toggle{width:30px;height:18px;border-radius:9px;background:var(--ink);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.toggle.off{background:#D4D3CE}.toggle.off::after{right:auto;left:2px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+    <symbol id="canvas" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></symbol>
+    <symbol id="wallet" viewBox="0 0 24 24"><path d="M20 7H5a2 2 0 0 1 0-4h12v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="clip" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+    <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0"/></symbol>
+    <symbol id="cursor" viewBox="0 0 24 24"><path d="M4 4l7 17 2.5-7.5L21 11z"/></symbol>
+    <symbol id="text" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4z"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M19 4l2 2"/></symbol>
+    <symbol id="term" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  </defs>
+</svg>
+
+<div class="gallery">
+<header>
+  <h1>噜咪工作台 · 界面设计稿 v1</h1>
+  <p>简约、克制、信息清楚。浅色暖灰底、细线分隔、近黑主按钮，品牌紫只用于焦点和进行中状态；画布与审核播放区用深色，突出内容。示例数据。</p>
+</header>
+
+<!-- ============ 1 对话 ============ -->
+<div class="cap"><b>01 对话</b>主入口。AI 的回复用结构化卡片呈现（剧情方案、报价），右侧随时看到这一批走到哪一步。</div>
+<div class="frame" id="s1">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span><svg class="i" style="width:14px;height:14px"><use href="#search"/></svg></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="sess on"><span class="dot"></span>工具替换 · 满院落叶</div>
+    <div class="sess">奶茶整蛊 · 第 3 批</div>
+    <div class="sess">开门出现东西</div>
+    <div class="proj" style="margin-top:6px"><svg class="i"><use href="#folder"/></svg>筋肉狗挑战</div>
+    <div class="sess">大型物体追逐 · 试做</div>
+    <div class="spacer"></div>
+    <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+    <div class="svc"><div class="row"><span class="pulse"></span>后台运行中</div><div class="row" style="color:var(--ink3)">生成中 2 · 排队 1 · 待核对 0</div></div>
+  </aside>
+  <section class="main">
+    <div class="top">
+      <div class="crumb">咕嘎日常系列 / <b>工具替换 · 满院落叶</b></div>
+      <div class="seg"><div class="on"><svg class="i"><use href="#chat"/></svg>对话</div><div><svg class="i"><use href="#canvas"/></svg>画布</div><div><svg class="i"><use href="#list"/></svg>任务<span class="n">3</span></div><div><svg class="i"><use href="#film"/></svg>作品</div></div>
+      <div class="r"><div class="ib b"><svg class="i"><use href="#panel"/></svg></div></div>
+    </div>
+    <div class="content">
+      <div class="chat">
+        <div class="msgs"><div class="col">
+          <div class="u"><div>按工具替换做 3 条，扫落叶那种，用 Seedance 2.5，竖屏 12 秒。</div></div>
+          <div class="a"><div class="av">噜</div><div class="body">
+            <div class="tool"><svg class="i c" style="width:14px;height:14px"><use href="#check"/></svg>已读取《工具替换》剧情全文、制作要求、咕嘎与筋肉狗参考图</div>
+            <p>三条剧情如下，都由筋肉狗取回大型机械、咕嘎负责炫耀。确认后我来写提示词并报价。</p>
+            <div class="card">
+              <div class="hd"><svg class="i"><use href="#spark"/></svg><b>剧情方案 · 工具替换 × 3</b><span class="s">已确认</span></div>
+              <div class="li"><div class="num">1</div><div><div class="t">满院落叶清扫</div><div class="d">小扫帚 → 驾驶式清扫车，墙角、门槛、院中通道一次扫净</div></div><div class="x">12s</div></div>
+              <div class="li"><div class="num">2</div><div><div class="t">屋顶积叶</div><div class="d">竹耙 → 高空作业车配吸叶机，筋肉狗操作</div></div><div class="x">12s</div></div>
+              <div class="li"><div class="num">3</div><div><div class="t">林荫道落叶</div><div class="d">簸箕 → 大型吸叶卡车，咕嘎坐副驾得意</div></div><div class="x">12s</div></div>
+            </div>
+          </div></div>
+          <div class="a"><div class="av">噜</div><div class="body">
+            <div class="tool"><svg class="i c" style="width:14px;height:14px"><use href="#check"/></svg>3 条提示词已写好，自查修正 2 处 · 目录预检完成</div>
+            <div class="card quote">
+              <div class="hd"><svg class="i"><use href="#wallet"/></svg><b>报价</b><span class="s">按 2026-11-30 方舟官方价目计算</span></div>
+              <div class="spec"><span class="chip"><span class="k">模型</span>Seedance 2.5<svg class="i" style="width:13px;height:13px"><use href="#chev"/></svg></span><span class="chip"><span class="k">规格</span>720P · 9:16 · 12s</span><span class="chip"><span class="k">参考图</span>咕嘎、筋肉狗</span></div>
+              <div class="qrow"><span>1 满院落叶清扫</span><span>¥ 8.40</span></div>
+              <div class="qrow"><span>2 屋顶积叶</span><span>¥ 8.40</span></div>
+              <div class="qrow"><span>3 林荫道落叶</span><span>¥ 8.40</span></div>
+              <div class="qtot"><span class="l">合计 3 条</span><span class="v">¥ 25.20</span></div>
+              <div class="qfoot"><span class="note">生成后按平台实际用量对账</span><span class="btn g sm ml">查看提示词</span><span class="btn p sm">批准并生成</span></div>
+            </div>
+          </div></div>
+        </div></div>
+        <div class="composer"><div class="col">
+          <div class="box"><div class="ph">继续说，或输入 / 使用快捷指令…</div>
+            <div class="bar"><span class="pill"><svg class="i" style="width:14px;height:14px"><use href="#clip"/></svg>素材</span><span class="pill">DeepSeek<svg class="i" style="width:13px;height:13px"><use href="#chev"/></svg></span><span class="send"><svg class="i"><use href="#send"/></svg></span></div>
+          </div>
+          <div class="hint">聊天内容不会代替费用批准</div>
+        </div></div>
+      </div>
+      <aside class="side">
+        <div><h4>本批进度</h4>
+          <div class="steps">
+            <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">剧情确认</div><div class="dd">3 条 · 10:42</div></div></div>
+            <div class="st done"><div class="o"><svg class="i" style="width:10px;height:10px;stroke-width:3"><use href="#check"/></svg></div><div><div class="tt">提示词</div><div class="dd">自查修正 2 处</div></div></div>
+            <div class="st cur"><div class="o"></div><div><div class="tt">报价待批准</div><div class="dd">¥25.20 · 30 分钟内有效</div></div></div>
+            <div class="st"><div class="o"></div><div><div class="tt">生成</div></div></div>
+            <div class="st"><div class="o"></div><div><div class="tt">收片与审核</div></div></div>
+            <div class="st"><div class="o"></div><div><div class="tt">整理与同步</div></div></div>
+          </div>
+        </div>
+        <div><h4>角色参考</h4><div class="roles"><div class="role"><img src="../../resources/materials/roles/咕嘎.jpg">咕嘎</div><div class="role"><img src="../../resources/materials/roles/筋肉狗.png">筋肉狗</div></div></div>
+        <div><h4>存放位置</h4><div class="kv"><span>目录</span><span>11月30日-Seedance\工具替换</span></div><div class="kv"><span>序号</span><span class="mono">4 – 6</span></div></div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<!-- ============ 2 批准 ============ -->
+<div class="cap"><b>02 费用批准</b>唯一能花钱的地方。金额最醒目，逐条列出，说明何时失效；外部 AI 触发时也弹这个窗口。</div>
+<div class="frame" id="s2">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="sess on"><span class="dot"></span>工具替换 · 满院落叶</div>
+    <div class="sess">奶茶整蛊 · 第 3 批</div>
+    <div class="spacer"></div>
+    <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+  </aside>
+  <section class="main">
+    <div class="top"><div class="crumb">咕嘎日常系列 / <b>工具替换 · 满院落叶</b></div></div>
+    <div class="content"><div class="chat"><div class="msgs"><div class="col" style="opacity:.5">
+      <div class="u"><div>按工具替换做 3 条，扫落叶那种，用 Seedance 2.5，竖屏 12 秒。</div></div>
+    </div></div></div></div>
+  </section>
+  <div class="scrim"><div class="modal">
+    <div class="mh"><h3>确认生成费用</h3><p>批准后立即提交到火山方舟，费用由平台从你的账户扣除。</p></div>
+    <div class="big"><span class="v">¥ 25.20</span><span class="s">3 条 · Seedance 2.5 · 720P 9:16 12s</span></div>
+    <div class="mt">
+      <div class="li"><div class="num">1</div><div class="t">满院落叶清扫</div><div class="x">¥ 8.40</div></div>
+      <div class="li"><div class="num">2</div><div class="t">屋顶积叶</div><div class="x">¥ 8.40</div></div>
+      <div class="li"><div class="num">3</div><div class="t">林荫道落叶</div><div class="x">¥ 8.40</div></div>
+    </div>
+    <div class="warnbox"><svg class="i"><use href="#info"/></svg><div>报价 11:14 前有效。修改提示词、参考图、模型或条数后需要重新批准。</div></div>
+    <div class="mf"><span class="note">价目表日期 2026-11-30 · 发起方：内置对话</span><span class="btn ml">取消</span><span class="btn p">批准 ¥25.20</span></div>
+  </div></div>
+</div>
+
+<!-- ============ 3 任务 ============ -->
+<div class="cap"><b>03 任务</b>后台在跑什么一目了然。“待核对”用虚线橙色单独标出：可能已扣费，只查原任务、不会重发。</div>
+<div class="frame" id="s3">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="sess on"><span class="dot"></span>工具替换 · 满院落叶</div>
+    <div class="sess">奶茶整蛊 · 第 3 批</div>
+    <div class="sess">开门出现东西</div>
+    <div class="spacer"></div>
+    <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+    <div class="svc"><div class="row"><span class="pulse"></span>后台运行中</div><div class="row" style="color:var(--ink3)">关闭窗口不影响生成</div></div>
+  </aside>
+  <section class="main">
+    <div class="top">
+      <div class="crumb">咕嘎日常系列 / <b>工具替换 · 满院落叶</b></div>
+      <div class="seg"><div><svg class="i"><use href="#chat"/></svg>对话</div><div><svg class="i"><use href="#canvas"/></svg>画布</div><div class="on"><svg class="i"><use href="#list"/></svg>任务<span class="n">3</span></div><div><svg class="i"><use href="#film"/></svg>作品</div></div>
+      <div class="r"><span class="btn sm"><svg class="i" style="width:14px;height:14px"><use href="#refresh"/></svg>刷新状态</span></div>
+    </div>
+    <div class="page">
+      <div class="stats">
+        <div class="stat"><div class="l">生成中</div><div class="v">2</div></div>
+        <div class="stat"><div class="l">排队</div><div class="v">1<small>并发上限 5</small></div></div>
+        <div class="stat"><div class="l">待核对</div><div class="v" style="color:var(--warn)">1<small>可能已扣费</small></div></div>
+        <div class="stat"><div class="l">今日完成</div><div class="v">5<small>¥ 42.00</small></div></div>
+      </div>
+      <div class="tbl tasks">
+        <div class="tr h"><span></span><span>条目</span><span>模型</span><span>状态</span><span>费用</span><span>耗时</span><span></span></div>
+        <div class="grp"><b>11月30日 · 工具替换 × 3</b><span class="tag brand">已批准 ¥25.20</span></div>
+        <div class="tr"><div class="thumb e"></div><div><div class="tt2">4-满院落叶清扫-v1</div><div class="sub">方舟任务 cgt-…8f21</div></div><span>Seedance 2.5</span><div><span class="tag brand">生成中 62%</span><div class="bar2"><i style="width:62%"></i></div></div><span class="mono">¥8.40</span><span class="mono">2:14</span><span class="btn g sm">详情</span></div>
+        <div class="tr"><div class="thumb e"></div><div><div class="tt2">5-屋顶积叶-v1</div><div class="sub">方舟任务 cgt-…a03c</div></div><span>Seedance 2.5</span><div><span class="tag brand">生成中 18%</span><div class="bar2"><i style="width:18%"></i></div></div><span class="mono">¥8.40</span><span class="mono">0:41</span><span class="btn g sm">详情</span></div>
+        <div class="tr"><div class="thumb e"></div><div><div class="tt2">6-林荫道落叶-v1</div><div class="sub">等待名额</div></div><span>Seedance 2.5</span><span class="tag">排队第 1 位</span><span class="mono">¥8.40</span><span class="mono">—</span><span class="btn g sm">暂停</span></div>
+        <div class="grp"><b>11月29日 · 奶茶整蛊 × 3</b><span class="tag ok">已完成 2 / 3</span></div>
+        <div class="tr"><div class="thumb c"></div><div><div class="tt2">1-奶茶换辣油-v1</div><div class="sub">已收片 · SHA 已校验</div></div><span>Wan 3.0</span><span class="tag ok"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>已收片</span><span class="mono">¥7.20</span><span class="mono">3:52</span><span class="btn g sm">审核</span></div>
+        <div class="tr"><div class="thumb b"></div><div><div class="tt2">2-珍珠换弹珠-v1</div><div class="sub">已收片 · SHA 已校验</div></div><span>Wan 3.0</span><span class="tag ok"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>已收片</span><span class="mono">¥7.20</span><span class="mono">4:10</span><span class="btn g sm">审核</span></div>
+        <div class="tr" style="background:#FFFCF6"><div class="thumb e"></div><div><div class="tt2">3-吸管换水管-v1</div><div class="sub">提交后网络中断，未收到回执</div></div><span>Wan 3.0</span><span class="tag unk">待核对 · 可能已扣费</span><span class="mono">¥7.20</span><span class="mono">—</span><span class="btn sm">查原任务</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ 4 作品审核 ============ -->
+<div class="cap"><b>04 作品与审核</b>深色播放区专注看片；右侧记录真实检查范围（看过 / 听过），通过、废弃、选发布账号，按规则命名存放。</div>
+<div class="frame" id="s4">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="sess">工具替换 · 满院落叶</div>
+    <div class="sess on"><span class="dot"></span>奶茶整蛊 · 第 3 批</div>
+    <div class="spacer"></div>
+    <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+  </aside>
+  <section class="main">
+    <div class="top">
+      <div class="crumb">咕嘎日常系列 / <b>奶茶整蛊 · 第 3 批</b></div>
+      <div class="seg"><div><svg class="i"><use href="#chat"/></svg>对话</div><div><svg class="i"><use href="#canvas"/></svg>画布</div><div><svg class="i"><use href="#list"/></svg>任务</div><div class="on"><svg class="i"><use href="#film"/></svg>作品<span class="n">2</span></div></div>
+      <div class="r"><span class="btn sm"><svg class="i" style="width:14px;height:14px"><use href="#refresh"/></svg>同步整理</span></div>
+    </div>
+    <div class="rv">
+      <div class="rlist">
+        <div class="ri on"><div class="thumb c"></div><div><div class="tt2">1-奶茶换辣油-v1</div><span class="tag warn">待审核</span></div></div>
+        <div class="ri"><div class="thumb b"></div><div><div class="tt2">2-珍珠换弹珠-v1</div><span class="tag warn">待审核</span></div></div>
+        <div class="ri"><div class="thumb"></div><div><div class="tt2">3-吸管换水管-v1</div><span class="tag unk">待核对</span></div></div>
+        <div class="ri"><div class="thumb b"></div><div><div class="tt2">1-奶茶换酱油-v2</div><span class="tag ok">已通过 · 账号A</span></div></div>
+      </div>
+      <div class="stage">
+        <div class="vers"><div class="on">v1</div><div>v2</div></div>
+        <div class="player"><div class="sun"></div><div class="ground"></div>
+          <span class="leaf" style="left:40px;bottom:120px"></span><span class="leaf" style="left:180px;bottom:90px;transform:rotate(30deg)"></span><span class="leaf" style="left:120px;bottom:60px;transform:rotate(-20deg)"></span>
+          <span style="position:absolute;left:14px;top:14px;font-size:11px;color:rgba(255,255,255,.7);background:rgba(0,0,0,.25);padding:2px 8px;border-radius:6px">示例画面</span>
+        </div>
+        <div class="ctrl"><svg class="i" style="fill:#fff;stroke:none"><use href="#play"/></svg><span>0:05</span><div class="tl"><i></i></div><span>0:12</span></div>
+      </div>
+      <div class="insp">
+        <div><h4>文件</h4><div class="field mono">1-奶茶换辣油-v1.mp4</div><div style="font-size:11.5px;color:var(--ink3);margin-top:6px">桌面\噜咪-视频\11月29日-Wan3.0\奶茶整蛊\</div></div>
+        <div><h4>标题</h4><div class="field">咕嘎：这杯奶茶，加点“料”才够味</div></div>
+        <div><h4>封面</h4><div class="cover"><div class="on"></div><div style="background:linear-gradient(170deg,#E5D8C9,#B39478)"></div><div style="background:linear-gradient(170deg,#C9D6CF,#7F978A)"></div></div></div>
+        <div><h4>检查记录</h4>
+          <div class="chk"><svg class="i"><use href="#check"/></svg>技术检查（时长、分辨率、音轨）<span class="tag ok">通过</span></div>
+          <div class="chk"><svg class="i"><use href="#film"/></svg>画面（AI 辅助）<span class="tag ok">已看</span></div>
+          <div class="chk"><svg class="i"><use href="#info"/></svg>声音<span class="tag">未核</span></div>
+        </div>
+        <div style="margin-top:auto;display:flex;gap:8px"><span class="btn" style="flex:1;justify-content:center">废弃</span><span class="btn p" style="flex:1.4;justify-content:center"><svg class="i"><use href="#check"/></svg>通过并选账号</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ 5 画布 ============ -->
+<div class="cap"><b>05 画布</b>BeatDesign 画布中文化、套用同一视觉。噜咪专属节点：剧情 → 角色参考 → 提示词 → 生成 → 成片。AI 正在编辑时顶部提示，用户一动手即收回编辑权。</div>
+<div class="frame" id="s5">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="sess on"><span class="dot"></span>工具替换 · 满院落叶</div>
+    <div class="sess">奶茶整蛊 · 第 3 批</div>
+    <div class="spacer"></div>
+    <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+  </aside>
+  <section class="main">
+    <div class="top">
+      <div class="crumb">咕嘎日常系列 / <b>工具替换 · 满院落叶</b></div>
+      <div class="seg"><div><svg class="i"><use href="#chat"/></svg>对话</div><div class="on"><svg class="i"><use href="#canvas"/></svg>画布</div><div><svg class="i"><use href="#list"/></svg>任务<span class="n">3</span></div><div><svg class="i"><use href="#film"/></svg>作品</div></div>
+      <div class="r"><span class="btn sm">剪辑</span><span class="btn sm p"><svg class="i" style="width:14px;height:14px"><use href="#wallet"/></svg>报价 ¥25.20</span></div>
+    </div>
+    <div class="cv">
+      <svg class="wires" viewBox="0 0 1044 744" preserveAspectRatio="none">
+        <g stroke="#4A4A53" stroke-width="1.5" fill="none">
+          <path d="M248 160 C 274 160, 274 120, 300 120"/>
+          <path d="M248 160 C 274 160, 274 290, 300 290"/>
+          <path d="M248 160 C 274 160, 274 460, 300 460"/>
+          <path d="M248 520 C 274 520, 274 300, 300 300"/>
+          <path d="M520 120 C 552 120, 552 290, 584 290"/>
+          <path d="M520 290 L 584 290"/>
+          <path d="M520 460 C 552 460, 552 290, 584 290"/>
+        </g>
+        <path d="M804 290 C 826 290, 826 290, 846 290" stroke="#6E56CF" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/>
+      </svg>
+      <div class="aibar"><svg class="i" style="width:14px;height:14px"><use href="#spark"/></svg>AI 正在调整提示词节点 · 你一操作就交回编辑权</div>
+      <div class="node" style="left:28px;top:96px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>剧情</b><span style="margin-left:auto">工具替换</span></div><div class="nb">满院落叶 × 3 条<br><span class="tg">竖屏 9:16</span><span class="tg">12 秒</span><span class="tg g">已确认</span></div><span class="port r"></span></div>
+      <div class="node" style="left:28px;top:400px;width:220px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#image"/></svg><b>角色参考</b><span style="margin-left:auto">2 张</span></div><div style="display:flex"><img src="../../resources/materials/roles/咕嘎.jpg" style="width:50%;border-radius:0 0 0 11px"><img src="../../resources/materials/roles/筋肉狗.png" style="width:50%;border-radius:0 0 11px 0"></div><span class="port r"></span></div>
+      <div class="node" style="left:300px;top:70px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>提示词 1</b><span style="margin-left:auto">满院落叶清扫</span></div><div class="nb">15 秒，竖屏，第一人称站立眼位。右手用小扫帚扫门槛落叶，两角色跑近…<br><span class="tg g">自查通过</span></div><span class="port l"></span><span class="port r"></span></div>
+      <div class="node sel" style="left:300px;top:240px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>提示词 2</b><span style="margin-left:auto">屋顶积叶</span></div><div class="nb">竹耙清屋檐，筋肉狗离框后驾高空作业车返回…<br><span class="tg v">AI 编辑中</span></div><span class="port l"></span><span class="port r"></span></div>
+      <div class="node" style="left:300px;top:410px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#text"/></svg><b>提示词 3</b><span style="margin-left:auto">林荫道落叶</span></div><div class="nb">簸箕收不完整条林荫道，咕嘎催促…<br><span class="tg g">自查通过</span></div><span class="port l"></span><span class="port r"></span></div>
+      <div class="node" style="left:584px;top:220px"><div class="nh"><svg class="i" style="width:14px;height:14px"><use href="#video"/></svg><b>生成</b><span style="margin-left:auto">3 条</span></div><div class="nb">Seedance 2.5 · 720P<br>¥ 25.20 · <span style="color:#E6B860">待批准</span><div style="margin-top:8px;display:flex;gap:6px"><span class="tg">火山方舟</span><span class="tg">原生音频</span></div></div><span class="port l"></span><span class="port r"></span></div>
+      <div class="node" style="left:846px;top:200px;width:120px"><div class="nh" style="padding:8px 10px"><b>成片</b></div><div style="height:140px;background:repeating-linear-gradient(45deg,#1E1E22 0 8px,#24242A 8px 16px);border-radius:0 0 11px 11px;display:grid;place-items:center;color:#6B6B75;font-size:11px">待生成</div><span class="port l"></span></div>
+      <div class="ctb"><div class="on"><svg class="i"><use href="#cursor"/></svg></div><div><svg class="i"><use href="#hand"/></svg></div><span class="sep"></span><div><svg class="i"><use href="#text"/></svg></div><div><svg class="i"><use href="#image"/></svg></div><div><svg class="i"><use href="#video"/></svg></div><span class="sep"></span><div style="width:auto;padding:0 10px;font:12px var(--mono)">100%</div></div>
+      <div class="mini"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ 6 计费 ============ -->
+<div class="cap"><b>06 计费</b>两块分开记：AI 对话模型费用、视频生成费用。视频按报价 / 实际 / 差异对账，待核对单列。</div>
+<div class="frame" id="s6">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>筋肉狗挑战</div>
+    <div class="spacer"></div>
+    <div class="nav on"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav"><svg class="i"><use href="#gear"/></svg>设置</div>
+  </aside>
+  <section class="main">
+    <div class="top">
+      <div class="crumb"><b>计费</b></div>
+      <div class="seg"><div>今日</div><div>本周</div><div class="on">本月</div><div>自定义</div></div>
+      <div class="r"><span class="btn sm"><svg class="i" style="width:14px;height:14px"><use href="#down"/></svg>导出 CSV</span></div>
+    </div>
+    <div class="page">
+      <div class="bgrid">
+        <div class="bc"><div class="hd2"><svg class="i"><use href="#chat"/></svg>AI 对话<span class="tag">按 token 估算</span></div>
+          <div class="amt">¥ 18.64<small>4.21M 输入 · 0.62M 输出 token</small></div>
+          <div class="mbar">
+            <div class="mb"><span>DeepSeek</span><div class="tk"><i style="width:72%"></i></div><span>¥ 11.92</span></div>
+            <div class="mb"><span>Gemini</span><div class="tk"><i class="s" style="width:28%"></i></div><span>¥ 4.71</span></div>
+            <div class="mb"><span>通义千问</span><div class="tk"><i class="t" style="width:12%"></i></div><span>¥ 2.01</span></div>
+          </div>
+        </div>
+        <div class="bc"><div class="hd2"><svg class="i"><use href="#video"/></svg>视频生成<span class="tag warn">1 条待核对 ¥7.20</span></div>
+          <div class="amt">¥ 386.40<small>46 条 · 实际对账差异 −¥1.12</small></div>
+          <div class="mbar">
+            <div class="mb"><span>Seedance 2.5</span><div class="tk"><i style="width:64%"></i></div><span>¥ 226.80</span></div>
+            <div class="mb"><span>Seedance 2.5 Flash</span><div class="tk"><i class="s" style="width:22%"></i></div><span>¥ 59.40</span></div>
+            <div class="mb"><span>Wan 3.0</span><div class="tk"><i class="t" style="width:30%"></i></div><span>¥ 100.20</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tbl bill">
+        <div class="tr h"><span>时间</span><span>条目</span><span>模型</span><span>报价</span><span>实际</span><span>差异</span><span>状态</span></div>
+        <div class="tr"><span class="mono">11-30 10:58</span><span class="tt2">4-满院落叶清扫-v1</span><span>Seedance 2.5</span><span class="mono">¥8.40</span><span class="mono">—</span><span class="mono">—</span><span class="tag brand">生成中</span></div>
+        <div class="tr"><span class="mono">11-29 16:20</span><span class="tt2">1-奶茶换辣油-v1</span><span>Wan 3.0</span><span class="mono">¥7.20</span><span class="mono">¥7.20</span><span class="mono">0.00</span><span class="tag ok">已对账</span></div>
+        <div class="tr"><span class="mono">11-29 16:20</span><span class="tt2">2-珍珠换弹珠-v1</span><span>Wan 3.0</span><span class="mono">¥7.20</span><span class="mono">¥7.20</span><span class="mono">0.00</span><span class="tag ok">已对账</span></div>
+        <div class="tr" style="background:#FFFCF6"><span class="mono">11-29 16:21</span><span class="tt2">3-吸管换水管-v1</span><span>Wan 3.0</span><span class="mono">¥7.20</span><span class="mono">?</span><span class="mono">—</span><span class="tag unk">待核对</span></div>
+        <div class="tr"><span class="mono">11-28 11:05</span><span class="tt2">2-门后是鸵鸟-v2</span><span>Seedance 2.5 Flash</span><span class="mono">¥5.94</span><span class="mono">¥5.62</span><span class="mono" style="color:var(--ok)">−0.32</span><span class="tag ok">已对账</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ 7 设置 ============ -->
+<div class="cap"><b>07 设置 · 模型与 Key</b>两类 Key 分开：AI 对话、视频生成。一个厂商一个 Key，填好后可任选该厂商的模型版本；外部 AI 接入也在这里。</div>
+<div class="frame" id="s7">
+  <aside class="rail">
+    <div class="brand"><div class="logo">噜</div><b>噜咪工作台</b><span>1.0</span></div>
+    <div class="newbtn"><svg class="i"><use href="#plus"/></svg>新建会话<kbd>Ctrl N</kbd></div>
+    <div class="rsec"><span>项目</span></div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>咕嘎日常系列</div>
+    <div class="proj"><svg class="i"><use href="#folder"/></svg>筋肉狗挑战</div>
+    <div class="spacer"></div>
+    <div class="nav"><svg class="i"><use href="#wallet"/></svg>计费</div>
+    <div class="nav on"><svg class="i"><use href="#gear"/></svg>设置</div>
+  </aside>
+  <section class="main">
+    <div class="set">
+      <div class="snav">
+        <div class="nav on"><svg class="i"><use href="#key"/></svg>模型与 Key</div>
+        <div class="nav"><svg class="i"><use href="#folder"/></svg>存放目录</div>
+        <div class="nav"><svg class="i"><use href="#term"/></svg>外部 AI 接入</div>
+        <div class="nav"><svg class="i"><use href="#text"/></svg>剧情与规则</div>
+        <div class="nav"><svg class="i"><use href="#refresh"/></svg>更新</div>
+        <div class="nav"><svg class="i"><use href="#info"/></svg>关于</div>
+      </div>
+      <div class="sbody">
+        <h2>模型与 Key</h2>
+        <div class="lead">Key 只加密保存在本机，不会发给 AI，也不会出现在日志里。</div>
+        <div class="sgroup"><h5>AI 对话<span style="font-weight:400">· 内置对话使用</span></h5>
+          <div class="prov">
+            <div class="pv"><div class="plogo" style="background:#4D6BFE">DS</div><div><div class="nm">DeepSeek</div><div class="ds">默认对话模型</div></div><span class="key">sk-••••••3f2a</span><span class="tag ok">已连接</span></div>
+            <div class="pv"><div class="plogo" style="background:#1F1F1F">G</div><div><div class="nm">Gemini</div><div class="ds">Google AI Studio Key</div></div><span class="key">AIza••••••k9Q</span><span class="tag ok">已连接</span></div>
+            <div class="pv"><div class="plogo" style="background:#615CED">Q</div><div><div class="nm">通义千问 · Kimi · GLM · Claude · GPT</div><div class="ds">或任意 OpenAI 兼容接口</div></div><span class="btn sm ml"><svg class="i" style="width:14px;height:14px"><use href="#plus"/></svg>添加 Key</span></div>
+          </div>
+        </div>
+        <div class="sgroup"><h5>视频生成<span style="font-weight:400">· 按厂商填 Key，再勾选可用模型</span></h5>
+          <div class="prov">
+            <div class="pv"><div class="plogo" style="background:#2F6BFF">火</div><div><div class="nm">火山方舟 · Seedance</div><div class="ds">华北 2（北京） · 按 token 计费</div></div><span class="key">ark-••••••71c0</span><span class="tag ok">已连接</span></div>
+            <div class="models"><span class="mdl">2.0</span><span class="mdl">2.0 Fast</span><span class="mdl">2.0 Mini</span><span class="mdl on"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>2.5</span><span class="mdl on"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>2.5 Flash</span></div>
+            <div class="pv"><div class="plogo" style="background:#FF6A00">阿</div><div><div class="nm">阿里云百炼 · 万相 Wan</div><div class="ds">华北 2（北京） · 按秒计费</div></div><span class="key">sk-••••••0b8e</span><span class="tag ok">已连接</span></div>
+            <div class="models"><span class="mdl on"><svg class="i" style="width:12px;height:12px"><use href="#check"/></svg>Wan 3.0</span><span class="mdl">Wan 3.0 Prime</span><span class="mdl">Wan 2.7</span><span class="mdl">Wan 2.6</span></div>
+          </div>
+        </div>
+        <div class="sgroup"><h5>价目表</h5>
+          <div class="prov"><div class="pv"><svg class="i"><use href="#wallet"/></svg><div><div class="nm" style="font-weight:550">官方价目 2026-11-30</div><div class="ds">报价按此计算，生成后按平台实际用量对账</div></div><span class="btn sm ml">检查更新</span></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+</div>
+<script>
+const m=location.hash.match(/s(\d)/);
+if(m){document.body.classList.add('single');document.getElementById('s'+m[1]).classList.add('on');}
+</script>
+</body>
+</html>
