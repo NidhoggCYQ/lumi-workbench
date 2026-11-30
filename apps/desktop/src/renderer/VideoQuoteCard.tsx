@@ -12,6 +12,8 @@ export type VideoJob = {
   publishTitle?: string | null;
   coverPath?: string | null;
   coverState?: string | null;
+  reviewStatus?: 'APPROVED' | 'DISCARDED' | null;
+  reviewAccount?: string | null;
 };
 export type VideoQuote = {
   id: string; assistantId: string; modelId: string; resolution: string; totalFen: number; status: string; createdAt: number; expiresAt: number;

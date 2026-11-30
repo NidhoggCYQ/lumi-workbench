@@ -21,6 +21,7 @@ import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKe
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 import { productionService, type ProductionService } from './production/service.js';
 import { videoQuality } from './production/qc.js';
+import { videoReview } from './production/review.js';
 import { externalTools, EXTERNAL_TOOLS } from './mcp/external-tools.js';
 import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from '../../../packages/providers/src/video/catalog.js';
 
@@ -66,6 +67,7 @@ let aiKeys = new Map<AiProviderId, string>();
 let videoKeys = new Map<'seedance' | 'wan', string>();
 let production: ProductionService;
 let quality: ReturnType<typeof videoQuality>;
+let reviewing: ReturnType<typeof videoReview>;
 let external: ReturnType<typeof externalTools>;
 let dispatcherTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -178,6 +180,8 @@ async function execute(method: string, input: any) {
       fake = await new FakeVideoServer('accepted', path.join(config.home, 'fake-wire.jsonl'), path.join(config.home, 'fake-cloud.json'),fixture).start();
       delivery = simulationDelivery(ledger,config.home,config.cacheRoot,new LocalTransport(fake.origin));
       quality = videoQuality(ledger, config.cacheRoot, config.home);
+      reviewing = videoReview(ledger);
+      await reviewing.recover();
       library = materialLibrary(config.source);
       production = productionService({
         ledger,
@@ -270,6 +274,14 @@ async function execute(method: string, input: any) {
       return ledger.call('video.coverPending');
     case 'videoCoverFinish':
       return quality.finishCover(input);
+    case 'videoReview':
+      return reviewing.review(input);
+    case 'videoReviewRecord':
+      return reviewing.record(input);
+    case 'videoPublishAccounts':
+      return reviewing.accounts();
+    case 'videoSaveAccounts':
+      return reviewing.saveAccounts(input);
     case 'videoTick':
       await production.tick();
       return { ok: true };

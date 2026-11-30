@@ -223,6 +223,41 @@ try {
   expect(readFileSync(coverFile).equals(cover)).toBe(true);
   checks.push('标题保留人工定稿，封面与视频同名并保留首张 JPG');
 
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '存放与资料' }).click();
+  await page.getByRole('button', { name: '添加账号' }).click();
+  await page.getByRole('textbox', { name: '账号名称 1' }).fill('审核测试账号');
+  await page.getByRole('textbox', { name: '文件名后缀 1' }).fill('质检');
+  await page.getByRole('button', { name: '保存账号' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '发布账号已保存' })).toBeVisible();
+  await page.getByRole('button', { name: '← 返回工作区' }).click();
+  await page.getByRole('tab', { name: '作品' }).click();
+  const review = page.getByRole('region', { name: '成片审核' });
+  const player = review.locator('video');
+  await expect.poll(async () => player.evaluate((video) => video.readyState)).toBeGreaterThan(0);
+  await review.getByRole('combobox', { name: '发布账号' }).selectOption({ label: '审核测试账号' });
+  const approve = review.getByRole('button', { name: '通过并整理文件' });
+  await expect(approve).toBeDisabled();
+  await review.getByRole('checkbox', { name: '已看完' }).check();
+  await review.getByRole('checkbox', { name: '已听' }).check();
+  await approve.click();
+  const newStem = path.parse(job.file).name + '-质检';
+  const reviewedVideo = path.join(path.dirname(job.file), newStem + '.mp4');
+  const reviewedCover = path.join(path.dirname(job.file), newStem + '.jpg');
+  await expect(review).toContainText('审核通过，已按账号整理文件。');
+  expect(readFileSync(reviewedVideo).equals(video)).toBe(true);
+  expect(readFileSync(reviewedCover).equals(cover)).toBe(true);
+  expect(existsSync(coverFile)).toBe(false);
+  await review.getByRole('checkbox', { name: '已听' }).uncheck();
+  await review.getByRole('button', { name: '废弃', exact: true }).click();
+  await review.getByRole('button', { name: '确认废弃' }).click();
+  await expect(review).toContainText('成片已移入废片目录。');
+  expect(readFileSync(path.join(path.dirname(job.file), '废片', newStem + '.mp4')).equals(video)).toBe(true);
+  expect(readFileSync(path.join(path.dirname(job.file), '废片', newStem + '.jpg')).equals(cover)).toBe(true);
+  await review.getByText('检查记录', { exact: true }).click();
+  await expect(review.getByText(/移入废片.*声音未核/)).toBeVisible();
+  checks.push('作品审核可播放成片，人工检查后按账号命名，废片和派生封面一起归档');
+
   writeFileSync(path.join(evidenceRoot, 'mcp-probe.json'), JSON.stringify({
     passed: true, checks, platformCreates: platforms.creates.length, realVideoRequests: 0,
   }, null, 2));

@@ -93,6 +93,15 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       detail TEXT NOT NULL,
       createdAt INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS video_review_moves (
+      jobId TEXT PRIMARY KEY REFERENCES video_jobs(id),
+      phase TEXT NOT NULL,
+      data TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS video_publish_accounts (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      json TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS mcp_sessions (
       sessionKey TEXT PRIMARY KEY,
       client TEXT NOT NULL,
@@ -109,6 +118,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   if (!columns.has('coverSecond')) db.exec('ALTER TABLE video_jobs ADD COLUMN coverSecond REAL');
   if (!columns.has('coverState')) db.exec('ALTER TABLE video_jobs ADD COLUMN coverState TEXT');
   if (!columns.has('coverPath')) db.exec('ALTER TABLE video_jobs ADD COLUMN coverPath TEXT');
+  if (!columns.has('reviewStatus')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewStatus TEXT');
+  if (!columns.has('reviewAccount')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewAccount TEXT');
+  if (!columns.has('reviewBasePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewBasePath TEXT');
   // A previous process may have died between committing SENDING and recording the outcome.
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(Date.now());
 
@@ -279,6 +291,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db.transaction(() => {
           const current = job(p.jobId);
           if (current.state !== 'SAVED' || current.qcState !== 'DONE') throw new Error('VIDEO_COVER_QC_REQUIRED');
+          if (db.prepare('SELECT 1 FROM video_review_moves WHERE jobId = ?').get(p.jobId)) throw new Error('VIDEO_REVIEW_BUSY');
           if (current.coverState === 'PENDING' || current.coverPath) throw new Error('VIDEO_COVER_EXISTS_OR_PENDING');
           if (p.second >= JSON.parse(current.qcJson).technical.durationSeconds) throw new Error('VIDEO_COVER_TIME_OUT_OF_RANGE');
           db.prepare("UPDATE video_jobs SET coverSecond = ?, coverState = 'PENDING', updatedAt = ? WHERE id = ?")
@@ -291,6 +304,61 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         db.prepare("UPDATE video_jobs SET coverState = ?, coverPath = ?, updatedAt = ? WHERE id = ? AND state = 'SAVED' AND coverState = 'PENDING'")
           .run(p.filePath ? 'DONE' : 'FAILED', p.filePath, Date.now(), p.jobId);
         return { ok: true };
+      case 'video.publishAccounts': {
+        const stored = db.prepare('SELECT json FROM video_publish_accounts WHERE id = 1').pluck().get();
+        return { accounts: typeof stored === 'string' ? JSON.parse(stored) : [] };
+      }
+      case 'video.savePublishAccounts':
+        db.prepare('INSERT INTO video_publish_accounts VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json')
+          .run(JSON.stringify(p.accounts));
+        return { accounts: p.accounts };
+      case 'video.reviewRecord': {
+        const current = job(p.jobId);
+        const actions = (db.prepare('SELECT action, detail, createdAt FROM video_job_actions WHERE jobId = ? ORDER BY rowid DESC LIMIT 100')
+          .all(p.jobId) as { action: string; detail: string; createdAt: number }[])
+          .map((entry) => ({ ...entry, detail: JSON.parse(entry.detail) }));
+        return { job: current, actions };
+      }
+      case 'video.reviewMoves':
+        return db.prepare('SELECT jobId, phase, data FROM video_review_moves').all();
+      case 'video.beginReviewMove':
+        return db.transaction(() => {
+          const current = job(p.jobId);
+          if (current.state !== 'SAVED' || current.filePath !== p.move.video.from || current.coverPath !== (p.move.cover?.from ?? null)) {
+            throw new Error('VIDEO_REVIEW_STATE_CHANGED');
+          }
+          if (current.coverState === 'PENDING' || db.prepare('SELECT 1 FROM video_review_moves WHERE jobId = ?').get(p.jobId)) {
+            throw new Error('VIDEO_REVIEW_BUSY');
+          }
+          db.prepare("INSERT INTO video_review_moves VALUES (?, 'PREPARED', ?)").run(p.jobId, JSON.stringify(p.move));
+          recordAction(p.jobId, 'REVIEW_MOVE_PREPARED', {
+            from: p.move.video.from, to: p.move.video.to, cover: p.move.cover ?? null,
+          });
+        }).immediate();
+      case 'video.commitReviewMove':
+        return db.transaction(() => {
+          const data = db.prepare("SELECT data FROM video_review_moves WHERE jobId = ? AND phase = 'PREPARED'").pluck().get(p.jobId);
+          if (typeof data !== 'string') throw new Error('VIDEO_REVIEW_STATE_CHANGED');
+          const move = JSON.parse(data);
+          const updated = transition(p.jobId, ['SAVED'], {
+            filePath: move.video.to,
+            coverPath: move.cover?.to ?? null,
+            reviewBasePath: move.basePath,
+            reviewStatus: move.action === 'approve' ? 'APPROVED' : 'DISCARDED',
+            reviewAccount: move.account,
+          });
+          db.prepare("UPDATE video_review_moves SET phase = 'COMMITTED' WHERE jobId = ?").run(p.jobId);
+          recordAction(p.jobId, move.action === 'approve' ? 'REVIEW_APPROVE' : 'REVIEW_DISCARD', {
+            from: move.video.from, to: move.video.to, cover: move.cover ?? null,
+            account: move.account, watched: move.watched, heard: move.heard,
+          });
+          return updated;
+        }).immediate();
+      case 'video.clearReviewMove':
+        return db.transaction(() => {
+          const result = db.prepare('DELETE FROM video_review_moves WHERE jobId = ? AND phase = ?').run(p.jobId, p.phase);
+          if (result.changes && p.phase === 'PREPARED') recordAction(p.jobId, 'REVIEW_MOVE_ABORTED', { code: p.code });
+        }).immediate();
       case 'video.checkAttachTask':
         return attachable(p.jobId, p.taskId);
       case 'video.recordAttachMiss':

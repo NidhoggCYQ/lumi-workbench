@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from './ui.js';
 import { VideoChannels } from './VideoSettings.js';
+import { PublishAccounts } from './PublishAccounts.js';
 
 type ProviderId = 'deepseek' | 'qwen' | 'kimi' | 'glm' | 'claude' | 'gpt' | 'gemini' | 'custom';
 type ProviderConfig = { baseUrl: string; model: string; priceInputPerMillion?: number; priceOutputPerMillion?: number };
@@ -326,6 +327,7 @@ export function SettingsPage(props: {
                 <div className="setting-row path-setting" key={label}><strong>{label}</strong><code>{value ?? '读取中…'}</code></div>
               ))}
             </div>
+            <PublishAccounts />
           </>
         )}
         {section === 'external' && <ExternalSection />}

@@ -13,6 +13,7 @@ import { BatchCard } from './BatchCard.js';
 import { TaskPanel } from './TaskPanel.js';
 import { LibraryPanel } from './LibraryPanel.js';
 import { SettingsPage, type AiSettingsView } from './SettingsPage.js';
+import { VideoReviewPanel } from './VideoReviewPanel.js';
 import { BillingPage } from './BillingPage.js';
 import { VideoQuoteCard, quickReplies, yuan, type VideoQuote } from './VideoQuoteCard.js';
 import { VideoJobsPanel } from './VideoJobsPanel.js';
@@ -411,7 +412,10 @@ function App() {
         </div>}
         {tab === 'tasks' && <VideoJobsPanel projectId={projectId} cursor={overview}/>}
         {tab === 'tasks' && <TaskPanel overview={overview} rows={rows} selected={selectedTask} onSelect={setSelectedTask} detail={detail} onCreate={() => void createDraft()} onApprove={() => void batchOperation('approveDemo')} onReconcile={() => void batchOperation('reconcileDemo')} onRenewQuote={() => void batchOperation('renewSimulationQuote')} onReceive={() => void batchOperation('receiveSimulationResult')} onReview={() => detail && openResult(detail.batch.id)} ackLoss={ackLoss} setAckLoss={setAckLoss} busy={operationBusy || !connected}/>}
-        {tab === 'review' && <SimulationReviewPanel key={projectId} results={(overview.simulationResults ?? []).filter(result => result.projectId === projectId)} selected={reviewBatch} onSelect={setReviewBatch} onChange={refresh}/>}
+        {tab === 'review' && <>
+          <VideoReviewPanel key={'review-' + projectId} projectId={projectId} cursor={overview} />
+          <SimulationReviewPanel key={projectId} results={(overview.simulationResults ?? []).filter(result => result.projectId === projectId)} selected={reviewBatch} onSelect={setReviewBatch} onChange={refresh}/>
+        </>}
       </section>}
       {page === 'workspace' && tab === 'chat' && <div className="composer-area">{replies.length > 0 && !chatBusy && <div className="quick-replies" aria-label="快捷回复">{replies.map(reply => <button key={reply} className="chip" onClick={() => { updateText(reply); void send(); }}>{reply}</button>)}</div>}<div className="composer"><textarea aria-label="发送给噜咪的消息" placeholder={chatBusy ? '本次回复进行中…可以切换到其他会话' : '说说你的想法，或继续讨论这次创作…'} value={text} maxLength={12000} onBlur={() => void flushDraft()} onChange={event => updateText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!chatBusy) void send(); } }}/><footer><div className="composer-context"><button className="pill" title="更换对话模型" onClick={() => openPage('settings')}><i className={'dot ' + (activeAi ? 'ok' : 'idle')}/>{modelLabel}</button><span className="draft-status" role="status">{draftState}</span></div><button className="primary send-button" aria-label="发送消息" disabled={chatBusy || !text.trim() || !connected || loading} onClick={() => void send()}><Icon name="send" size={15}/></button></footer></div><p className="composer-note">Enter 发送 · Shift + Enter 换行 · 费用只在你回复确认后才会产生</p></div>}
     </main>
