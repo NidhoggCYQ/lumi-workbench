@@ -20,7 +20,7 @@ async function setup() {
 
 test('tool registration: reads, limited local edits, quote/confirm/status; no authority fields anywhere', () => {
   const tools = JSON.parse(readFileSync('integrations/agent/dsh/tools.json','utf8'));
-  expect(tools.map((t: any) => t.name)).toEqual(['lumi_project_read','lumi_context_read','lumi_assets_search','lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status']);
+  expect(tools.map((t: any) => t.name)).toEqual(['lumi_project_read','lumi_context_read','lumi_assets_search','lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status','lumi_video_qc']);
   // Confirmation is read from the user's own message by the service; the model cannot pass text or amounts.
   const confirm = tools.find((t: any) => t.name === 'lumi_quote_confirm');
   expect(Object.keys(confirm.parameters.properties).sort()).toEqual(['itemNumbers','quoteId']);

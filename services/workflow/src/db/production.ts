@@ -101,6 +101,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       createdAt INTEGER NOT NULL
     );
   `);
+  const columns = new Set((db.prepare('PRAGMA table_info(video_jobs)').all() as { name: string }[]).map(({ name }) => name));
+  if (!columns.has('qcState')) db.exec("ALTER TABLE video_jobs ADD COLUMN qcState TEXT NOT NULL DEFAULT 'PENDING'");
+  if (!columns.has('qcJson')) db.exec('ALTER TABLE video_jobs ADD COLUMN qcJson TEXT');
   // A previous process may have died between committing SENDING and recording the outcome.
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(Date.now());
 
@@ -250,6 +253,12 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db.prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500').all(p.projectId ?? null, p.projectId ?? null);
       case 'video.getJob':
         return job(String(p.jobId));
+      case 'video.qcPending':
+        return db.prepare("SELECT id, filePath, bytes FROM video_jobs WHERE state = 'SAVED' AND qcState = 'PENDING' ORDER BY createdAt LIMIT 1").get() ?? null;
+      case 'video.finishQc':
+        db.prepare("UPDATE video_jobs SET qcState = ?, qcJson = ?, updatedAt = ? WHERE id = ? AND state = 'SAVED' AND qcState = 'PENDING'")
+          .run(p.result ? 'DONE' : 'FAILED', p.result ? JSON.stringify(p.result) : null, Date.now(), p.jobId);
+        return { ok: true };
       case 'video.checkAttachTask':
         return attachable(p.jobId, p.taskId);
       case 'video.recordAttachMiss':

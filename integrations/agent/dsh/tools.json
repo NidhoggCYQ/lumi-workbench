@@ -547,5 +547,15 @@
         }
       }
     }
+  },
+  {
+    "name": "lumi_video_qc",
+    "description": "读取本会话已存盘成片的时长、分辨率、帧率、音轨、切镜时间和抽帧图位置。使用进度工具返回的任务 ID。",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId"],
+      "properties": { "jobId": { "type": "string", "format": "uuid" } }
+    }
   }
 ]

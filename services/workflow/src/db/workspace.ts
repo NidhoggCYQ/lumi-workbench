@@ -120,7 +120,7 @@ export function workspaceCommands(db: Database.Database) {
         const chat = getChat(p.projectId, p.id);
         if (chat.sessionId !== p.sessionId) throw new Error('TOOL_SCOPE_MISMATCH');
         if (!db.prepare("SELECT 1 FROM workspace_messages WHERE id=? AND chatId=? AND role='assistant' AND pending=1").get(p.assistantId, chat.id)) throw new Error('TURN_NOT_PENDING');
-        const tool = z.enum(['lumi_project_read','lumi_context_read','lumi_assets_search','lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status']).parse(p.tool);
+        const tool = z.enum(['lumi_project_read','lumi_context_read','lumi_assets_search','lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status','lumi_video_qc']).parse(p.tool);
         db.prepare('INSERT INTO workspace_tool_traces VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(WorkspaceId.parse(p.traceId), chat.id, p.assistantId, z.string().min(1).max(200).parse(p.callId), tool, 'RUNNING', '正在核对本地资料', null, null, Date.now(), null);
         return { recorded: true };
       }

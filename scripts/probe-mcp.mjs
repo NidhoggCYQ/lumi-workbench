@@ -11,9 +11,10 @@ import { buildRoot, cacheRoot, devEnv, evidenceRoot, root } from './paths.mjs';
 const profile = mkdtempSync(path.join(cacheRoot, 'profiles/mcp-'));
 const connectionFile = path.join(profile, 'mcp', 'connection.json');
 const bridge = path.join(root, 'integrations/mcp/lumi-mcp.mjs');
-const video = readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
+const withCut = process.argv.includes('--qc-cut');
+let video = readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
 const fakeKey = 'wan-' + randomUUID();
-const platforms = await new FakeVideoPlatforms(fakeKey, video).start();
+let platforms;
 const stdio = spawn(process.execPath, [bridge, '--connection', connectionFile], { windowsHide: true });
 const responses = createInterface({ input: stdio.stdout });
 const pending = new Map();
@@ -61,6 +62,43 @@ function testWrongToken(pipe) {
   });
 }
 
+async function recordCutFixture(page) {
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    const stream = canvas.captureStream(20);
+    const candidates = ['video/mp4;codecs=avc1.42001f', 'video/mp4'];
+    const mimeType = candidates.find((type) => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) throw new Error('QC_TEST_MP4_ENCODER_UNAVAILABLE');
+    const recorder = new MediaRecorder(stream, { mimeType });
+    const chunks = [];
+    recorder.addEventListener('dataavailable', (event) => chunks.push(event.data));
+    const stopped = new Promise((resolve, reject) => {
+      recorder.addEventListener('stop', resolve, { once: true });
+      recorder.addEventListener('error', reject, { once: true });
+    });
+    const paint = (color) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 64, 64);
+    };
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    recorder.start();
+    try {
+      for (let frame = 0; frame < 44; frame += 1) {
+        paint(frame < 20 ? '#000' : '#fff');
+        await wait(50);
+      }
+    } finally {
+      recorder.stop();
+    }
+    await stopped;
+    for (const track of stream.getTracks()) track.stop();
+    return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+  });
+  return Buffer.from(bytes);
+}
+
 const checks = [];
 try {
   const init = await request('initialize', {
@@ -86,6 +124,8 @@ try {
     timeout: 30000,
   });
   const page = await app.firstWindow();
+  if (withCut) video = await recordCutFixture(page);
+  platforms = await new FakeVideoPlatforms(fakeKey, video).start();
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((window) => !window.isVisible()))).toBe(true);
   await expect.poll(() => existsSync(connectionFile)).toBe(true);
@@ -94,9 +134,9 @@ try {
   const list = await request('tools/list');
   expect(list.result.tools.map((entry) => entry.name)).toEqual([
     'lumi_guide', 'lumi_projects', 'lumi_material_read', 'lumi_video_models',
-    'lumi_quote_create', 'lumi_quote_confirm', 'lumi_video_status',
+    'lumi_quote_create', 'lumi_quote_confirm', 'lumi_video_status', 'lumi_video_qc',
   ]);
-  checks.push('关闭时启动的接入脚本在工作台打开后能列出七个工具，管道拒绝错误令牌');
+  checks.push('关闭时启动的接入脚本在工作台打开后能列出八个工具，管道拒绝错误令牌');
 
   await rpc('setVideoKey', { channel: 'wan', key: fakeKey });
   await rpc('saveVideoSettings', {
@@ -147,6 +187,19 @@ try {
   const job = status.quotes[0].jobs[0];
   expect(job.state).toBe('SAVED');
   expect(readFileSync(job.file).equals(video)).toBe(true);
+  await expect.poll(async () => (await tool('lumi_video_qc', { jobId: job.id })).state, { timeout: 20000 }).toBe('DONE');
+  const qc = await tool('lumi_video_qc', { jobId: job.id });
+  if (withCut) {
+    expect(qc.result.cuts).toHaveLength(1);
+    expect(qc.result.cuts[0]).toBeGreaterThanOrEqual(0.75);
+    expect(qc.result.cuts[0]).toBeLessThanOrEqual(1.5);
+    expect(qc.result.technical).toMatchObject({ width: 64, height: 64, hasAudio: false });
+  } else {
+    expect(qc.result).toMatchObject({ cuts: [], technical: { width: 32, height: 32, fps: 24, hasAudio: false } });
+    expect(qc.result.technical.durationSeconds).toBeCloseTo(2 / 24);
+  }
+  expect(readFileSync(qc.result.contactSheet).subarray(1, 4).toString('ascii')).toBe('PNG');
+  await expect(card).toContainText(withCut ? '检测到切镜 1 处' : '未发现切镜');
   checks.push('从外部报价到原话确认再到成片存盘，会话内能直接查看报价卡');
 
   writeFileSync(path.join(evidenceRoot, 'mcp-probe.json'), JSON.stringify({
@@ -156,5 +209,5 @@ try {
 } finally {
   stdio.stdin.end();
   if (app) await app.close();
-  await platforms.close();
+  if (platforms) await platforms.close();
 }

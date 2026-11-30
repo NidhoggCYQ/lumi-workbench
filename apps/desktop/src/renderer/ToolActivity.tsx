@@ -5,6 +5,7 @@ const labels: Record<string, string> = {
   lumi_project_read: '读取项目', lumi_context_read: '核对剧情全文',
   lumi_assets_search: '核对参考文件', lumi_batch_query: '查询原批次', lumi_media_command:'修改本地画布', lumi_story_draft:'保存制作方案',
   lumi_video_models: '读取视频模型与价目', lumi_quote_create: '生成报价', lumi_quote_confirm: '核对你的确认并提交', lumi_video_status: '查询生成进度',
+  lumi_video_qc: '读取成片质检',
 };
 export function ToolActivity({ traces }: { traces: ToolTrace[] }) {
   if (!traces.length) return null;

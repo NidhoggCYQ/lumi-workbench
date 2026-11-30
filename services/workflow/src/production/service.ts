@@ -5,6 +5,7 @@ import { Readable, Transform } from 'node:stream';
 import path from 'node:path';
 import { z } from 'zod';
 import type { Ledger } from '../db/client.js';
+import { VideoJobId, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
 import {
   VIDEO_MODELS,
   VIDEO_PRICE_TABLE_VERSION,
@@ -293,7 +294,7 @@ export function productionService(deps: ProductionDeps) {
       .map((q) => ({
         quoteId: q.id,
         status: q.status,
-        jobs: q.jobs.map((job: any) => ({ no: job.itemNo, title: job.title, state: job.state, file: job.filePath, error: job.errorCode })),
+        jobs: q.jobs.map((job: any) => ({ id: job.id, no: job.itemNo, title: job.title, state: job.state, file: job.filePath, error: job.errorCode })),
       }));
   }
 
@@ -445,8 +446,16 @@ export function productionService(deps: ProductionDeps) {
     }
   }
 
+  async function readQc(scope: Scope, raw: unknown) {
+    const { jobId } = VideoJobId.parse(raw);
+    const job = await deps.ledger.call('video.getJob', { jobId });
+    if (job.projectId !== scope.projectId || job.chatId !== scope.id) throw new Error('VIDEO_JOB_NOT_IN_CHAT');
+    if (job.state !== 'SAVED') throw new Error('VIDEO_JOB_NOT_SAVED');
+    return { state: job.qcState, result: job.qcJson ? VideoQcResult.parse(JSON.parse(job.qcJson)) : null };
+  }
+
   return {
-    models, quote, confirm, confirmExternal, status, tick, settings, attachTask, markNotCreated,
+    models, quote, confirm, confirmExternal, status, tick, settings, attachTask, markNotCreated, readQc,
     saveSettings: (next: unknown) => deps.ledger.call('video.saveSettings', { settings: VideoSettings.parse(next) }),
   };
 }

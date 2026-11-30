@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon, dateTime } from './ui.js';
 import { isBillableVideo, JobStatus, modelLabel, yuan, type VideoJob } from './VideoQuoteCard.js';
+import { VideoQuality } from './VideoQuality.js';
 
 const RECOVERY_ERRORS: Record<string, string> = {
   VIDEO_PLATFORM_TASK_NOT_FOUND: '平台查不到这个任务号。请核对任务号和业务空间。',
@@ -104,6 +105,7 @@ export function VideoJobsPanel({ projectId, cursor }: { projectId: string; curso
               <small className="muted">{job.category} · {job.durationSeconds} 秒 · {job.resolution.toUpperCase()}</small>
               {job.state === 'VOID_NOT_CREATED' && job.errorMessage && <small className="muted">{job.errorMessage}</small>}
               {job.state === 'SAVED' && <button className="text-button" onClick={() => void window.lumi.call('revealVideo', { jobId: job.id })}><Icon name="folder" size={13} />打开所在文件夹</button>}
+              {job.state === 'SAVED' && <VideoQuality state={job.qcState} json={job.qcJson} />}
             </span>
             <span>{modelLabel(job.modelId)}</span>
             <span><JobStatus state={job.state} /></span>

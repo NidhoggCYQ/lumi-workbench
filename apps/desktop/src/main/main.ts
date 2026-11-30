@@ -1,8 +1,14 @@
-import {app,BrowserWindow,ipcMain,dialog,session,safeStorage,shell} from 'electron';
+import {app,BrowserWindow,ipcMain,dialog,protocol,session,safeStorage,shell} from 'electron';
 import {fork,type ChildProcess} from 'node:child_process';import path from 'node:path';
 import {readFileSync,mkdirSync,writeFileSync,existsSync,renameSync} from 'node:fs';import {randomBytes,randomUUID} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';import {signProof} from '../../../../packages/domain/src/hash.js';
 import {startMcpPipe} from './mcp-pipe.js';
+import { videoMediaRequest } from './media-protocol.js';
+import { runVideoQuality } from './quality-window.js';
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'lumi-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
+]);
 const source=process.env.LUMI_SOURCE_ROOT;if(!source)throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
 const cfg=JSON.parse(readFileSync(path.join(source,'.local/dev-paths.json'),'utf8')) as {cacheRoot:string;node:string};
 const build=path.join(cfg.cacheRoot,'build'),profile=process.env.LUMI_TEST_PROFILE??path.join(cfg.cacheRoot,'profiles/desktop-m0');
@@ -10,6 +16,7 @@ mkdirSync(profile,{recursive:true});app.setPath('userData',path.join(profile,'el
 if(!app.requestSingleInstanceLock())app.exit(0);
 const approvalKey=randomBytes(32).toString('hex');let worker:ChildProcess,win:BrowserWindow,closing=false;
 let mcpPipe:ReturnType<typeof startMcpPipe>|undefined;
+let stopVideoQuality: (() => void) | undefined;
 const pending=new Map<string,{resolve:(v:any)=>void;reject:(e:Error)=>void}>();
 function call(method:string,params:unknown={}):Promise<any>{return new Promise((resolve,reject)=>{const id=randomUUID();pending.set(id,{resolve,reject});worker.send({id,method,params});});}
 
@@ -88,10 +95,10 @@ async function setAiKey(input: any): Promise<unknown> {
 async function start(){
  await app.whenReady();
  session.defaultSession.webRequest.onBeforeRequest((details,cb)=>{const u=new URL(details.url);
-  let permitted=['devtools:','data:','blob:'].includes(u.protocol);
+  let permitted=['devtools:','data:','blob:','lumi-media:'].includes(u.protocol);
   if(u.protocol==='file:'){
    const requested=path.resolve(fileURLToPath(u));
-   permitted=['renderer','canvas'].some(folder=>{const relative=path.relative(path.join(build,folder),requested);return relative!==''&&!relative.startsWith('..')&&!path.isAbsolute(relative);});
+   permitted=['renderer','canvas','qc'].some(folder=>{const relative=path.relative(path.join(build,folder),requested);return relative!==''&&!relative.startsWith('..')&&!path.isAbsolute(relative);});
   }
   cb({cancel:!permitted});});
  worker=fork(path.join(build,'workflow.cjs'),[],{execPath:cfg.node,windowsHide:true,cwd:profile,stdio:['ignore','pipe','pipe','ipc'],env:{SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(cfg.node),TEMP:path.join(cfg.cacheRoot,'temp'),TMP:path.join(cfg.cacheRoot,'temp')}});
@@ -103,6 +110,8 @@ async function start(){
  await pushKeys();
  // External AI apps (MCP) connect through a private local pipe; see mcp-pipe.ts.
  mcpPipe=startMcpPipe(profile,call);
+ protocol.handle('lumi-media', videoMediaRequest((jobId) => call('videoJob', { jobId })));
+ stopVideoQuality = runVideoQuality(build, profile, call);
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
  session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) => {
@@ -150,6 +159,6 @@ async function start(){
  await win.loadFile(path.join(build,'renderer/index.html'));if(process.env.LUMI_BACKGROUND_TEST!=='1')win.show();
  app.on('second-instance',()=>{if(process.env.LUMI_BACKGROUND_TEST!=='1'){win.show();win.focus();}});
 }
-app.on('before-quit',event=>{if(closing||!worker)return;event.preventDefault();closing=true;mcpPipe?.close();void call('shutdown').finally(()=>app.quit());});
+app.on('before-quit',event=>{if(closing||!worker)return;event.preventDefault();closing=true;mcpPipe?.close();stopVideoQuality?.();void call('shutdown').finally(()=>app.quit());});
 app.on('window-all-closed',()=>app.quit());
 start().catch(e=>{console.error('LUMI_STARTUP_FAILED',e);if(worker)worker.kill();app.exit(1);});

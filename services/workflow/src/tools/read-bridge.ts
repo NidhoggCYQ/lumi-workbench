@@ -6,8 +6,9 @@ import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
 import { QuoteArgs, ConfirmArgs, StatusArgs, type ProductionService } from '../production/service.js';
+import { VideoJobId } from '../../../../packages/contracts/src/video-qc.js';
 
-const names = ['lumi_project_read', 'lumi_context_read', 'lumi_assets_search', 'lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status'] as const;
+const names = ['lumi_project_read', 'lumi_context_read', 'lumi_assets_search', 'lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status', 'lumi_video_qc'] as const;
 const Request = z.strictObject({ sessionId: WorkspaceId, callId: z.string().min(1).max(200), tool: z.enum(names), args: z.unknown() });
 const argumentsByTool = {
   lumi_media_command: MediaAgentCommand,
@@ -20,6 +21,7 @@ const argumentsByTool = {
   lumi_quote_create: QuoteArgs,
   lumi_quote_confirm: ConfirmArgs,
   lumi_video_status: StatusArgs,
+  lumi_video_qc: VideoJobId,
 };
 export type ActiveToolScope = { projectId: string; id: string; assistantId: string; sessionId: string };
 export type MediaToolAccess = {
@@ -91,6 +93,10 @@ export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLi
         if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
         data = { quotes: await production().status(scope, validated.data) };
         label = '已查询生成进度';
+      } else if (request.tool === 'lumi_video_qc') {
+        if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
+        data = await production().readQc(scope, validated.data);
+        label = '已查询成片质检';
       } else if(request.tool === 'lumi_media_command') {
         if(!media)throw new Error('MEDIA_TOOL_NOT_AVAILABLE');
         data=await media.apply(scope,validated.data);

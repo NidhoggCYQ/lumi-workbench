@@ -14,6 +14,14 @@ if(existsSync(path.join(root,'apps/desktop/src/renderer/main.tsx'))){
  copyFileSync(path.join(root,'resources/materials/roles/咕嘎.jpg'),path.join(materials,'guga.jpg'));
  copyFileSync(path.join(root,'resources/materials/roles/筋肉狗.png'),path.join(materials,'muscle-dog.png'));
 }
+const qc = path.join(buildRoot, 'qc');
+mkdirSync(qc, { recursive: true });
+await build({ ...base, entryPoints: [path.join(root, 'apps/desktop/src/qc/preload.ts')], outfile: path.join(buildRoot, 'qc-preload.cjs') });
+await build({
+  bundle: true, platform: 'browser', target: 'chrome140', format: 'esm', sourcemap: true,
+  entryPoints: [path.join(root, 'apps/desktop/src/qc/scan.ts')], outfile: path.join(qc, 'qc.js'),
+});
+copyFileSync(path.join(root, 'apps/desktop/src/qc/qc.html'), path.join(qc, 'index.html'));
 writeFileSync(path.join(buildRoot,'build-info.json'),JSON.stringify({kind:'M0-development',createdAt:new Date().toISOString(),node:process.version,production:false},null,2));
 console.log('Development build:',buildRoot);
 

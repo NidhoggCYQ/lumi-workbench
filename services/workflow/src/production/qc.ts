@@ -1,0 +1,74 @@
+import { createRequire } from 'node:module';
+import { lstat, open } from 'node:fs/promises';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { z } from 'zod';
+import { VideoJobId, VideoTechnical, VideoCutScan, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
+import type { Ledger } from '../db/client.js';
+
+const Finish = VideoJobId.extend({
+  result: VideoCutScan.extend({ technical: VideoTechnical }).nullable(),
+});
+
+export function videoQuality(ledger: Ledger, cacheRoot: string, home: string) {
+  const requireMedia = createRequire(path.join(cacheRoot, 'beatdesign-work/package.json'));
+
+  async function next() {
+    const job = await ledger.call<{ id: string; filePath: string; bytes: number } | null>('video.qcPending');
+    if (!job) return null;
+    try {
+      const file = await lstat(job.filePath);
+      if (!file.isFile() || file.size !== job.bytes) throw new Error('VIDEO_QC_SOURCE_CHANGED');
+      const { Input, StreamSource, MP4, WEBM } = requireMedia('mediabunny');
+      const handle = await open(job.filePath, 'r');
+      try {
+        const source = new StreamSource({
+          getSize: () => file.size,
+          read: (start: number, end: number) => {
+            if (start === end) return new Uint8Array();
+            return Readable.toWeb(handle.createReadStream({ start, end: end - 1, autoClose: false }));
+          },
+          prefetchProfile: 'fileSystem',
+        });
+        const input = new Input({ source, formats: [MP4, WEBM] });
+        try {
+          const durationSeconds = await input.computeDuration();
+          const video = await input.getPrimaryVideoTrack();
+          const audio = await input.getPrimaryAudioTrack();
+          if (!video) throw new Error('VIDEO_QC_NO_VIDEO_TRACK');
+          const stats = await video.computePacketStats();
+          return {
+            id: job.id,
+            technical: VideoTechnical.parse({
+              durationSeconds,
+              width: video.displayWidth,
+              height: video.displayHeight,
+              fps: stats.averagePacketRate > 0 ? stats.averagePacketRate : null,
+              hasAudio: Boolean(audio),
+            }),
+          };
+        } finally {
+          input.dispose();
+        }
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      await finish({ jobId: job.id, result: null });
+      return null;
+    }
+  }
+
+  async function finish(raw: unknown) {
+    const { jobId, result } = Finish.parse(raw);
+    let saved = null;
+    if (result) {
+      const contactSheet = path.join(home, 'qc', jobId + '.png');
+      if (!(await lstat(contactSheet)).isFile()) throw new Error('VIDEO_QC_SHEET_UNAVAILABLE');
+      saved = VideoQcResult.parse({ ...result, contactSheet });
+    }
+    return ledger.call('video.finishQc', { jobId, result: saved });
+  }
+
+  return { next, finish };
+}

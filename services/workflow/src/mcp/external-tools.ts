@@ -79,6 +79,11 @@ export const EXTERNAL_TOOLS = [
     description: '查看本次会话报价与生成任务的进度和成片文件位置。不会重新提交。',
     inputSchema: { type: 'object', additionalProperties: false, properties: { quoteId: { type: 'string', minLength: 1, maxLength: 40 } } },
   },
+  {
+    name: 'lumi_video_qc',
+    description: '查看本会话已存盘成片的技术参数、切镜时间和抽帧图位置。',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['jobId'], properties: { jobId: { type: 'string', format: 'uuid' } } },
+  },
 ] as const;
 
 const GUIDE = `噜咪工作台：用咕嘎和筋肉狗两个角色制作系列短视频。
@@ -136,6 +141,10 @@ export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof
       case 'lumi_video_status': {
         const scope = await scopeFor(sessionKey, client);
         return { quotes: await deps.production().status({ ...scope, assistantId: 'mcp', sessionId: sessionKey }, args) };
+      }
+      case 'lumi_video_qc': {
+        const scope = await scopeFor(sessionKey, client);
+        return deps.production().readQc({ ...scope, assistantId: 'mcp', sessionId: sessionKey }, args);
       }
       default:
         throw new Error('MCP_TOOL_UNKNOWN');

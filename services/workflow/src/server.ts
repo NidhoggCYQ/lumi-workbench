@@ -20,6 +20,7 @@ import { completeChat, listModels, type RoutedRequest } from './ai/openai-compat
 import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 import { productionService, type ProductionService } from './production/service.js';
+import { videoQuality } from './production/qc.js';
 import { externalTools, EXTERNAL_TOOLS } from './mcp/external-tools.js';
 import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from '../../../packages/providers/src/video/catalog.js';
 
@@ -64,6 +65,7 @@ let aiKeys = new Map<AiProviderId, string>();
 // Video platform keys (Volcengine Ark for Seedance, Alibaba Model Studio for Wan), same handling.
 let videoKeys = new Map<'seedance' | 'wan', string>();
 let production: ProductionService;
+let quality: ReturnType<typeof videoQuality>;
 let external: ReturnType<typeof externalTools>;
 let dispatcherTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -175,6 +177,7 @@ async function execute(method: string, input: any) {
       }
       fake = await new FakeVideoServer('accepted', path.join(config.home, 'fake-wire.jsonl'), path.join(config.home, 'fake-cloud.json'),fixture).start();
       delivery = simulationDelivery(ledger,config.home,config.cacheRoot,new LocalTransport(fake.origin));
+      quality = videoQuality(ledger, config.cacheRoot, config.home);
       library = materialLibrary(config.source);
       production = productionService({
         ledger,
@@ -255,6 +258,10 @@ async function execute(method: string, input: any) {
       return production.attachTask(input);
     case 'videoMarkNotCreated':
       return production.markNotCreated(input);
+    case 'videoQcNext':
+      return quality.next();
+    case 'videoQcFinish':
+      return quality.finish(input);
     case 'videoTick':
       await production.tick();
       return { ok: true };

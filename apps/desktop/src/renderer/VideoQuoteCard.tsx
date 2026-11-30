@@ -1,10 +1,13 @@
 import React from 'react';
 import { Icon } from './ui.js';
+import { VideoQuality } from './VideoQuality.js';
 
 export type VideoJob = {
   id: string; itemNo: number; title: string; state: string; amountFen: number; modelId: string; category: string;
   filePath: string | null; errorCode: string | null; errorMessage: string | null; createdAt: number; resolution: string; durationSeconds: number;
   channel: 'seedance' | 'wan';
+  qcState?: string;
+  qcJson?: string | null;
 };
 export type VideoQuote = {
   id: string; assistantId: string; modelId: string; resolution: string; totalFen: number; status: string; createdAt: number; expiresAt: number;
@@ -72,6 +75,7 @@ export function VideoQuoteCard({ quote, now }: { quote: VideoQuote; now: number 
                     <Icon name="folder" size={13} />{fileName(job.filePath)}
                   </button>
                 )}
+                {job?.state === 'SAVED' && <VideoQuality state={job.qcState} json={job.qcJson} />}
                 {job && ['FAILED', 'REJECTED'].includes(job.state) && job.errorMessage && <small className="vq-error">{job.errorMessage}</small>}
               </span>
               {job ? <JobStatus state={job.state} /> : null}
