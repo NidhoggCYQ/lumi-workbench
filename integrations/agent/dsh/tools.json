@@ -393,5 +393,159 @@
       ],
       "additionalProperties": false
     }
+  },
+  {
+    "name": "lumi_video_models",
+    "description": "列出可用的视频生成模型（Seedance / Wan 各版本）、支持的分辨率和时长、官方价目表单价，以及是否已填 Key 可以生成。报价前先调用。",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "lumi_quote_create",
+    "description": "用户确认剧情、你写完并自查好完整提示词后，调用此工具按官方价目表生成报价（逐条金额和整批合计）。然后把报价发给用户，等待用户在对话里回复确认。此工具不会生成视频、不会扣费。",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modelId",
+        "resolution",
+        "items"
+      ],
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "enum": [
+            "seedance-2.0",
+            "seedance-2.0-fast",
+            "seedance-2.0-mini",
+            "seedance-2.5",
+            "seedance-2.5-flash",
+            "wan-3.0",
+            "wan-3.0-prime"
+          ]
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "storyId",
+              "prompt",
+              "durationSeconds",
+              "aspectRatio",
+              "roles"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "简短剧情名，会用于文件名，如“满院落叶清扫”"
+              },
+              "storyId": {
+                "type": "string",
+                "enum": [
+                  "tool-replace",
+                  "door-reveal",
+                  "milk-tea-prank",
+                  "mischief",
+                  "giant-chase"
+                ],
+                "description": "所属剧情类别，决定存放目录"
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000,
+                "description": "已完成自查、修正、复查的完整纯提示词"
+              },
+              "durationSeconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              },
+              "aspectRatio": {
+                "type": "string",
+                "enum": [
+                  "9:16",
+                  "16:9",
+                  "1:1"
+                ]
+              },
+              "roles": {
+                "type": "array",
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "guga",
+                    "muscle-dog"
+                  ]
+                },
+                "description": "要作为参考图的角色，顺序即参考图 1、2"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "lumi_quote_confirm",
+    "description": "只有当用户在本轮消息里明确回复确认报价（例如“费用13.50元我确认，开始生成”“先生成前两个”）时才调用。工具会读取用户本轮的原话核对，不是用户本人确认会被拒绝。可以用 itemNumbers 只确认其中几条；不传则确认全部。",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quoteId"
+      ],
+      "properties": {
+        "quoteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "itemNumbers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "lumi_video_status",
+    "description": "查看本会话报价与生成任务的进度（排队、生成中、成功、已存盘、失败、结果不明待核对）和成片文件位置。不会重新提交。",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quoteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    }
   }
 ]

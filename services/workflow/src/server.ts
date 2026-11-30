@@ -19,6 +19,8 @@ import { materialLibrary } from './materials.js';
 import { completeChat, listModels, type RoutedRequest } from './ai/openai-compatible.js';
 import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
+import { productionService, type ProductionService } from './production/service.js';
+import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from '../../../packages/providers/src/video/catalog.js';
 
 let ledger: Ledger;
 let fake: FakeVideoServer;
@@ -58,6 +60,15 @@ const sessions = new Map<string, any>();
 // Conversation-model API keys, decrypted by the Electron main process and pushed here with
 // 'setSecrets'. Kept only in memory; never written to the ledger, logs, or the DSH process.
 let aiKeys = new Map<AiProviderId, string>();
+// Video platform keys (Volcengine Ark for Seedance, Alibaba Model Studio for Wan), same handling.
+let videoKeys = new Map<'seedance' | 'wan', string>();
+let production: ProductionService;
+let dispatcherTimer: ReturnType<typeof setInterval> | undefined;
+
+/** Adds this chat's video quotes (with jobs) so the UI can render quote cards under their message. */
+async function withQuotes(chat: Record<string, any>): Promise<Record<string, any>> {
+  return { ...chat, videoQuotes: await ledger.call<unknown[]>('video.listQuotes', { chatId: chat.id }) };
+}
 
 function maskKey(key: string): string {
   return key.length <= 8 ? '••••' : key.slice(0, 3) + '••••' + key.slice(-4);
@@ -163,13 +174,26 @@ async function execute(method: string, input: any) {
       fake = await new FakeVideoServer('accepted', path.join(config.home, 'fake-wire.jsonl'), path.join(config.home, 'fake-cloud.json'),fixture).start();
       delivery = simulationDelivery(ledger,config.home,config.cacheRoot,new LocalTransport(fake.origin));
       library = materialLibrary(config.source);
+      production = productionService({
+        ledger,
+        source: config.source,
+        home: config.home,
+        desktopDir: typeof input.desktopDir === 'string' ? input.desktopDir : null,
+        storyTitle: (storyId: string) => {
+          try { return library.get(storyId).title; } catch { return '其他'; }
+        },
+        videoKey: (channel) => videoKeys.get(channel),
+      });
+      // Submits approved jobs, follows accepted tasks and saves finished videos. Restart-safe:
+      // UNKNOWN jobs are never resent; accepted jobs are only queried.
+      dispatcherTimer = setInterval(() => void production.tick().catch(() => undefined), 3000);
       tools = readBridge(ledger, library, {
         lookup:async projectId=>mediaStarting?(await mediaStarting).call('lookup',{projectId}):null,
         apply:async(scope,command)=>{
           if(!mediaStarting)throw new Error('CANVAS_PAUSE_REQUIRED');
           return (await mediaStarting).call('agentApply',{projectId:scope.projectId,chatId:scope.id,sessionId:scope.sessionId,command});
         },
-      });
+      }, () => production);
       return { ready: true };
     }
     case 'overview': {
@@ -183,7 +207,7 @@ async function execute(method: string, input: any) {
     case 'mediaOpen': case 'mediaInspect': case 'mediaSave': case 'mediaPause': case 'mediaResume': case 'mediaHeartbeat': case 'mediaReceipt': case 'mediaClose': return mediaRequest(method,input);
     case 'createProject': return ledger.call('workspace.createProject', ProjectInput.parse(input));
     case 'newChat': return ledger.call('workspace.newChat', NewChatInput.parse(input));
-    case 'getChat': return ledger.call('workspace.getChat', ChatScope.parse(input));
+    case 'getChat': return withQuotes(await ledger.call('workspace.getChat', ChatScope.parse(input)));
     case 'saveDraft': return ledger.call('workspace.saveDraft', DraftInput.parse(input));
     case 'bindBatch': return ledger.call('workspace.bindBatch', BindBatchInput.parse(input));
     case 'setSecrets': {
@@ -193,8 +217,34 @@ async function execute(method: string, input: any) {
         if (typeof key === 'string' && key) next.set(AiProviderId.parse(provider), key);
       }
       aiKeys = next;
-      return { providers: [...next.keys()] };
+      const nextVideo = new Map<'seedance' | 'wan', string>();
+      for (const [channel, key] of Object.entries((input?.videoKeys ?? {}) as Record<string, unknown>)) {
+        if ((channel === 'seedance' || channel === 'wan') && typeof key === 'string' && key) nextVideo.set(channel, key);
+      }
+      videoKeys = nextVideo;
+      return { providers: [...next.keys()], video: [...nextVideo.keys()] };
     }
+    case 'videoSettings': {
+      const settings = await production.settings();
+      return {
+        settings,
+        models: await production.models(),
+        defaultPrices: DEFAULT_VIDEO_PRICES,
+        priceCheckedAt: VIDEO_PRICE_TABLE_CHECKED_AT,
+        catalog: VIDEO_MODELS,
+        keys: (['seedance', 'wan'] as const).map((channel) => {
+          const key = videoKeys.get(channel);
+          return { channel, stored: Boolean(key), masked: key ? maskKey(key) : null };
+        }),
+      };
+    }
+    case 'saveVideoSettings':
+      return production.saveSettings(input);
+    case 'videoJobs':
+      return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
+    case 'videoTick':
+      await production.tick();
+      return { ok: true };
     case 'aiSettings':
       return { settings: await ledger.call('ai.getSettings'), presets: AI_PRESETS, keys: keyStatus() };
     case 'saveAiSettings': {
@@ -246,10 +296,10 @@ async function execute(method: string, input: any) {
         const releaseTools = tools.bind({ projectId: p.projectId, id: p.id, sessionId: started.sessionId, assistantId: started.assistantId });
         let result;
         try { result = await session.run(p.text); } finally { await releaseTools(); }
-        return await ledger.call('workspace.finishTurn', {
+        return withQuotes(await ledger.call('workspace.finishTurn', {
           projectId: p.projectId, id: p.id, assistantId: started.assistantId,
           text: result.finalResponse || '本次回复已结束，未返回文本。',
-        });
+        }));
       } catch (error) {
         if (turn) await ledger.call('workspace.finishTurn', {
           projectId: p.projectId, id: p.id, assistantId: turn.assistantId,
@@ -347,6 +397,7 @@ async function execute(method: string, input: any) {
       return ledger.call('receipt', { attemptId: a.id, provider: 'fake', accountScope: 'account-demo', region: 'local', providerTaskId: task.taskId });
     }
     case 'shutdown':
+      if (dispatcherTimer) clearInterval(dispatcherTimer);
       if (harnessStarting) await harnessStarting.catch(() => undefined);
       if (harness) await harness.close();
       if (media) await media.close();

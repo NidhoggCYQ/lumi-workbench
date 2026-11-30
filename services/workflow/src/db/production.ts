@@ -1,0 +1,223 @@
+import type Database from 'better-sqlite3';
+import { randomUUID } from 'node:crypto';
+
+type Params = Record<string, any>;
+
+/**
+ * Real video production ledger: quotes shown in the chat, user confirmations, and one job per
+ * confirmed quote item. Runs only inside the exclusive DB worker.
+ *
+ * Job states:
+ *   APPROVED  → SENDING (committed before the HTTP create call)
+ *   SENDING   → ACCEPTED (platform task id known) | REJECTED (platform definitely refused) | UNKNOWN
+ *   ACCEPTED  → RUNNING → SUCCEEDED | FAILED | CANCELLED | EXPIRED
+ *   SUCCEEDED → SAVED (file downloaded, verified and stored)
+ * UNKNOWN is terminal for automation: it may already be charged and is never resent.
+ * On worker start, any SENDING job becomes UNKNOWN (the process died mid-request).
+ */
+export function productionCommands(db: Database.Database) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS video_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      json TEXT NOT NULL,
+      updatedAt INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS video_quotes (
+      id TEXT PRIMARY KEY,
+      projectId TEXT NOT NULL,
+      chatId TEXT NOT NULL,
+      assistantId TEXT NOT NULL,
+      modelId TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      resolution TEXT NOT NULL,
+      itemsJson TEXT NOT NULL,
+      totalFen INTEGER NOT NULL,
+      priceVersion TEXT NOT NULL,
+      status TEXT NOT NULL,
+      createdAt INTEGER NOT NULL,
+      expiresAt INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS video_quotes_by_chat ON video_quotes(chatId, createdAt);
+    CREATE TABLE IF NOT EXISTS video_confirmations (
+      id TEXT PRIMARY KEY,
+      quoteId TEXT NOT NULL REFERENCES video_quotes(id),
+      userMessageId TEXT NOT NULL,
+      userText TEXT NOT NULL,
+      itemNumbers TEXT NOT NULL,
+      amountFen INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      createdAt INTEGER NOT NULL,
+      UNIQUE (quoteId, userMessageId)
+    );
+    CREATE TABLE IF NOT EXISTS video_jobs (
+      id TEXT PRIMARY KEY,
+      quoteId TEXT NOT NULL REFERENCES video_quotes(id),
+      itemNo INTEGER NOT NULL,
+      confirmationId TEXT NOT NULL REFERENCES video_confirmations(id),
+      projectId TEXT NOT NULL,
+      chatId TEXT NOT NULL,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      modelId TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      upstreamModel TEXT NOT NULL,
+      resolution TEXT NOT NULL,
+      ratio TEXT NOT NULL,
+      durationSeconds INTEGER NOT NULL,
+      refsJson TEXT NOT NULL,
+      amountFen INTEGER NOT NULL,
+      state TEXT NOT NULL,
+      taskId TEXT,
+      errorCode TEXT,
+      errorMessage TEXT,
+      videoUrl TEXT,
+      usageJson TEXT,
+      filePath TEXT,
+      sha256 TEXT,
+      bytes INTEGER,
+      groupKey TEXT,
+      sequenceNo INTEGER,
+      createdAt INTEGER NOT NULL,
+      updatedAt INTEGER NOT NULL,
+      nextPollAt INTEGER NOT NULL DEFAULT 0,
+      UNIQUE (quoteId, itemNo)
+    );
+    CREATE INDEX IF NOT EXISTS video_jobs_by_state ON video_jobs(state);
+    CREATE INDEX IF NOT EXISTS video_jobs_by_chat ON video_jobs(chatId, createdAt);
+  `);
+  // A previous process may have died between committing SENDING and recording the outcome.
+  db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(Date.now());
+
+  const job = (id: string) => {
+    const row = db.prepare('SELECT * FROM video_jobs WHERE id = ?').get(id) as Params | undefined;
+    if (!row) throw new Error('VIDEO_JOB_NOT_FOUND');
+    return row;
+  };
+  const quote = (id: string) => {
+    const row = db.prepare('SELECT * FROM video_quotes WHERE id = ?').get(id) as Params | undefined;
+    if (!row) throw new Error('VIDEO_QUOTE_NOT_FOUND');
+    return { ...row, items: JSON.parse(row.itemsJson) } as Params;
+  };
+  const transition = (id: string, from: string[], set: Params) => {
+    const current = job(id);
+    if (!from.includes(current.state)) throw new Error('VIDEO_JOB_STATE_CONFLICT');
+    const fields = Object.keys(set);
+    db.prepare(`UPDATE video_jobs SET ${fields.map((f) => f + ' = ?').join(', ')}, updatedAt = ? WHERE id = ?`).run(
+      ...fields.map((f) => set[f]),
+      Date.now(),
+      id,
+    );
+    return job(id);
+  };
+
+  return function execute(method: string, p: Params): unknown {
+    switch (method) {
+      case 'video.getSettings': {
+        const row = db.prepare('SELECT json FROM video_settings WHERE id = 1').get() as { json: string } | undefined;
+        return row ? JSON.parse(row.json) : {};
+      }
+      case 'video.saveSettings':
+        db.prepare(
+          'INSERT INTO video_settings (id, json, updatedAt) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updatedAt = excluded.updatedAt',
+        ).run(JSON.stringify(p.settings ?? {}), Date.now());
+        return p.settings ?? {};
+
+      case 'video.createQuote': {
+        const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
+        db.prepare(
+          'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt) ' +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)",
+        ).run(id, p.projectId, p.chatId, p.assistantId, p.modelId, p.channel, p.resolution, JSON.stringify(p.items), p.totalFen, p.priceVersion, p.now, p.expiresAt);
+        return quote(id);
+      }
+      case 'video.getQuote':
+        return quote(String(p.quoteId));
+      case 'video.listQuotes':
+        return (db.prepare('SELECT id FROM video_quotes WHERE chatId = ? ORDER BY createdAt').all(p.chatId) as { id: string }[]).map((row) => ({
+          ...quote(row.id),
+          jobs: db.prepare('SELECT * FROM video_jobs WHERE quoteId = ? ORDER BY itemNo').all(row.id),
+          confirmations: db.prepare('SELECT * FROM video_confirmations WHERE quoteId = ? ORDER BY createdAt').all(row.id),
+        }));
+
+      case 'video.confirm':
+        // One transaction: confirmation + one job per selected item. UNIQUE(quoteId, itemNo)
+        // makes a second confirmation of the same item impossible.
+        return db.transaction(() => {
+          const q = quote(String(p.quoteId));
+          if (q.chatId !== p.chatId || q.projectId !== p.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
+          if (q.expiresAt <= p.now) throw new Error('VIDEO_QUOTE_EXPIRED');
+          const numbers: number[] = p.itemNumbers;
+          const taken = db.prepare(`SELECT itemNo FROM video_jobs WHERE quoteId = ? AND itemNo IN (${numbers.map(() => '?').join(',')})`).all(q.id, ...numbers) as { itemNo: number }[];
+          if (taken.length) throw new Error('VIDEO_ITEM_ALREADY_CONFIRMED');
+          const items = numbers.map((n) => {
+            const item = q.items.find((it: Params) => it.no === n);
+            if (!item) throw new Error('VIDEO_QUOTE_ITEM_NOT_FOUND');
+            return item;
+          });
+          const amountFen = items.reduce((sum: number, it: Params) => sum + it.amountFen, 0);
+          if (amountFen !== p.expectedAmountFen) throw new Error('VIDEO_CONFIRM_AMOUNT_MISMATCH');
+          const confirmationId = randomUUID();
+          db.prepare(
+            'INSERT INTO video_confirmations (id, quoteId, userMessageId, userText, itemNumbers, amountFen, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          ).run(confirmationId, q.id, p.userMessageId, p.userText, JSON.stringify(numbers), amountFen, p.source, p.now);
+          const insert = db.prepare(
+            'INSERT INTO video_jobs (id, quoteId, itemNo, confirmationId, projectId, chatId, title, category, prompt, modelId, channel, upstreamModel, resolution, ratio, durationSeconds, refsJson, amountFen, state, createdAt, updatedAt) ' +
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?, ?)",
+          );
+          for (const it of items) {
+            insert.run(randomUUID(), q.id, it.no, confirmationId, q.projectId, q.chatId, it.title, it.category, it.prompt, q.modelId, q.channel, p.upstreamModel, q.resolution, it.ratio, it.durationSeconds, JSON.stringify(it.refs), it.amountFen, p.now, p.now);
+          }
+          const remaining = db.prepare('SELECT COUNT(*) AS n FROM video_jobs WHERE quoteId = ?').get(q.id) as { n: number };
+          if (remaining.n === q.items.length) db.prepare("UPDATE video_quotes SET status = 'CONFIRMED' WHERE id = ?").run(q.id);
+          return {
+            confirmationId,
+            amountFen,
+            jobs: db.prepare('SELECT * FROM video_jobs WHERE confirmationId = ? ORDER BY itemNo').all(confirmationId),
+          };
+        }).immediate();
+
+      case 'video.jobsByState':
+        return db.prepare(`SELECT * FROM video_jobs WHERE state IN (${(p.states as string[]).map(() => '?').join(',')}) ORDER BY createdAt`).all(...p.states);
+      case 'video.listJobs':
+        return db.prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500').all(p.projectId ?? null, p.projectId ?? null);
+      case 'video.getJob':
+        return job(String(p.jobId));
+
+      case 'video.markSending':
+        return transition(p.jobId, ['APPROVED'], { state: 'SENDING' });
+      case 'video.markAccepted':
+        return transition(p.jobId, ['SENDING'], { state: 'ACCEPTED', taskId: p.taskId, nextPollAt: Number(p.nextPollAt ?? Date.now() + 15000) });
+      case 'video.markRejected':
+        return transition(p.jobId, ['SENDING'], { state: 'REJECTED', errorCode: p.code, errorMessage: p.message });
+      case 'video.markUnknown':
+        return transition(p.jobId, ['SENDING'], { state: 'UNKNOWN', errorCode: p.code });
+      case 'video.observe': {
+        // Query result for an accepted task. Terminal states are never overwritten by later polls.
+        const current = job(p.jobId);
+        if (!['ACCEPTED', 'RUNNING'].includes(current.state)) return current;
+        const next = { queued: 'ACCEPTED', running: 'RUNNING', succeeded: 'SUCCEEDED', failed: 'FAILED', cancelled: 'CANCELLED', expired: 'EXPIRED' }[p.status.state as string];
+        const set: Params = { nextPollAt: Date.now() + Number(p.pollDelayMs ?? 15000) };
+        if (next) set.state = next;
+        if (next === 'SUCCEEDED') set.nextPollAt = 0; // download right away
+        if (p.status.videoUrl) set.videoUrl = p.status.videoUrl;
+        if (p.status.usage) set.usageJson = JSON.stringify(p.status.usage);
+        if (p.status.errorCode || p.status.errorMessage) {
+          set.errorCode = p.status.errorCode ?? null;
+          set.errorMessage = p.status.errorMessage ?? null;
+        }
+        return transition(p.jobId, ['ACCEPTED', 'RUNNING'], set);
+      }
+      case 'video.nextSequence': {
+        const row = db.prepare('SELECT MAX(sequenceNo) AS n FROM video_jobs WHERE groupKey = ?').get(p.groupKey) as { n: number | null };
+        return Math.max(row.n ?? 0, Number(p.minimum ?? 0)) + 1;
+      }
+      case 'video.markSaved':
+        return transition(p.jobId, ['SUCCEEDED'], { state: 'SAVED', filePath: p.filePath, sha256: p.sha256, bytes: p.bytes, groupKey: p.groupKey, sequenceNo: p.sequenceNo });
+      case 'video.markSaveError':
+        return transition(p.jobId, ['SUCCEEDED'], { errorCode: p.code, errorMessage: p.message, nextPollAt: Date.now() + 60_000 });
+      default:
+        throw new Error('VIDEO_COMMAND_UNKNOWN');
+    }
+  };
+}

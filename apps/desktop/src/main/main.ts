@@ -16,6 +16,8 @@ function call(method:string,params:unknown={}):Promise<any>{return new Promise((
 // The renderer can set or remove a key but never read it back; the decrypted keys are pushed
 // to the workflow service, which is the only process that calls model providers.
 const AI_PROVIDERS = ['deepseek', 'qwen', 'kimi', 'glm', 'claude', 'gpt', 'gemini', 'custom'];
+const VIDEO_CHANNELS = ['seedance', 'wan'];
+const STORE_IDS = [...AI_PROVIDERS, ...VIDEO_CHANNELS.map((c) => 'video:' + c)];
 const keyFile = path.join(profile, 'secrets', 'ai-keys.json');
 
 function readKeyStore(): Record<string, string> {
@@ -23,7 +25,7 @@ function readKeyStore(): Record<string, string> {
   const stored = JSON.parse(readFileSync(keyFile, 'utf8')) as Record<string, string>;
   const keys: Record<string, string> = {};
   for (const [provider, cipher] of Object.entries(stored)) {
-    if (!AI_PROVIDERS.includes(provider)) continue;
+    if (!STORE_IDS.includes(provider)) continue;
     try {
       keys[provider] = safeStorage.decryptString(Buffer.from(cipher, 'base64'));
     } catch {
@@ -45,7 +47,27 @@ function writeKeyStore(keys: Record<string, string>): void {
 }
 
 async function pushKeys(): Promise<void> {
-  await call('setSecrets', { aiKeys: safeStorage.isEncryptionAvailable() ? readKeyStore() : {} });
+  const all = safeStorage.isEncryptionAvailable() ? readKeyStore() : {};
+  const aiKeys: Record<string, string> = {}, videoKeys: Record<string, string> = {};
+  for (const [id, key] of Object.entries(all)) {
+    if (id.startsWith('video:')) videoKeys[id.slice(6)] = key;
+    else aiKeys[id] = key;
+  }
+  await call('setSecrets', { aiKeys, videoKeys });
+}
+
+async function setVideoKey(input: any): Promise<unknown> {
+  const channel = String(input?.channel ?? '');
+  const key = typeof input?.key === 'string' ? input.key.trim() : '';
+  if (!VIDEO_CHANNELS.includes(channel)) throw new Error('VIDEO_CHANNEL_UNKNOWN');
+  if (key.length > 400 || /\s/.test(key)) throw new Error('AI_KEY_FORMAT_INVALID');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('SECURE_STORAGE_UNAVAILABLE');
+  const keys = readKeyStore();
+  if (key) keys['video:' + channel] = key;
+  else delete keys['video:' + channel];
+  writeKeyStore(keys);
+  await pushKeys();
+  return (await call('videoSettings')).keys;
 }
 
 async function setAiKey(input: any): Promise<unknown> {
@@ -74,17 +96,19 @@ async function start(){
  worker.stdout?.resume();worker.stderr?.resume();
  worker.on('message',(m:any)=>{const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.error?p.reject(new Error(m.error)):p.resolve(m.result);});
  worker.on('exit',()=>{for(const p of pending.values())p.reject(new Error('WORKFLOW_PROCESS_EXITED'));pending.clear();});
- await call('init',{home:path.join(profile,'workflow'),source,cacheRoot:cfg.cacheRoot,approvalKey});
+ // Desktop location comes from Windows (Known Folder), never a hard-coded drive or USERPROFILE\Desktop.
+ await call('init',{home:path.join(profile,'workflow'),source,cacheRoot:cfg.cacheRoot,approvalKey,desktopDir:app.getPath('desktop')});
  await pushKeys();
  win=new BrowserWindow({width:1440,height:900,minWidth:760,minHeight:620,show:false,title:'噜咪工作台 · M0 开发验证',backgroundColor:'#f7f7fa',autoHideMenuBar:true,webPreferences:{preload:path.join(build,'preload.cjs'),offscreen:process.env.LUMI_BACKGROUND_TEST==='1',backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  const indexURL=pathToFileURL(path.join(build,'renderer/index.html')).href;
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(url!==indexURL)e.preventDefault();});
- const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage']);let approvalBusy=false;
+ const methods=new Set(['mediaOpen','mediaInspect','mediaSave','mediaPause','mediaResume','mediaHeartbeat','mediaReceipt','mediaClose','overview','createProject','newChat','getChat','saveDraft','bindBatch','chat','materials','material','inspectBatch','confirmProductionPlan','renewSimulationQuote','demoDraft','approveDemo','reconcileDemo','receiveSimulationResult','previewSimulationResult','reviewSimulationResult','archiveSimulationResult','paths','aiSettings','saveAiSettings','setAiKey','aiTest','aiUsage','videoSettings','saveVideoSettings','setVideoKey','videoJobs']);let approvalBusy=false;
  ipcMain.handle('lumi:command',async(event,method:string,p:any)=>{
   if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==indexURL)throw new Error('UNTRUSTED_IPC_ORIGIN');
   if(!methods.has(method)||Buffer.byteLength(JSON.stringify(p),'utf8')>(method==='mediaSave'?2*1024*1024:16000))throw new Error('IPC_COMMAND_INVALID');
   if(method==='paths')return {source,cache:cfg.cacheRoot,profile,production:false};
   if(method==='setAiKey')return setAiKey(p);
+  if(method==='setVideoKey')return setVideoKey(p);
   if(method==='saveAiSettings'){
    const result=await call('saveAiSettings',p);
    if(result.keysCleared?.length){const keys=readKeyStore();for(const provider of result.keysCleared)delete keys[provider];writeKeyStore(keys);await pushKeys();}

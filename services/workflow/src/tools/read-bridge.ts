@@ -5,8 +5,9 @@ import { randomUUID } from 'node:crypto';
 import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
+import { QuoteArgs, ConfirmArgs, StatusArgs, type ProductionService } from '../production/service.js';
 
-const names = ['lumi_project_read', 'lumi_context_read', 'lumi_assets_search', 'lumi_batch_query','lumi_media_command','lumi_story_draft'] as const;
+const names = ['lumi_project_read', 'lumi_context_read', 'lumi_assets_search', 'lumi_batch_query','lumi_media_command','lumi_story_draft','lumi_video_models','lumi_quote_create','lumi_quote_confirm','lumi_video_status'] as const;
 const Request = z.strictObject({ sessionId: WorkspaceId, callId: z.string().min(1).max(200), tool: z.enum(names), args: z.unknown() });
 const argumentsByTool = {
   lumi_media_command: MediaAgentCommand,
@@ -15,13 +16,17 @@ const argumentsByTool = {
   lumi_context_read: z.strictObject({ storyId: WorkspaceId, expectedSha256: z.string().regex(/^[0-9a-f]{64}$/).optional() }),
   lumi_assets_search: z.strictObject({ roleId: z.enum(['guga','muscle-dog']).optional() }),
   lumi_batch_query: z.strictObject({ batchId: WorkspaceId.optional(), before: z.number().int().positive().safe().optional(), limit: z.number().int().min(1).max(100).optional() }),
+  lumi_video_models: z.strictObject({}),
+  lumi_quote_create: QuoteArgs,
+  lumi_quote_confirm: ConfirmArgs,
+  lumi_video_status: StatusArgs,
 };
 export type ActiveToolScope = { projectId: string; id: string; assistantId: string; sessionId: string };
 export type MediaToolAccess = {
   lookup:(projectId:string)=>Promise<unknown>;
   apply:(scope:Readonly<ActiveToolScope>,command:unknown)=>Promise<unknown>;
 };
-export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLibrary>, media?:MediaToolAccess) {
+export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLibrary>, media?:MediaToolAccess, production?: () => ProductionService) {
   const active = new Map<string, Readonly<ActiveToolScope>>();
   const latest = new Map<string, Promise<unknown>>();
   function bind(scope: ActiveToolScope) {
@@ -70,6 +75,22 @@ export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLi
         data = await ledger.call<ProductionPlan>('workspace.saveProductionPlan',{...scope,plan,sources});
         sourceSha256 = sources[0]!.sha256;
         label = '已保存制作方案，等待确认';
+      } else if (request.tool === 'lumi_video_models') {
+        if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
+        data = { models: await production().models() };
+        label = '已读取可用视频模型与价目表';
+      } else if (request.tool === 'lumi_quote_create') {
+        if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
+        data = await production().quote(scope, validated.data);
+        label = '已生成报价，等待用户在对话里确认';
+      } else if (request.tool === 'lumi_quote_confirm') {
+        if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
+        data = await production().confirm(scope, chat as { messages: { id: string; role: string; text: string }[] }, validated.data);
+        label = '用户已在对话里确认，开始提交生成';
+      } else if (request.tool === 'lumi_video_status') {
+        if (!production) throw new Error('VIDEO_TOOLS_NOT_AVAILABLE');
+        data = { quotes: await production().status(scope, validated.data) };
+        label = '已查询生成进度';
       } else if(request.tool === 'lumi_media_command') {
         if(!media)throw new Error('MEDIA_TOOL_NOT_AVAILABLE');
         data=await media.apply(scope,validated.data);
@@ -88,11 +109,11 @@ export function readBridge(ledger: Ledger, library: ReturnType<typeof materialLi
         }
       }
       const trace = await ledger.call('workspace.toolFinish', { ...scope, traceId, status: 'SUCCEEDED', label, sourceSha256, code: null });
-      return { ok: true, data, receipt: { traceId, tool: request.tool, projectId: scope.projectId, chatId: scope.id, completedAt: trace.completedAt, sourceSha256 }, authority: request.tool==='lumi_media_command'?'LOCAL_MEDIA_WRITE_NO_GENERATION':request.tool==='lumi_story_draft'?'DRAFT_ONLY_NO_APPROVAL':'READ_ONLY_REFERENCE_DATA' };
+      return { ok: true, data, receipt: { traceId, tool: request.tool, projectId: scope.projectId, chatId: scope.id, completedAt: trace.completedAt, sourceSha256 }, authority: request.tool==='lumi_media_command'?'LOCAL_MEDIA_WRITE_NO_GENERATION':request.tool==='lumi_story_draft'?'DRAFT_ONLY_NO_APPROVAL':request.tool==='lumi_quote_create'?'QUOTE_ONLY_AWAITING_USER_CONFIRMATION':request.tool==='lumi_quote_confirm'?'USER_CONFIRMED_IN_CHAT':'READ_ONLY_REFERENCE_DATA' };
     } catch (error) {
       const raw = error instanceof Error ? error.message : '';
       const code = /^[A-Z][A-Z0-9_]{2,80}$/.test(raw) ? raw : 'TOOL_READ_FAILED';
-      await ledger.call('workspace.toolFinish', { ...scope, traceId, status: 'FAILED', label: request.tool==='lumi_media_command'?'画布修改未完成':request.tool==='lumi_story_draft'?'制作方案保存未完成':'读取未完成', sourceSha256: null, code });
+      await ledger.call('workspace.toolFinish', { ...scope, traceId, status: 'FAILED', label: request.tool==='lumi_media_command'?'画布修改未完成':request.tool==='lumi_story_draft'?'制作方案保存未完成':request.tool==='lumi_quote_create'?'报价未完成':request.tool==='lumi_quote_confirm'?'确认未通过，未提交生成':'读取未完成', sourceSha256: null, code });
       throw new Error(code);
     }
   }

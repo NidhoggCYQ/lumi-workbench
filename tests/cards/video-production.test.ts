@@ -1,0 +1,169 @@
+import { expect, test } from 'vitest';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fixture } from '../helpers.js';
+import { startWorkflow } from '../workflow-process.js';
+import { ScriptedModel, type Script } from '../fakes/scripted-model.js';
+import { FakeVideoPlatforms } from '../fakes/video-platforms.js';
+
+const video = readFileSync(path.join(process.cwd(), 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
+const PROMPT = '15秒，竖屏9:16，第一人称一镜到底。咕嘎和筋肉狗嫌小扫帚太慢，筋肉狗开来清扫车把满院落叶扫干净。';
+
+/** Plays the AI: quotes on request, calls confirm whenever asked about the quote (even when it should not). */
+const script: Script = ({ lastUser, toolResults, history }) => {
+  if (toolResults.length) return { text: '工具结果：' + toolResults.at(-1)!.slice(0, 200) };
+  if (/报价/.test(lastUser) && !/看起来/.test(lastUser)) {
+    return {
+      tool: {
+        name: 'lumi_quote_create',
+        args: {
+          modelId: 'wan-3.0',
+          resolution: '480p',
+          items: [
+            { title: '满院落叶清扫', storyId: 'tool-replace', prompt: PROMPT, durationSeconds: 15, aspectRatio: '9:16', roles: ['guga', 'muscle-dog'] },
+            { title: '屋顶积叶', storyId: 'tool-replace', prompt: PROMPT, durationSeconds: 15, aspectRatio: '9:16', roles: ['guga', 'muscle-dog'] },
+          ],
+        },
+      },
+    };
+  }
+  const quoteId = [...history.matchAll(/"quoteId":"(Q-[0-9A-F]+)"/g)].at(-1)?.[1] ?? 'Q-NONE';
+  const itemNumbers = /第二条/.test(lastUser) ? [2] : /第一条|第1条|先生成第/.test(lastUser) ? [1] : undefined;
+  return { tool: { name: 'lumi_quote_confirm', args: itemNumbers ? { quoteId, itemNumbers } : { quoteId } } };
+};
+
+async function setup() {
+  const f = fixture();
+  const modelKey = 'sk-' + randomUUID(), videoKey = 'wan-' + randomUUID();
+  const model = await new ScriptedModel(modelKey, script).start();
+  const platforms = await new FakeVideoPlatforms(videoKey, video).start();
+  const approvalKey = randomBytes(32).toString('hex');
+  const configure = async (workflow: Awaited<ReturnType<typeof startWorkflow>>) => {
+    await workflow.call('saveAiSettings', { activeProvider: 'custom', providers: { custom: { baseUrl: model.origin + '/v1', model: 'scripted' } } });
+    await workflow.call('setSecrets', { aiKeys: { custom: modelKey }, videoKeys: { wan: videoKey } });
+    await workflow.call('saveVideoSettings', { wan: { baseUrl: platforms.origin + '/wan/api/v1' }, videoRoot: path.join(f.dir, 'videos'), pollIntervalMs: 0 });
+  };
+  const workflow = await startWorkflow(f.dir, approvalKey);
+  await configure(workflow);
+  const project = (await workflow.call('overview')).projects[0];
+  const chat = await workflow.call('newChat', { projectId: project.id });
+  const say = (text: string) => workflow.call('chat', { projectId: project.id, id: chat.id, text });
+  return { f, model, platforms, workflow, project, chat, say, approvalKey, configure };
+}
+
+async function drain(workflow: { call: (m: string, p?: unknown) => Promise<any> }, until: (jobs: any[]) => boolean) {
+  let jobs: any[] = [];
+  for (let i = 0; i < 40; i++) {
+    await workflow.call('videoTick');
+    jobs = await workflow.call('videoJobs');
+    if (until(jobs)) return jobs;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('JOBS_DID_NOT_SETTLE ' + JSON.stringify(jobs.map((j) => [j.itemNo, j.state, j.errorCode])));
+}
+
+test('quote in chat → only the user\'s real reply confirms → one submission per item → download into the folder rules', async () => {
+  const { f, model, platforms, workflow, say } = await setup();
+  try {
+    // 1. Quote. Nothing is submitted.
+    let chat = await say('按工具替换做两条，用 Wan 3.0，480P，帮我报价');
+    expect(chat.videoQuotes).toHaveLength(1);
+    const quote = chat.videoQuotes[0];
+    expect(quote).toMatchObject({ modelId: 'wan-3.0', resolution: '480p', totalFen: 900, status: 'OPEN' });
+    expect(quote.items.map((i: any) => i.amountFen)).toEqual([450, 450]);
+    expect(platforms.creates).toHaveLength(0);
+
+    // 2. The AI tries to confirm although the user only asked a question → refused.
+    chat = await say('这个报价看起来怎么样？');
+    expect(chat.messages.at(-1).text).toContain('VIDEO_CONFIRM_NOT_EXPLICIT');
+    // 3. The user names a different amount → refused.
+    chat = await say('费用9.99元我确认，开始生成');
+    expect(chat.messages.at(-1).text).toContain('VIDEO_CONFIRM_AMOUNT_MISMATCH');
+    // 4. Negation wins even with a confirm word in the sentence.
+    chat = await say('先不要生成，我确认一下剧情');
+    expect(chat.messages.at(-1).text).toContain('VIDEO_CONFIRM_NOT_EXPLICIT');
+    expect((await workflow.call('videoJobs'))).toHaveLength(0);
+    await workflow.call('videoTick');
+    expect(platforms.creates).toHaveLength(0);
+
+    // 5. Real confirmation for the first item only.
+    chat = await say('先生成第一条，4.50元我确认');
+    expect(chat.messages.at(-1).text).toContain('"confirmed":true');
+    const confirmed = chat.videoQuotes[0];
+    expect(confirmed.confirmations).toHaveLength(1);
+    expect(confirmed.confirmations[0]).toMatchObject({ userText: '先生成第一条，4.50元我确认', amountFen: 450, source: 'built-in-chat' });
+    expect(confirmed.status).toBe('OPEN'); // item 2 still awaits confirmation
+
+    const jobs = await drain(workflow, (all) => all.every((j) => j.state === 'SAVED'));
+    expect(jobs).toHaveLength(1);
+    expect(platforms.creates).toHaveLength(1);
+    const sent = platforms.creates[0]!.body;
+    expect(sent.model).toBe('wan3.0-video');
+    expect(sent.input.prompt).toBe(PROMPT);
+    expect(sent.parameters).toMatchObject({ resolution: '480P', ratio: '9:16', duration: 15, prompt_extend: false });
+    expect(sent.input.media).toHaveLength(2);
+    expect(sent.input.media[0].url.startsWith('data:image/jpeg;base64,')).toBe(true);
+    expect(sent.input.media[1].url.startsWith('data:image/png;base64,')).toBe(true);
+
+    // Saved per the storage rules: <M月D日>-Wan3.0\<剧情类别>\<序号>-<视频名>-v1.mp4 with 原片/废片 folders.
+    const created = new Date(jobs[0].createdAt);
+    const folder = path.join(f.dir, 'videos', `${created.getMonth() + 1}月${created.getDate()}日-Wan3.0`, '工具替换');
+    expect(jobs[0].filePath).toBe(path.join(folder, '1-满院落叶清扫-v1.mp4'));
+    expect(existsSync(path.join(folder, '原片'))).toBe(true);
+    expect(existsSync(path.join(folder, '废片'))).toBe(true);
+    expect(jobs[0].sha256).toBe(createHash('sha256').update(video).digest('hex'));
+    expect(readFileSync(jobs[0].filePath).equals(video)).toBe(true);
+
+    // 6. Confirming the same item again cannot create a second job.
+    chat = await say('先生成第一条，4.50元我确认，开始生成');
+    expect(chat.messages.at(-1).text).toContain('VIDEO_ITEM_ALREADY_CONFIRMED');
+    // 7. The second item, confirmed later, gets the next sequence number in the same group.
+    chat = await say('第二条也可以，开始生成');
+    const all = await drain(workflow, (list) => list.length === 2 && list.every((j) => j.state === 'SAVED'));
+    expect(all.map((j: any) => path.basename(j.filePath)).sort()).toEqual(['1-满院落叶清扫-v1.mp4', '2-屋顶积叶-v1.mp4']);
+    expect(platforms.creates).toHaveLength(2);
+    expect(chat.videoQuotes[0].status).toBe('CONFIRMED');
+    expect(model.calls).toBeGreaterThan(0);
+  } finally {
+    await workflow.close();
+    await platforms.close();
+    await model.close();
+  }
+});
+
+test('lost reply stays UNKNOWN across restart and is never resent; a definite 401 is recorded as rejected', async () => {
+  const { f, model, platforms, workflow: first, say, approvalKey, configure } = await setup();
+  let workflow = first;
+  try {
+    await say('按工具替换做两条，帮我报价');
+    platforms.mode = 'drop';
+    await say('先生成第一条，确认');
+    let jobs = await drain(workflow, (list) => list.length === 1 && list[0].state === 'UNKNOWN');
+    expect(platforms.tasks.size).toBe(1); // the platform DID create it — so it may be charged
+    platforms.mode = 'ok';
+
+    await workflow.close();
+    workflow = await startWorkflow(f.dir, approvalKey);
+    await configure(workflow);
+    for (let i = 0; i < 5; i++) await workflow.call('videoTick');
+    jobs = await workflow.call('videoJobs');
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].state).toBe('UNKNOWN');
+    expect(platforms.creates).toHaveLength(1);
+
+    // Rejection: the platform refuses with 401 → not created, not charged.
+    platforms.mode = 'reject401';
+    const project = (await workflow.call('overview')).projects[0];
+    const chats = (await workflow.call('overview')).chats.filter((c: any) => c.projectId === project.id);
+    await workflow.call('chat', { projectId: project.id, id: chats[0].id, text: '第二条可以，开始生成' });
+    jobs = await drain(workflow, (list) => list.length === 2 && list.some((j) => j.state === 'REJECTED'));
+    expect(jobs.find((j: any) => j.state === 'REJECTED')).toMatchObject({ errorCode: 'InvalidApiKey' });
+    expect(platforms.tasks.size).toBe(1);
+  } finally {
+    platforms.mode = 'ok';
+    await workflow.close();
+    await platforms.close();
+    await model.close();
+  }
+});
