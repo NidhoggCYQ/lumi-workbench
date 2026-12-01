@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -5,9 +6,13 @@ import { cacheRoot, evidenceRoot, root } from './paths.mjs';
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const appId = 'com.lumi.workbench.v1';
-const mode = process.argv[2];
+const [mode, option, base] = process.argv.slice(2);
 const candidate = mode === '--candidate' || mode === '--stage-only';
-if (process.argv.length > (mode ? 3 : 2) || (mode && !candidate)) throw new Error('RELEASE_MODE_INVALID');
+const incremental = mode === '--candidate' && option === '--update-from' && Boolean(base);
+if (process.argv.length > (incremental ? 5 : mode ? 3 : 2) || (mode && !candidate)) throw new Error('RELEASE_MODE_INVALID');
+if (incremental && !existsSync(path.join(path.resolve(base), 'resources/lumi/package.json'))) {
+  throw new Error('An unpacked base version is required for the incremental update.');
+}
 
 const lock = read(path.join(root, 'build', 'compatibility-lock.json'));
 const inventory = read(path.join(root, 'build', 'dependency-inventory.json'));
@@ -44,10 +49,11 @@ console.log('Runtime dependency inventory:', inventoryFile);
 if (mode !== '--stage-only') {
   const { Arch, Platform, build } = await import('electron-builder');
   const electronVersion = lock.dependencies.electron;
-  const out = path.join(staging, 'nsis');
+  const target = incremental ? 'dir' : 'nsis';
+  const out = path.join(staging, target);
   await build({
     projectDir: dir,
-    targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64),
+    targets: Platform.WINDOWS.createTarget([target], Arch.x64),
     publish: 'never',
     config: {
       appId,
@@ -63,7 +69,7 @@ if (mode !== '--stage-only') {
         // stageRelease already allowlists the runtime. Copy it without electron-builder's node_modules filter.
         cpSync(runtime, path.join(appOutDir, 'resources', 'lumi'), { recursive: true });
       },
-      win: { target: ['nsis'], icon: path.join(root, 'resources/branding/lumi-app.ico') },
+      win: { target: [target], icon: path.join(root, 'resources/branding/lumi-app.ico') },
       nsis: {
         oneClick: false,
         perMachine: false,
@@ -74,5 +80,16 @@ if (mode !== '--stage-only') {
       ...(validFeed ? { publish: [{ provider: 'github', owner: config.owner, repo: config.repo, channel: config.channel }] } : {}),
     },
   });
-  console.log('Windows installer artifacts:', out);
+  if (incremental) {
+    const { version } = read(path.join(dir, 'package.json'));
+    const patch = path.join(staging, 'Lumi-Workbench-' + version + '-incremental-x64.exe');
+    const result = spawnSync(
+      process.execPath,
+      [path.join(root, 'scripts/build-windows-update.mjs'), path.resolve(base), path.join(out, 'win-unpacked'), patch],
+      { stdio: 'inherit', windowsHide: true },
+    );
+    if (result.status !== 0) throw result.error ?? new Error('Incremental package failed');
+  } else {
+    console.log('Windows installer artifacts:', out);
+  }
 }
