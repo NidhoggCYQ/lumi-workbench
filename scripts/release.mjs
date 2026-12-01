@@ -64,7 +64,13 @@ if (mode !== '--stage-only') {
         cpSync(runtime, path.join(appOutDir, 'resources', 'lumi'), { recursive: true });
       },
       win: { target: ['nsis'], icon: path.join(root, 'resources/branding/lumi-app.ico') },
-      nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
+      nsis: {
+        oneClick: false,
+        perMachine: false,
+        allowToChangeInstallationDirectory: true,
+        createDesktopShortcut: 'always',
+        deleteAppDataOnUninstall: false,
+      },
       ...(validFeed ? { publish: [{ provider: 'github', owner: config.owner, repo: config.repo, channel: config.channel }] } : {}),
     },
   });

@@ -1,6 +1,6 @@
 {
   "name": "lumi-workbench",
-  "version": "1.0.0-m0.1",
+  "version": "1.0.0-m0.2",
   "private": true,
   "type": "module",
   "description": "噜咪工作台 DSH + BeatDesign M0 integration laboratory",
