@@ -322,6 +322,7 @@ async function start() {
     'videoReview',
     'dailyRows',
     'dailyEdit',
+    'dailyDeleteDrafts',
     'dailySync',
     'analysisOpen',
     'analysisSheet',

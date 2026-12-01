@@ -38,6 +38,7 @@ export type VideoQuote = {
   items: { no: number; title: string; durationSeconds: number; amountFen: number; basis: string; ratio: string }[];
   jobs: VideoJob[];
   confirmations: { userText: string; amountFen: number; createdAt: number }[];
+  closedItems?: { itemNo: number; replacementQuoteId: string | null }[];
 };
 
 export const yuan = (fen: number) => '¥' + (fen / 100).toFixed(2);
@@ -80,6 +81,9 @@ const fileName = (file: string) => file.split(/[\\/]/).at(-1) ?? file;
 
 export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
   const jobByItem = new Map(quote.jobs.map((job) => [job.itemNo, job]));
+  const closed = new Map(quote.closedItems?.map((item) => [item.itemNo, item]));
+  const items = quote.items.filter((item) => closed.get(item.no)?.replacementQuoteId !== null);
+  if (!items.length) return null;
   return (
     <article className="card video-quote" aria-label="报价">
       <header className="vq-hd">
@@ -91,8 +95,9 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
         <span className="vq-id mono">{quote.id}</span>
       </header>
       <ol className="vq-items">
-        {quote.items.map((item) => {
+        {items.map((item) => {
           const job = jobByItem.get(item.no);
+          const revision = closed.get(item.no);
           return (
             <li key={item.no}>
               <span className="num">{item.no}</span>
@@ -113,14 +118,16 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
                   <small className="vq-error">{job.errorMessage}</small>
                 )}
               </span>
-              {job ? <JobStatus state={job.state} /> : null}
+              {job ? <JobStatus state={job.state} /> : revision && <span className="status idle">已换新报价</span>}
               <span className="vq-amount mono">{yuan(item.amountFen)}</span>
             </li>
           );
         })}
       </ol>
       <div className="vq-total">
-        <span>合计 {quote.items.length} 条</span>
+        <span>
+          {closed.size ? '原报价合计' : '合计'} {quote.items.length} 条
+        </span>
         <b>{yuan(quote.totalFen)}</b>
       </div>
       <footer className="vq-foot">
@@ -131,7 +138,11 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
           </span>
         )}
         <span className="muted">
-          {quote.status === 'CONFIRMED' ? '全部条目已确认' : '在对话中确认本报价后开始生成'}
+          {quote.status === 'CLOSED'
+            ? '这份报价已结束'
+            : quote.status === 'CONFIRMED'
+              ? '全部条目已确认'
+              : '在对话中确认本报价的有效条目后开始生成'}
           {' · 按官方价目表计算，生成后按平台实际用量对账'}
         </span>
       </footer>
@@ -143,8 +154,8 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
 export function quickReplies(quotes: VideoQuote[]): string[] {
   const open = quotes.at(-1);
   if (open?.status !== 'OPEN') return [];
-  const confirmed = new Set(open.jobs.map((job) => job.itemNo));
-  const remaining = open.items.filter((item) => !confirmed.has(item.no));
+  const unavailable = new Set([...open.jobs.map(({ itemNo }) => itemNo), ...(open.closedItems ?? []).map(({ itemNo }) => itemNo)]);
+  const remaining = open.items.filter((item) => !unavailable.has(item.no));
   if (!remaining.length) return [];
   const sum = remaining.reduce((total, item) => total + item.amountFen, 0);
   const replies = [open.canvasNodeId ? `确认画布报价 ${open.id}，${yuan(sum)}，开始生成` : `确认 ${yuan(sum)}，开始生成（${open.id}）`];

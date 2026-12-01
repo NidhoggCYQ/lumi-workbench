@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-import type { DailyProgress } from '../../../../packages/contracts/src/daily.js';
+import type { DailyKey, DailyProgress } from '../../../../packages/contracts/src/daily.js';
 import { GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 
 type Params = Record<string, any>;
@@ -136,13 +136,31 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
     if (!row) throw new Error('VIDEO_JOB_NOT_FOUND');
     return row;
   };
+  type ClosedDraft = { itemNo: number; replacementQuoteId: string | null; replacementItemNo: number | null };
+  const draftClosures = (quoteId: string) =>
+    db
+      .prepare('SELECT itemNo,replacementQuoteId,replacementItemNo FROM video_quote_closed_drafts WHERE quoteId=?')
+      .all(quoteId) as ClosedDraft[];
+  const jobNumbers = (quoteId: string) => db.prepare('SELECT itemNo FROM video_jobs WHERE quoteId=?').pluck().all(quoteId) as number[];
   const quote = (id: string) => {
     const row = db.prepare('SELECT * FROM video_quotes WHERE id = ?').get(id) as Params | undefined;
     if (!row) throw new Error('VIDEO_QUOTE_NOT_FOUND');
     const { expiresAt: _legacyExpiry, ...fields } = row;
-    return { ...fields, items: JSON.parse(row.itemsJson) } as Params;
+    const items = JSON.parse(row.itemsJson) as Params[];
+    const closedItems = draftClosures(id);
+    const unavailable = new Set([...jobNumbers(id), ...closedItems.map(({ itemNo }) => itemNo)]);
+    const pendingItemNumbers = items.map(({ no }) => no as number).filter((no) => !unavailable.has(no));
+    return { ...fields, items, closedItems, pendingItemNumbers } as Params;
   };
   db.exec(`
+    CREATE TABLE IF NOT EXISTS video_quote_closed_drafts (
+      quoteId TEXT NOT NULL REFERENCES video_quotes(id),
+      itemNo INTEGER NOT NULL,
+      closedAt INTEGER NOT NULL,
+      replacementQuoteId TEXT REFERENCES video_quotes(id),
+      replacementItemNo INTEGER,
+      PRIMARY KEY (quoteId, itemNo)
+    );
     CREATE TABLE IF NOT EXISTS video_daily_controls (
       quoteId TEXT NOT NULL REFERENCES video_quotes(id),
       itemNo INTEGER NOT NULL,
@@ -162,10 +180,39 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   const controls = (quoteId: string, itemNo: number) =>
     db.prepare('SELECT title,progress,account,revision FROM video_daily_controls WHERE quoteId=? AND itemNo=?').get(quoteId, itemNo) as
       Controls | undefined;
+  function refreshQuoteStatus(quoteId: string) {
+    const q = quote(quoteId);
+    const status = q.pendingItemNumbers.length ? 'OPEN' : q.closedItems.length ? 'CLOSED' : 'CONFIRMED';
+    db.prepare('UPDATE video_quotes SET status=? WHERE id=?').run(status, quoteId);
+  }
+  function closeDraft(row: DailyKey, now: number, replacement?: DailyKey) {
+    db.prepare('INSERT INTO video_quote_closed_drafts VALUES(?,?,?,?,?)').run(
+      row.quoteId,
+      row.itemNo,
+      now,
+      replacement?.quoteId ?? null,
+      replacement?.itemNo ?? null,
+    );
+  }
+  function pendingDrafts(projectId: string, chatId: string, canvasNodeId: string | null) {
+    const candidates = db
+      .prepare(
+        "SELECT id FROM video_quotes WHERE projectId=? AND chatId=? AND canvasNodeId IS ? AND status='OPEN' ORDER BY createdAt DESC,rowid DESC",
+      )
+      .pluck()
+      .all(projectId, chatId, canvasNodeId) as string[];
+    return candidates.flatMap((quoteId) => {
+      const q = quote(quoteId);
+      return q.items
+        .filter((item: Params) => q.pendingItemNumbers.includes(item.no))
+        .map((item: Params) => ({ quoteId, itemNo: item.no as number, item }));
+    }) as (DailyKey & { item: Params })[];
+  }
   function dailyItem(projectId: string, quoteId: string, itemNo: number) {
     const q = quote(quoteId);
     const item = q.items.find((entry: Params) => entry.no === itemNo);
     if (q.projectId !== projectId || !item) throw new Error('DAILY_ROW_NOT_IN_PROJECT');
+    if (q.closedItems.some((entry: ClosedDraft) => entry.itemNo === itemNo)) throw new Error('DAILY_DRAFT_CLOSED');
     const job = db.prepare('SELECT * FROM video_jobs WHERE quoteId=? AND itemNo=?').get(quoteId, itemNo) as Params | undefined;
     return { q, item, job, control: controls(quoteId, itemNo) };
   }
@@ -244,28 +291,80 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         ).run(JSON.stringify(p.settings ?? {}), Date.now());
         return p.settings ?? {};
 
-      case 'video.createQuote': {
-        const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
-        // Keep the legacy NOT NULL column and old records intact. New quotes have no deadline.
-        db.prepare(
-          'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt, canvasNodeId) ' +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, 0, ?)",
-        ).run(
-          id,
-          p.projectId,
-          p.chatId,
-          p.assistantId,
-          p.modelId,
-          p.channel,
-          p.resolution,
-          JSON.stringify(p.items),
-          p.totalFen,
-          p.priceVersion,
-          p.now,
-          p.canvasNodeId ?? null,
-        );
-        return quote(id);
-      }
+      case 'video.createQuote':
+        return db
+          .transaction(() => {
+            const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
+            const drafts = pendingDrafts(p.projectId, p.chatId, p.canvasNodeId ?? null);
+            const matched = new Set<string>();
+            const automaticNames = new Set<string>();
+            const revisions = (p.items as Params[]).map(({ replaces, newVideo, ...item }) => {
+              let previous: typeof drafts = [];
+              if (replaces) {
+                previous = drafts.filter((draft) => draft.quoteId === replaces.quoteId && draft.itemNo === replaces.itemNo);
+                if (!previous.length) throw new Error('VIDEO_QUOTE_REPLACEMENT_NOT_PENDING');
+              } else if (!newVideo) {
+                const name = JSON.stringify([item.storyId, item.title]);
+                if (automaticNames.has(name)) throw new Error('VIDEO_QUOTE_DUPLICATE_ITEM');
+                automaticNames.add(name);
+                previous = drafts.filter((draft) => draft.item.storyId === item.storyId && draft.item.title === item.title);
+                if (previous.length > 1 && previous.some((draft) => draft.item.independent)) {
+                  throw new Error('VIDEO_QUOTE_REPLACEMENT_AMBIGUOUS');
+                }
+              }
+
+              for (const draft of previous) {
+                const key = draft.quoteId + ':' + draft.itemNo;
+                if (matched.has(key)) throw new Error('VIDEO_QUOTE_DUPLICATE_REPLACEMENT');
+                matched.add(key);
+              }
+              const latest = previous[0];
+              const videoId = latest ? (latest.item.videoId ?? latest.quoteId + ':' + latest.itemNo) : randomUUID();
+              const independent = !!newVideo || latest?.item.independent === true;
+              return { item: { ...item, videoId, independent } as Params, previous };
+            });
+            // Legacy databases require an expiresAt column, but video quotes have no deadline.
+            db.prepare(
+              'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt, canvasNodeId) ' +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, 0, ?)",
+            ).run(
+              id,
+              p.projectId,
+              p.chatId,
+              p.assistantId,
+              p.modelId,
+              p.channel,
+              p.resolution,
+              JSON.stringify(revisions.map(({ item }) => item)),
+              p.totalFen,
+              p.priceVersion,
+              p.now,
+              p.canvasNodeId ?? null,
+            );
+            const previousQuotes = new Set<string>();
+            for (const { item, previous } of revisions) {
+              const latest = previous[0];
+              if (!latest) continue;
+              const control = controls(latest.quoteId, latest.itemNo);
+              if (control) {
+                db.prepare('INSERT INTO video_daily_controls VALUES(?,?,?,?,?,?)').run(
+                  id,
+                  item.no,
+                  control.title,
+                  control.progress,
+                  control.account,
+                  control.revision,
+                );
+              }
+              for (const draft of previous) {
+                closeDraft(draft, p.now, { quoteId: id, itemNo: item.no });
+                previousQuotes.add(draft.quoteId);
+              }
+            }
+            for (const quoteId of previousQuotes) refreshQuoteStatus(quoteId);
+            return quote(id);
+          })
+          .immediate();
       case 'video.canvasResults':
         return db
           .prepare(
@@ -298,6 +397,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             const q = quote(String(p.quoteId));
             if (q.chatId !== p.chatId || q.projectId !== p.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
             const numbers: number[] = p.itemNumbers;
+            if (!numbers.length || q.closedItems.some((item: ClosedDraft) => numbers.includes(item.itemNo))) {
+              throw new Error('VIDEO_QUOTE_DRAFT_CLOSED');
+            }
             const taken = db
               .prepare(`SELECT itemNo FROM video_jobs WHERE quoteId = ? AND itemNo IN (${numbers.map(() => '?').join(',')})`)
               .all(q.id, ...numbers) as { itemNo: number }[];
@@ -357,8 +459,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
                   it.no,
                 );
             }
-            const remaining = db.prepare('SELECT COUNT(*) AS n FROM video_jobs WHERE quoteId = ?').get(q.id) as { n: number };
-            if (remaining.n === q.items.length) db.prepare("UPDATE video_quotes SET status = 'CONFIRMED' WHERE id = ?").run(q.id);
+            refreshQuoteStatus(q.id);
             return {
               confirmationId,
               amountFen,
@@ -445,35 +546,65 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         );
         const paths = db.prepare('SELECT filePath FROM video_daily_derivatives WHERE jobId=? ORDER BY kind').pluck();
         return {
-          rows: quotes.flatMap((q) =>
-            (JSON.parse(q.itemsJson) as Params[]).map((item) => {
-              const job = jobs.get(q.id + ':' + item.no);
-              const row = controls(q.id, item.no);
-              return {
-                quoteId: q.id,
-                itemNo: item.no,
-                jobId: job?.id ?? null,
-                createdAt: job?.createdAt ?? q.createdAt,
-                storyId: item.storyId,
-                title: item.title,
-                publishTitle: job ? job.publishTitle : (row?.title ?? null),
-                publishTitleSource: job?.publishTitleSource ?? (row?.title ? 'user' : null),
-                category: item.category,
-                prompt: item.prompt,
-                modelId: q.modelId,
-                channel: q.channel,
-                durationSeconds: item.durationSeconds,
-                filePath: job?.filePath ?? null,
-                coverPath: job?.coverPath ?? null,
-                progress: row?.progress ?? dailyProgress(job),
-                account: row ? row.account : (job?.reviewAccount ?? null),
-                cloudState: job?.state ?? q.status,
-                derivativePaths: job ? paths.all(job.id) : [],
-              };
-            }),
-          ),
+          rows: quotes.flatMap((q) => {
+            const closed = new Set(draftClosures(q.id).map(({ itemNo }) => itemNo));
+            return (JSON.parse(q.itemsJson) as Params[])
+              .filter((item) => !closed.has(item.no))
+              .map((item) => {
+                const job = jobs.get(q.id + ':' + item.no);
+                const row = controls(q.id, item.no);
+                return {
+                  quoteId: q.id,
+                  itemNo: item.no,
+                  videoId: item.videoId ?? q.id + ':' + item.no,
+                  jobId: job?.id ?? null,
+                  createdAt: job?.createdAt ?? q.createdAt,
+                  storyId: item.storyId,
+                  title: item.title,
+                  publishTitle: job ? job.publishTitle : (row?.title ?? null),
+                  publishTitleSource: job?.publishTitleSource ?? (row?.title ? 'user' : null),
+                  category: item.category,
+                  prompt: item.prompt,
+                  modelId: q.modelId,
+                  channel: q.channel,
+                  durationSeconds: item.durationSeconds,
+                  filePath: job?.filePath ?? null,
+                  coverPath: job?.coverPath ?? null,
+                  progress: row?.progress ?? dailyProgress(job),
+                  account: row ? row.account : (job?.reviewAccount ?? null),
+                  cloudState: job?.state ?? q.status,
+                  derivativePaths: job ? paths.all(job.id) : [],
+                };
+              });
+          }),
         };
       }
+      case 'video.dailyDeleteDrafts':
+        return db
+          .transaction(() => {
+            workspace('workspace.project', { projectId: p.projectId });
+            const touched = new Set<string>();
+            let deleted = 0;
+            for (const requested of p.rows as DailyKey[]) {
+              const q = quote(requested.quoteId);
+              if (q.projectId !== p.projectId || !q.items.some((item: Params) => item.no === requested.itemNo)) {
+                throw new Error('DAILY_ROW_NOT_IN_PROJECT');
+              }
+              const closed = q.closedItems.find((item: ClosedDraft) => item.itemNo === requested.itemNo) as ClosedDraft | undefined;
+              if (closed) {
+                if (closed.replacementQuoteId) throw new Error('DAILY_DRAFT_CLOSED');
+                continue;
+              }
+              if (!q.pendingItemNumbers.includes(requested.itemNo)) throw new Error('DAILY_DRAFT_ALREADY_SUBMITTED');
+              closeDraft(requested, p.now);
+              db.prepare('DELETE FROM video_daily_controls WHERE quoteId=? AND itemNo=?').run(requested.quoteId, requested.itemNo);
+              touched.add(requested.quoteId);
+              deleted += 1;
+            }
+            for (const quoteId of touched) refreshQuoteStatus(quoteId);
+            return { deleted };
+          })
+          .immediate();
       case 'video.dailyOne':
         return dailyItem(p.projectId, p.quoteId, p.itemNo);
       case 'video.dailyEdit':

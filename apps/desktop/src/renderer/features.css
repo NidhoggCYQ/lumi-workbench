@@ -112,6 +112,19 @@
   color: rgb(var(--dsw-idle));
   font-weight: 400;
 }
+.daily-table .daily-delete-column {
+  width: 52px;
+  text-align: center;
+}
+.feature-page .daily-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger);
+}
+.feature-page .daily-delete-button:disabled {
+  opacity: 0.36;
+}
 .feature-table .text-button {
   padding: 0;
   min-height: 24px;

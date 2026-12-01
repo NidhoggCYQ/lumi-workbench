@@ -31,7 +31,7 @@ import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 import { productionService, QuoteArgs, type ProductionService } from './production/service.js';
 import { videoQuality } from './production/qc.js';
 import { videoReview } from './production/review.js';
-import { DailyEdit, DailyScope } from '../../../packages/contracts/src/daily.js';
+import { DailyDeleteDrafts, DailyEdit, DailyScope } from '../../../packages/contracts/src/daily.js';
 import { analyticsService } from './analytics.js';
 import { externalTools, EXTERNAL_TOOLS } from './mcp/external-tools.js';
 import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from '../../../packages/providers/src/video/catalog.js';
@@ -428,6 +428,8 @@ async function execute(method: string, input: any) {
       return ledger.call('video.dailyRows', DailyScope.parse(input));
     case 'dailyEdit':
       return ledger.call('video.dailyEdit', DailyEdit.parse(input));
+    case 'dailyDeleteDrafts':
+      return ledger.call('video.dailyDeleteDrafts', { ...DailyDeleteDrafts.parse(input), now: Date.now() });
     case 'dailySync':
       return reviewing.organize(input);
     case 'analysisOpen':

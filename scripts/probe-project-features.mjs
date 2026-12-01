@@ -104,6 +104,14 @@ try {
   await button('开始整理').click();
   await expect(daily.getByRole('status')).toContainText('跳过未收片 1 条');
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'daily-project-batch.png') });
+  await daily.getByRole('button', { name: '删除未确认报价 凡应清扫演示' }).click();
+  const deleteDraft = daily.getByRole('dialog', { name: '删除未确认报价' });
+  await deleteDraft.getByRole('button', { name: '取消' }).click();
+  await expect(daily.getByText('凡应清扫演示', { exact: true })).toBeVisible();
+  await daily.getByRole('button', { name: '删除未确认报价 凡应清扫演示' }).click();
+  await deleteDraft.getByRole('button', { name: '删除报价' }).click();
+  await expect(daily.getByText('凡应清扫演示', { exact: true })).toHaveCount(0);
+  expect((await rpc('dailyRows', { projectId })).rows).toEqual([]);
 
   await button('数据分析').click();
   const analysis = page.locator('.analysis-workspace');

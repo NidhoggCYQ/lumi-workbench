@@ -117,7 +117,7 @@ try {
   const card = page.getByRole('article', { name: '报价' });
   await expect(card).toContainText('¥9.00', { timeout: 30000 });
   await expect(card).toContainText('满院落叶清扫');
-  await expect(card).toContainText('在对话中确认本报价后开始生成');
+  await expect(card).toContainText('在对话中确认本报价的有效条目后开始生成');
   await expect(page.getByRole('button', { name: /确认 ¥9\.00，开始生成（Q-[0-9A-F]{8}）/ })).toBeVisible();
   expect(platforms.creates.length).toBe(0);
   await shot('11-quote-card');
@@ -148,6 +148,7 @@ try {
   const progress = daily.getByLabel('筛选当前进度');
   await expect(dailyRows).toHaveCount(1);
   await expect(dailyRows.first()).toContainText('满院落叶清扫');
+  await expect(dailyRows.first().getByRole('button', { name: '删除未确认报价 满院落叶清扫' })).toBeDisabled();
   await expect(daily.locator('.batch-summary > div').first()).toHaveText(/1\s*制作任务/);
   await progress.selectOption('quote');
   await expect(dailyRows).toHaveCount(1);

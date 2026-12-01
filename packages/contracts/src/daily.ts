@@ -11,10 +11,12 @@ const Change = z.discriminatedUnion('field', [
 ]);
 export const DailyEdit = DailyKey.extend({ projectId: WorkspaceId, change: Change });
 export const DailySync = DailyScope.extend({ rows: z.array(DailyKey).min(1).max(500) });
+export const DailyDeleteDrafts = DailyScope.extend({ rows: z.array(DailyKey).min(1).max(500) });
 
 export type DailyKey = z.infer<typeof DailyKey>;
 export type DailyProgress = z.infer<typeof DailyProgress>;
 export type DailyRow = DailyKey & {
+  videoId: string;
   jobId: string | null;
   createdAt: number;
   storyId: string;

@@ -132,6 +132,96 @@ test('a video quote can be confirmed days after it was created', async () => {
   }
 });
 
+test('requoting a draft preserves its video identity and makes the old prices unconfirmable', async () => {
+  const f = fixture();
+  const ledger = new Ledger(workerFile, f.path, f.key);
+  const scope = { projectId: 'fanying', chatId: 'draft-revision' };
+  const item = (no: number, title: string) => ({
+    no,
+    title,
+    storyId: 'tool-replace',
+    category: '工具替换',
+    prompt: PROMPT,
+    ratio: '9:16',
+    durationSeconds: 15,
+    amountFen: 450,
+    refs: [],
+  });
+  const create = (items: Record<string, unknown>[], overrides = {}) =>
+    ledger.call('video.createQuote', {
+      ...scope,
+      assistantId: randomUUID(),
+      modelId: 'wan-3.0',
+      channel: 'wan',
+      resolution: '480p',
+      items,
+      totalFen: items.length * 450,
+      priceVersion: 'test-prices',
+      now: clock,
+      ...overrides,
+    });
+  const daily = async () => (await ledger.call('video.dailyRows', { projectId: scope.projectId })).rows;
+  const confirm = (quoteId: string, itemNo: number) =>
+    ledger.call('video.confirm', {
+      ...scope,
+      quoteId,
+      itemNumbers: [itemNo],
+      expectedAmountFen: 450,
+      userMessageId: randomUUID(),
+      userText: '费用4.50元我确认，开始生成',
+      source: 'built-in-chat',
+      upstreamModel: 'wan3.0-video',
+      now: clock,
+    });
+  try {
+    await ledger.call('workspace.bootstrap', { legacy: [] });
+    const original = await create([item(1, '大电锯'), item(2, '鼓风机'), item(3, '保留条目')]);
+    const initialRows = await daily();
+    await ledger.call('video.dailyEdit', {
+      projectId: scope.projectId,
+      quoteId: original.id,
+      itemNo: 1,
+      change: { field: 'title', value: '我的发布标题' },
+    });
+    await expect(
+      create([{ ...item(1, '其他会话'), replaces: { quoteId: original.id, itemNo: 1 } }], {
+        chatId: 'unrelated-chat',
+      }),
+    ).rejects.toThrow('VIDEO_QUOTE_REPLACEMENT_NOT_PENDING');
+    const revised = await create([
+      { ...item(1, '改名后的大电锯'), replaces: { quoteId: original.id, itemNo: 1 } },
+      { ...item(2, '鼓风机'), durationSeconds: 13 },
+    ]);
+    expect(await daily()).toEqual([
+      expect.objectContaining({ quoteId: revised.id, videoId: initialRows[0].videoId, publishTitle: '我的发布标题' }),
+      expect.objectContaining({ quoteId: revised.id, videoId: initialRows[1].videoId, durationSeconds: 13 }),
+      expect.objectContaining({ quoteId: original.id, videoId: initialRows[2].videoId }),
+    ]);
+    await expect(confirm(original.id, 1)).rejects.toThrow('VIDEO_QUOTE_DRAFT_CLOSED');
+    await expect(confirm(original.id, 2)).rejects.toThrow('VIDEO_QUOTE_DRAFT_CLOSED');
+    await confirm(original.id, 3);
+    const deleteDrafts = (rows: { quoteId: string; itemNo: number }[]) =>
+      ledger.call('video.dailyDeleteDrafts', { projectId: scope.projectId, rows, now: clock });
+    const draft = { quoteId: revised.id, itemNo: 1 };
+    await expect(deleteDrafts([draft, { quoteId: original.id, itemNo: 3 }])).rejects.toThrow('DAILY_DRAFT_ALREADY_SUBMITTED');
+    expect(await daily()).toHaveLength(3);
+    expect(await deleteDrafts([draft])).toEqual({ deleted: 1 });
+    expect(await deleteDrafts([draft])).toEqual({ deleted: 0 });
+    expect(await daily()).toHaveLength(2);
+    await expect(confirm(revised.id, 1)).rejects.toThrow('VIDEO_QUOTE_DRAFT_CLOSED');
+    await confirm(revised.id, 2);
+    const independent = await create([{ ...item(1, '鼓风机'), newVideo: true }]);
+    expect((await daily()).filter((row: { title: string }) => row.title === '鼓风机')).toHaveLength(2);
+    expect(independent.pendingItemNumbers).toEqual([1]);
+    const updatedIndependent = await create([item(1, '鼓风机')]);
+    expect(updatedIndependent.items[0].videoId).toBe(independent.items[0].videoId);
+    await create([{ ...item(1, '鼓风机'), newVideo: true }]);
+    await expect(create([item(1, '鼓风机')])).rejects.toThrow('VIDEO_QUOTE_REPLACEMENT_AMBIGUOUS');
+  } finally {
+    await ledger.close();
+  }
+});
+
 test('a missing platform receipt can be associated with the original task without another submission', async () => {
   const { workflow, say, platforms, model } = await setup();
   try {

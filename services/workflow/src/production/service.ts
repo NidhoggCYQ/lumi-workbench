@@ -89,6 +89,8 @@ export const QuoteArgs = z.strictObject({
     .array(
       z.strictObject({
         title: z.string().min(1).max(40),
+        replaces: z.strictObject({ quoteId: z.string().min(1).max(40), itemNo: z.number().int().min(1).max(20) }).optional(),
+        newVideo: z.boolean().optional(),
         storyId: z.string().min(1).max(60),
         prompt: z.string().min(1).max(12000),
         durationSeconds: z.number().int().min(1).max(60),
@@ -222,11 +224,14 @@ export function productionService(deps: ProductionDeps) {
     const table = prices(s);
     for (const item of args.items) {
       if (item.roles.length > model.maxReferenceImages) throw new Error('VIDEO_TOO_MANY_REFERENCES');
+      if (item.replaces && item.newVideo) throw new Error('VIDEO_QUOTE_REPLACEMENT_CONFLICT');
     }
     const items = args.items.map((item, index) => {
       const price = priceVideo({ modelId: model.id, resolution: args.resolution, durationSeconds: item.durationSeconds }, table);
       return {
         no: index + 1,
+        replaces: item.replaces,
+        newVideo: item.newVideo,
         title: safeSegment(item.title, '未命名'),
         category: safeSegment(deps.storyTitle(item.storyId, scope.projectId), '其他'),
         storyId: item.storyId,
@@ -303,7 +308,11 @@ export function productionService(deps: ProductionDeps) {
     const q = await deps.ledger.call('video.getQuote', { quoteId: args.quoteId });
     const mentionedQuotes = user.text.match(/\bQ-[0-9a-f]{8}\b/gi);
     if (mentionedQuotes && !mentionedQuotes.some((id) => id.toUpperCase() === q.id)) throw new Error('VIDEO_CONFIRM_QUOTE_MISMATCH');
-    const numbers = args.itemNumbers ?? q.items.map((item: { no: number }) => item.no);
+    if (q.chatId !== scope.id || q.projectId !== scope.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
+    const numbers: number[] = args.itemNumbers ?? q.pendingItemNumbers;
+    if (!numbers.length || q.closedItems.some((item: { itemNo: number }) => numbers.includes(item.itemNo))) {
+      throw new Error('VIDEO_QUOTE_DRAFT_CLOSED');
+    }
     const selected = q.items.filter((item: { no: number }) => numbers.includes(item.no));
     const expectedAmountFen = selected.reduce((sum: number, item: { amountFen: number }) => sum + item.amountFen, 0);
     // If the user wrote an amount, it must be the amount of what is being confirmed.
@@ -348,6 +357,9 @@ export function productionService(deps: ProductionDeps) {
       .map((q) => ({
         quoteId: q.id,
         status: q.status,
+        pendingItems: q.items
+          .filter((item: { no: number }) => q.pendingItemNumbers.includes(item.no))
+          .map((item: { no: number; title: string }) => ({ no: item.no, title: item.title })),
         jobs: q.jobs.map((job: any) => ({
           id: job.id,
           no: job.itemNo,

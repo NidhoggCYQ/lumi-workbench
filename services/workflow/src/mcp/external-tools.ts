@@ -20,6 +20,14 @@ const item = {
     title: { type: 'string', minLength: 1, maxLength: 40, description: '简短剧情名，会用于文件名' },
     storyId: { type: 'string', enum: ['tool-replace', 'door-reveal', 'milk-tea-prank', 'mischief', 'giant-chase'] },
     prompt: { type: 'string', minLength: 1, maxLength: 12000, description: '已自查、修正、复查的完整纯提示词' },
+    replaces: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['quoteId', 'itemNo'],
+      properties: { quoteId: { type: 'string', maxLength: 40 }, itemNo: { type: 'integer', minimum: 1, maximum: 20 } },
+      description: '修改同一个待确认视频时，传它当前的报价号及条目编号，改名也继续用原视频批次。',
+    },
+    newVideo: { type: 'boolean', description: '同一剧情系列下确实另做同名视频时填 true。与 replaces 二选一。' },
     durationSeconds: { type: 'integer', minimum: 1, maximum: 60 },
     aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1'] },
     roles: {
@@ -76,7 +84,7 @@ export const EXTERNAL_TOOLS = [
   {
     name: 'lumi_quote_create',
     description:
-      '剧情确认、提示词写好并自查后，按官方价目表生成报价（逐条和整批合计）。不会生成、不会扣费。把报价发给用户，等用户在对话里回复确认。',
+      '剧情确认、提示词写好并自查后，按官方价目表生成报价（逐条和整批合计）。不会生成、不会扣费。同一视频重报价时用 replaces 指定原待确认条目。把新报价发给用户，等用户在对话里回复确认。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -102,7 +110,13 @@ export const EXTERNAL_TOOLS = [
       required: ['quoteId', 'userConfirmation'],
       properties: {
         quoteId: { type: 'string', minLength: 1, maxLength: 40 },
-        itemNumbers: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'integer', minimum: 1, maximum: 20 } },
+        itemNumbers: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 20,
+          items: { type: 'integer', minimum: 1, maximum: 20 },
+          description: '不传则选本报价仍待确认的条目。',
+        },
         userConfirmation: { type: 'string', minLength: 1, maxLength: 2000, description: '用户本人的确认原话' },
       },
     },

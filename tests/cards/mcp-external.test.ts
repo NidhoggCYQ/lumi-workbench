@@ -58,7 +58,7 @@ test('external sessions read materials, require user confirmation and share a tr
     await expect(session('lumi_reference_import', { fileName: '../无关图片.png' })).rejects.toThrow('VIDEO_REFERENCE_INVALID_FILE');
     const uploaded = await session('lumi_reference_import', { fileName: name });
     expect(uploaded).toMatchObject({ name, id: expect.stringMatching(/^custom-[a-f0-9]{64}$/) });
-    const argsWithImage = { ...quoteArgs, items: [{ ...quoteArgs.items[0], roles: ['guga', 'muscle-dog', uploaded.id] }] };
+    const argsWithImage = { ...quoteArgs, items: [{ ...quoteArgs.items[0], roles: ['guga', 'muscle-dog', uploaded.id], newVideo: true }] };
     const [quote, budgetQuote] = await Promise.all([
       session('lumi_quote_create', argsWithImage),
       session('lumi_quote_create', argsWithImage),

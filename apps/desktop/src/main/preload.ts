@@ -47,6 +47,7 @@ const allowed = [
   'videoReview',
   'dailyRows',
   'dailyEdit',
+  'dailyDeleteDrafts',
   'dailySync',
   'analysisOpen',
   'analysisSheet',

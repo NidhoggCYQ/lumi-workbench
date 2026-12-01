@@ -116,6 +116,8 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
   const [progress, setProgress] = useState('');
   const [selection, setSelection] = useState<string[]>([]);
   const [detail, setDetail] = useState<DailyRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DailyRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [confirmSync, setConfirmSync] = useState(false);
   const [busyRows, setBusyRows] = useState<string[]>([]);
@@ -177,6 +179,24 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
       setMessage('整理未完成，请稍后重试。');
     } finally {
       setSyncing(false);
+    }
+  };
+  const deleteDraft = async (row: DailyRow) => {
+    setDeleting(true);
+    setMessage('');
+    try {
+      const { quoteId, itemNo } = row;
+      await window.lumi.call('dailyDeleteDrafts', { projectId, rows: [{ quoteId, itemNo }] });
+      const key = rowKey(row);
+      setRows((current) => current.filter((entry) => rowKey(entry) !== key));
+      setSelection((current) => current.filter((item) => item !== key));
+      setMessage('已删除未确认报价。');
+    } catch {
+      setMessage('这条报价可能已提交或换成新报价，列表已尝试刷新。');
+      void load().catch(() => setMessage('删除未完成，暂时无法刷新列表。'));
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
   const edit = async (row: DailyRow, field: string, value: string | null) => {
@@ -330,12 +350,13 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                 <th>成片与版本</th>
                 <th>当前进度</th>
                 <th>详情</th>
+                <th className="daily-delete-column">操作</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((row) => {
                 const key = rowKey(row);
-                const busy = syncing || busyRows.includes(key);
+                const busy = syncing || deleting || busyRows.includes(key);
                 const version = row.filePath?.match(/-v(\d+)(?:[-.]|$)/i)?.[1];
                 return (
                   <tr key={key}>
@@ -418,6 +439,18 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                         查看详情
                       </button>
                     </td>
+                    <td className="daily-delete-column">
+                      <button
+                        type="button"
+                        className="daily-delete-button"
+                        aria-label={'删除未确认报价 ' + row.title}
+                        title={row.jobId ? '制作任务可通过废弃操作处理' : '删除未确认报价'}
+                        disabled={busy || row.jobId !== null}
+                        onClick={() => setDeleteTarget(row)}
+                      >
+                        <Icon name="trash" size={16} />
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -453,6 +486,22 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
             ) : (
               <p>成片待存盘。</p>
             )}
+          </section>
+        </div>
+      )}
+      {deleteTarget && (
+        <div className="feature-overlay">
+          <section className="card feature-dialog" role="dialog" aria-modal="true" aria-label="删除未确认报价">
+            <h3>删除未确认报价？</h3>
+            <p>「{deleteTarget.title}」将从待制作列表移除。以后再制作时需重新报价。</p>
+            <footer className="feature-actions">
+              <button disabled={deleting} onClick={() => setDeleteTarget(null)}>
+                取消
+              </button>
+              <button className="daily-delete-button" disabled={deleting} onClick={() => void deleteDraft(deleteTarget)}>
+                {deleting ? '正在删除…' : '删除报价'}
+              </button>
+            </footer>
           </section>
         </div>
       )}
