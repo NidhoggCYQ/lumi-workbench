@@ -87,6 +87,9 @@ try {
 
   await button('每日批次').click();
   const daily = page.locator('.batch-workspace');
+  await expect(daily.getByText('当前筛选范围没有制作任务。', { exact: false })).toBeVisible();
+  await expect(daily.getByText('凡应清扫演示', { exact: true })).toHaveCount(0);
+  await daily.getByLabel('筛选当前进度').selectOption('quote');
   await expect(daily.getByText('凡应清扫演示', { exact: true })).toBeVisible();
   await daily.getByRole('button', { name: '编辑发布标题 凡应清扫演示' }).click();
   await daily.getByLabel('发布标题 凡应清扫演示', { exact: true }).fill('本地发布标题');

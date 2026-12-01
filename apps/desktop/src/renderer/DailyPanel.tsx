@@ -140,8 +140,14 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
 
   const dates = [...new Set(rows.map((row) => formatDay.format(row.createdAt)))].sort().reverse();
   const dayRows = rows.filter((row) => !date || formatDay.format(row.createdAt) === date);
-  const shown = dayRows.filter(
-    (row) => (!category || row.category === category) && (!model || row.modelId === model) && (!progress || row.progress === progress),
+  const taskRows = dayRows.filter((row) => row.jobId !== null);
+  const showingQuotes = progress === 'quote';
+  const scopeRows = showingQuotes ? dayRows.filter((row) => row.jobId === null) : taskRows;
+  const shown = scopeRows.filter(
+    (row) =>
+      (!category || row.category === category) &&
+      (!model || row.modelId === model) &&
+      (showingQuotes || !progress || row.progress === progress),
   );
   const visibleSelected = shown.filter((row) => selection.includes(rowKey(row)));
   const targets = visibleSelected.length ? visibleSelected : shown;
@@ -206,18 +212,18 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
       </header>
       <div className="batch-summary">
         <div>
-          <strong>{dayRows.length}</strong>
-          <span>计划任务</span>
+          <strong>{taskRows.length}</strong>
+          <span>制作任务</span>
         </div>
         <div>
-          <strong>{dayRows.filter((row) => row.filePath).length}</strong>
+          <strong>{taskRows.filter((row) => row.filePath).length}</strong>
           <span>视频已保存</span>
         </div>
         {Object.entries(progressLabels)
           .filter(([key]) => key !== 'pending')
           .map(([key, label]) => (
             <div key={key}>
-              <strong>{dayRows.filter((row) => row.progress === key).length}</strong>
+              <strong>{taskRows.filter((row) => row.progress === key).length}</strong>
               <span>{label}</span>
             </div>
           ))}
@@ -246,7 +252,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
             剧情系列
             <select aria-label="剧情系列" value={category} onChange={(event) => setCategory(event.target.value)}>
               <option value="">全部系列</option>
-              {[...new Set(dayRows.map((row) => row.category))].map((value) => (
+              {[...new Set(scopeRows.map((row) => row.category))].map((value) => (
                 <option key={value}>{value}</option>
               ))}
             </select>
@@ -255,7 +261,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
             制作工具
             <select aria-label="制作工具" value={model} onChange={(event) => setModel(event.target.value)}>
               <option value="">全部工具</option>
-              {[...new Set(dayRows.map((row) => row.modelId))].map((value) => (
+              {[...new Set(scopeRows.map((row) => row.modelId))].map((value) => (
                 <option value={value} key={value}>
                   {VIDEO_MODELS.find((item) => item.id === value)?.label ?? value}
                 </option>
@@ -264,8 +270,21 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
           </label>
           <label>
             当前进度
-            <select aria-label="筛选当前进度" value={progress} onChange={(event) => setProgress(event.target.value)}>
+            <select
+              aria-label="筛选当前进度"
+              value={progress}
+              onChange={(event) => {
+                const next = event.target.value;
+                setProgress(next);
+                if ((next === 'quote') !== showingQuotes) {
+                  setCategory('');
+                  setModel('');
+                  setSelection([]);
+                }
+              }}
+            >
               <option value="">全部进度</option>
+              <option value="quote">未确认报价</option>
               {Object.entries(progressLabels).map(([key, label]) => (
                 <option value={key} key={key}>
                   {label}
@@ -390,7 +409,9 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                           </option>
                         ))}
                       </select>
-                      <small>平台 · {labels[row.cloudState] ?? '待处理'}</small>
+                      <small>
+                        {row.jobId ? '平台' : '报价'} · {labels[row.cloudState] ?? '待处理'}
+                      </small>
                     </td>
                     <td>
                       <button className="text-button" onClick={() => setDetail(row)}>
@@ -404,7 +425,13 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
           </table>
         </div>
         {!shown.length && (
-          <p className="feature-empty">{ready ? '当前筛选范围没有任务。报价后，制作条目会出现在这里。' : '正在读取每日批次…'}</p>
+          <p className="feature-empty">
+            {!ready
+              ? '正在读取每日批次…'
+              : showingQuotes
+                ? '当前筛选范围没有未确认报价。'
+                : '当前筛选范围没有制作任务。确认报价后，制作任务会出现在这里。'}
+          </p>
         )}
       </div>
       {detail && (

@@ -117,7 +117,8 @@ try {
   const card = page.getByRole('article', { name: '报价' });
   await expect(card).toContainText('¥9.00', { timeout: 30000 });
   await expect(card).toContainText('满院落叶清扫');
-  await expect(page.getByRole('button', { name: '确认 ¥9.00，开始生成' })).toBeVisible();
+  await expect(card).toContainText('在对话中确认本报价后开始生成');
+  await expect(page.getByRole('button', { name: /确认 ¥9\.00，开始生成（Q-[0-9A-F]{8}）/ })).toBeVisible();
   expect(platforms.creates.length).toBe(0);
   await shot('11-quote-card');
   checks.push('Quote card with per-item and total price; zero submissions before confirmation');
@@ -133,13 +134,30 @@ try {
   expect(existsSync(jobs[0].filePath)).toBe(true);
   expect(jobs[0].filePath.startsWith(videoRoot)).toBe(true);
   expect(path.basename(jobs[0].filePath)).toBe('1-满院落叶清扫-v1.mp4');
-  await expect(page.getByRole('button', { name: '确认 ¥4.50，开始生成' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /确认 ¥4\.50，开始生成（Q-[0-9A-F]{8}）/ })).toBeVisible();
   await shot('12-confirmed-saved');
   checks.push('Quick-reply confirmation submitted exactly one job; file saved under date-model/category with 原片/废片 rules');
 
   await page.getByRole('tab', { name: '任务' }).click();
   await expect(page.getByRole('region', { name: '视频生成任务' })).toContainText('已存盘');
   await shot('13-tasks-real');
+
+  await page.getByRole('button', { name: '每日批次', exact: true }).click();
+  const daily = page.locator('.batch-workspace');
+  const dailyRows = daily.locator('tbody tr');
+  const progress = daily.getByLabel('筛选当前进度');
+  await expect(dailyRows).toHaveCount(1);
+  await expect(dailyRows.first()).toContainText('满院落叶清扫');
+  await expect(daily.locator('.batch-summary > div').first()).toHaveText(/1\s*制作任务/);
+  await progress.selectOption('quote');
+  await expect(dailyRows).toHaveCount(1);
+  await expect(dailyRows.first()).toContainText('屋顶积叶');
+  await expect(dailyRows.first()).toContainText('报价 · 待确认');
+  await expect(daily.locator('.batch-summary > div').first()).toHaveText(/1\s*制作任务/);
+  await progress.selectOption('');
+  await expect(dailyRows.first()).toContainText('满院落叶清扫');
+  checks.push('Daily batches count confirmed jobs only, and unconfirmed items remain accessible separately');
+
   await page.getByRole('button', { name: '计费', exact: true }).click();
   await expect(page.getByRole('region', { name: '视频生成费用' })).toContainText('¥4.50');
   await shot('14-billing-real');

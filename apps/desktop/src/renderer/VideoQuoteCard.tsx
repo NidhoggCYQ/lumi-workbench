@@ -34,7 +34,6 @@ export type VideoQuote = {
   totalFen: number;
   status: string;
   createdAt: number;
-  expiresAt: number;
   canvasNodeId?: string | null;
   items: { no: number; title: string; durationSeconds: number; amountFen: number; basis: string; ratio: string }[];
   jobs: VideoJob[];
@@ -79,10 +78,8 @@ export const modelLabel = (id: string) => MODEL_LABEL[id] ?? id;
 
 const fileName = (file: string) => file.split(/[\\/]/).at(-1) ?? file;
 
-export function VideoQuoteCard({ quote, now }: { quote: VideoQuote; now: number }) {
+export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
   const jobByItem = new Map(quote.jobs.map((job) => [job.itemNo, job]));
-  const expired = quote.status === 'OPEN' && quote.expiresAt <= now;
-  const time = new Date(quote.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
   return (
     <article className="card video-quote" aria-label="报价">
       <header className="vq-hd">
@@ -134,11 +131,7 @@ export function VideoQuoteCard({ quote, now }: { quote: VideoQuote; now: number 
           </span>
         )}
         <span className="muted">
-          {expired
-            ? '报价已过期，可以让噜咪重新报价'
-            : quote.status === 'CONFIRMED'
-              ? '全部条目已确认'
-              : `${time} 前有效 · 回复确认即开始生成`}
+          {quote.status === 'CONFIRMED' ? '全部条目已确认' : '在对话中确认本报价后开始生成'}
           {' · 按官方价目表计算，生成后按平台实际用量对账'}
         </span>
       </footer>
@@ -146,16 +139,19 @@ export function VideoQuoteCard({ quote, now }: { quote: VideoQuote; now: number 
   );
 }
 
-/** Quick replies for the newest open quote. Clicking one sends it as the user's own message. */
-export function quickReplies(quotes: VideoQuote[] | undefined, now: number): string[] {
-  const open = [...(quotes ?? [])].reverse().find((q) => q.status === 'OPEN' && q.expiresAt > now);
-  if (!open) return [];
+/** Confirmation shortcuts belong to the latest quote, even if an older quote is still open. */
+export function quickReplies(quotes: VideoQuote[]): string[] {
+  const open = quotes.at(-1);
+  if (open?.status !== 'OPEN') return [];
   const confirmed = new Set(open.jobs.map((job) => job.itemNo));
   const remaining = open.items.filter((item) => !confirmed.has(item.no));
   if (!remaining.length) return [];
   const sum = remaining.reduce((total, item) => total + item.amountFen, 0);
-  const replies = [open.canvasNodeId ? `确认画布报价 ${open.id}，${yuan(sum)}，开始生成` : `确认 ${yuan(sum)}，开始生成`];
-  if (remaining.length > 1) replies.push(`先生成第 ${remaining[0]!.no} 条，${yuan(remaining[0]!.amountFen)} 我确认`);
+  const replies = [open.canvasNodeId ? `确认画布报价 ${open.id}，${yuan(sum)}，开始生成` : `确认 ${yuan(sum)}，开始生成（${open.id}）`];
+  if (remaining.length > 1) {
+    const first = remaining[0]!;
+    replies.push(`先生成第 ${first.no} 条，${yuan(first.amountFen)} 我确认（${open.id}）`);
+  }
   replies.push('先改一下提示词');
   return replies;
 }

@@ -139,7 +139,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   const quote = (id: string) => {
     const row = db.prepare('SELECT * FROM video_quotes WHERE id = ?').get(id) as Params | undefined;
     if (!row) throw new Error('VIDEO_QUOTE_NOT_FOUND');
-    return { ...row, items: JSON.parse(row.itemsJson) } as Params;
+    const { expiresAt: _legacyExpiry, ...fields } = row;
+    return { ...fields, items: JSON.parse(row.itemsJson) } as Params;
   };
   db.exec(`
     CREATE TABLE IF NOT EXISTS video_daily_controls (
@@ -245,9 +246,10 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
 
       case 'video.createQuote': {
         const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
+        // Keep the legacy NOT NULL column and old records intact. New quotes have no deadline.
         db.prepare(
           'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt, canvasNodeId) ' +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, 0, ?)",
         ).run(
           id,
           p.projectId,
@@ -260,7 +262,6 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
           p.totalFen,
           p.priceVersion,
           p.now,
-          p.expiresAt,
           p.canvasNodeId ?? null,
         );
         return quote(id);
@@ -280,7 +281,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       case 'video.getQuote':
         return quote(String(p.quoteId));
       case 'video.listQuotes':
-        return (db.prepare('SELECT id FROM video_quotes WHERE chatId = ? ORDER BY createdAt').all(p.chatId) as { id: string }[]).map(
+        return (db.prepare('SELECT id FROM video_quotes WHERE chatId = ? ORDER BY createdAt, rowid').all(p.chatId) as { id: string }[]).map(
           (row) => ({
             ...quote(row.id),
             jobs: db.prepare('SELECT * FROM video_jobs WHERE quoteId = ? ORDER BY itemNo').all(row.id),
@@ -296,7 +297,6 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
             const q = quote(String(p.quoteId));
             if (q.chatId !== p.chatId || q.projectId !== p.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
-            if (q.expiresAt <= p.now) throw new Error('VIDEO_QUOTE_EXPIRED');
             const numbers: number[] = p.itemNumbers;
             const taken = db
               .prepare(`SELECT itemNo FROM video_jobs WHERE quoteId = ? AND itemNo IN (${numbers.map(() => '?').join(',')})`)

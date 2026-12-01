@@ -65,12 +65,16 @@ test('external sessions read materials, require user confirmation and share a tr
     ]);
     writeFileSync(file, Buffer.from('change source image after quote'));
     expect(quote).toMatchObject({ quoteId: expect.stringMatching(/^Q-/), total: '¥4.50' });
+    expect(quote).not.toHaveProperty('expiresAt');
     expect((await workflow.call('overview')).chats.filter((chat: { title: string }) => chat.title === 'Codex · 外部 AI')).toHaveLength(1);
     expect(platforms.creates).toHaveLength(0);
 
     const confirm = (args: object) => session('lumi_quote_confirm', { quoteId: quote.quoteId, ...args });
     await expect(confirm({})).rejects.toThrow('userConfirmation');
     await expect(confirm({ userConfirmation: '这个怎么样' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
+    await expect(confirm({ userConfirmation: '确认报价 ' + budgetQuote.quoteId + '，费用4.50元，开始生成' })).rejects.toThrow(
+      'VIDEO_CONFIRM_QUOTE_MISMATCH',
+    );
     await expect(confirm({ userConfirmation: '费用9.99元我确认，开始生成' })).rejects.toThrow('VIDEO_CONFIRM_AMOUNT_MISMATCH');
     expect(await workflow.call('videoJobs')).toHaveLength(0);
     await workflow.call('saveVideoSettings', { ...settings, dailyLimitFen: 449 });

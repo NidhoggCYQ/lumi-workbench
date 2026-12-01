@@ -621,10 +621,7 @@ function App() {
   const messageIds = new Set(chat?.messages.map((message) => message.id));
   const unlinkedQuotes = videoQuotes.filter((quote) => !messageIds.has(quote.assistantId));
   const latestQuote = videoQuotes.at(-1);
-  const replies = quickReplies(
-    videoQuotes.filter((quote) => !quote.assistantId.startsWith('mcp-')),
-    Date.now(),
-  );
+  const replies = quickReplies(videoQuotes.filter((quote) => !quote.assistantId.startsWith('mcp-')));
   const quoteJobs = latestQuote?.jobs ?? [];
   const genState = detail?.attempt?.state;
   const steps: { label: string; note: string; state: 'done' | 'cur' | 'todo' | 'unknown' }[] = latestQuote
@@ -1127,7 +1124,7 @@ function App() {
                           {videoQuotes
                             .filter((quote) => quote.assistantId === message.id)
                             .map((quote) => (
-                              <VideoQuoteCard key={quote.id} quote={quote} now={Date.now()} />
+                              <VideoQuoteCard key={quote.id} quote={quote} />
                             ))}
                           {message.role === 'assistant' && (
                             <ToolActivity traces={(chat.toolTraces ?? []).filter((trace) => trace.assistantId === message.id)} />
@@ -1152,7 +1149,7 @@ function App() {
                       </article>
                     ))}
                     {unlinkedQuotes.map((quote) => (
-                      <VideoQuoteCard key={quote.id} quote={quote} now={Date.now()} />
+                      <VideoQuoteCard key={quote.id} quote={quote} />
                     ))}
                   </div>
                 )}

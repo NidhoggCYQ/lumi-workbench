@@ -114,7 +114,6 @@ const AttachTaskArgs = z.strictObject({
 });
 const MarkNotCreatedArgs = z.strictObject({ jobId: z.uuid(), note: z.string().trim().min(1).max(500) });
 
-const QUOTE_TTL_MS = 30 * 60 * 1000;
 const CHANNEL_FOLDER: Record<VideoChannelId, string> = { seedance: 'Seedance', wan: 'Wan3.0' };
 const POSITIVE = /确认|可以|开始(整批)?生成|生成吧|同意|批准|没问题|就这样|开始吧|\bok\b|好的/i;
 const NEGATIVE = /不要|先不|别生成|暂不|暂停|不用|取消|等等|等一下|不确认|再改|先改|不行/;
@@ -240,7 +239,7 @@ export function productionService(deps: ProductionDeps) {
       };
     });
     const totalFen = items.reduce((sum, item) => sum + item.amountFen, 0);
-    const created = await deps.ledger.call('video.createQuote', {
+    const created = await deps.ledger.call<{ id: string }>('video.createQuote', {
       projectId: scope.projectId,
       chatId: scope.id,
       assistantId: scope.assistantId,
@@ -252,7 +251,6 @@ export function productionService(deps: ProductionDeps) {
       totalFen,
       priceVersion: VIDEO_PRICE_TABLE_VERSION,
       now: now(),
-      expiresAt: now() + QUOTE_TTL_MS,
     });
     const missing = endpointOf(s, model.channel).missing;
     return {
@@ -268,7 +266,6 @@ export function productionService(deps: ProductionDeps) {
       })),
       total: formatFen(totalFen),
       priceTable: '按 ' + VIDEO_PRICE_TABLE_CHECKED_AT + ' 官方价目表计算，生成后按平台实际用量对账',
-      expiresAt: new Date(created.expiresAt).toISOString(),
       readyToGenerate: !missing,
       notReadyReason: missing ?? null,
       howToConfirm:
@@ -304,6 +301,8 @@ export function productionService(deps: ProductionDeps) {
   async function confirmFrom(scope: Scope, args: z.infer<typeof ConfirmArgs>, user: { id: string; text: string }, source: string) {
     if (NEGATIVE.test(user.text) || !POSITIVE.test(user.text)) throw new Error('VIDEO_CONFIRM_NOT_EXPLICIT');
     const q = await deps.ledger.call('video.getQuote', { quoteId: args.quoteId });
+    const mentionedQuotes = user.text.match(/\bQ-[0-9a-f]{8}\b/gi);
+    if (mentionedQuotes && !mentionedQuotes.some((id) => id.toUpperCase() === q.id)) throw new Error('VIDEO_CONFIRM_QUOTE_MISMATCH');
     const numbers = args.itemNumbers ?? q.items.map((item: { no: number }) => item.no);
     const selected = q.items.filter((item: { no: number }) => numbers.includes(item.no));
     const expectedAmountFen = selected.reduce((sum: number, item: { amountFen: number }) => sum + item.amountFen, 0);

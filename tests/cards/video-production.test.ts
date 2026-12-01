@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fixture } from '../helpers.js';
+import { clock, fixture, workerFile } from '../helpers.js';
+import { Ledger } from '../../services/workflow/src/db/client.js';
 import { startWorkflow } from '../workflow-process.js';
 import { ScriptedModel, type Script } from '../fakes/scripted-model.js';
 import { FakeVideoPlatforms } from '../fakes/video-platforms.js';
@@ -84,6 +85,52 @@ async function drain(workflow: { call: (m: string, p?: unknown) => Promise<any> 
   }
   throw new Error('JOBS_DID_NOT_SETTLE ' + JSON.stringify(jobs.map((j) => [j.itemNo, j.state, j.errorCode])));
 }
+
+test('a video quote can be confirmed days after it was created', async () => {
+  const f = fixture();
+  const ledger = new Ledger(workerFile, f.path, f.key);
+  try {
+    const scope = { projectId: 'fanying', chatId: 'quote-age-test' };
+    const quote = await ledger.call('video.createQuote', {
+      ...scope,
+      assistantId: 'quote-age-assistant',
+      modelId: 'wan-3.0',
+      channel: 'wan',
+      resolution: '480p',
+      items: [
+        {
+          no: 1,
+          title: '长时间后确认的报价',
+          category: '工具替换',
+          prompt: PROMPT,
+          ratio: '9:16',
+          durationSeconds: 15,
+          amountFen: 450,
+          refs: [],
+        },
+      ],
+      totalFen: 450,
+      priceVersion: 'test-prices',
+      now: clock,
+      expiresAt: clock + 30 * 60_000,
+    });
+    expect(quote).not.toHaveProperty('expiresAt');
+    const result = await ledger.call('video.confirm', {
+      ...scope,
+      quoteId: quote.id,
+      itemNumbers: [1],
+      expectedAmountFen: 450,
+      userMessageId: 'quote-age-user',
+      userText: '费用4.50元我确认，开始生成',
+      source: 'built-in-chat',
+      upstreamModel: 'wan3.0-video',
+      now: clock + 7 * 24 * 60 * 60_000,
+    });
+    expect(result.jobs).toEqual([expect.objectContaining({ state: 'APPROVED', quoteId: quote.id, amountFen: 450 })]);
+  } finally {
+    await ledger.close();
+  }
+});
 
 test('a missing platform receipt can be associated with the original task without another submission', async () => {
   const { workflow, say, platforms, model } = await setup();
