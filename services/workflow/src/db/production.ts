@@ -1,5 +1,7 @@
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
+import type { DailyProgress } from '../../../../packages/contracts/src/daily.js';
+import { GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 
 type Params = Record<string, any>;
 
@@ -139,6 +141,40 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
     if (!row) throw new Error('VIDEO_QUOTE_NOT_FOUND');
     return { ...row, items: JSON.parse(row.itemsJson) } as Params;
   };
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS video_daily_controls (
+      quoteId TEXT NOT NULL REFERENCES video_quotes(id),
+      itemNo INTEGER NOT NULL,
+      title TEXT,
+      progress TEXT,
+      account TEXT,
+      revision INTEGER NOT NULL,
+      PRIMARY KEY (quoteId, itemNo)
+    );
+    CREATE TABLE IF NOT EXISTS video_daily_derivatives (
+      jobId TEXT NOT NULL REFERENCES video_jobs(id), kind TEXT NOT NULL, filePath TEXT NOT NULL,
+      sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+      PRIMARY KEY (jobId, kind)
+    );
+  `);
+  type Controls = { title: string | null; progress: DailyProgress | null; account: string | null; revision: number };
+  const controls = (quoteId: string, itemNo: number) =>
+    db.prepare('SELECT title,progress,account,revision FROM video_daily_controls WHERE quoteId=? AND itemNo=?').get(quoteId, itemNo) as
+      Controls | undefined;
+  function dailyItem(projectId: string, quoteId: string, itemNo: number) {
+    const q = quote(quoteId);
+    const item = q.items.find((entry: Params) => entry.no === itemNo);
+    if (q.projectId !== projectId || !item) throw new Error('DAILY_ROW_NOT_IN_PROJECT');
+    const job = db.prepare('SELECT * FROM video_jobs WHERE quoteId=? AND itemNo=?').get(quoteId, itemNo) as Params | undefined;
+    return { q, item, job, control: controls(quoteId, itemNo) };
+  }
+  function dailyProgress(job: Params | undefined): DailyProgress {
+    if (!job) return 'pending';
+    if (job.reviewStatus === 'DISCARDED') return 'discarded';
+    if (['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'VOID_NOT_CREATED'].includes(job.state)) return 'failed';
+    if (['SAVED', 'SUCCEEDED'].includes(job.state)) return 'succeeded';
+    return 'pending';
+  }
   const getSettings = () => {
     const row = db.prepare('SELECT json FROM video_settings WHERE id = 1').get() as { json: string } | undefined;
     return row ? JSON.parse(row.json) : {};
@@ -313,6 +349,13 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
                 p.now,
                 p.now,
               );
+              const title = controls(q.id, it.no)?.title;
+              if (title)
+                db.prepare("UPDATE video_jobs SET publishTitle=?,publishTitleSource='user' WHERE quoteId=? AND itemNo=?").run(
+                  title,
+                  q.id,
+                  it.no,
+                );
             }
             const remaining = db.prepare('SELECT COUNT(*) AS n FROM video_jobs WHERE quoteId = ?').get(q.id) as { n: number };
             if (remaining.n === q.items.length) db.prepare("UPDATE video_quotes SET status = 'CONFIRMED' WHERE id = ?").run(q.id);
@@ -324,14 +367,29 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
           })
           .immediate();
 
+      case 'video.mcpProject': {
+        const existing = db.prepare('SELECT projectId FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey) as
+          { projectId: string } | undefined;
+        const { projects } = workspace('workspace.summary', {}) as { projects: { id: string; name: string }[] };
+        const requested = p.project === '我的创作项目' ? GUGA_PROJECT_ID : p.project;
+        const target = requested
+          ? projects.find((project) => project.id === requested || project.name === requested)
+          : existing
+            ? projects.find((project) => project.id === existing.projectId)
+            : projects[0];
+        if (!target) throw new Error('PROJECT_NOT_FOUND');
+        return target;
+      }
       case 'video.openMcpSession':
         return db
           .transaction(() => {
-            const existing = db.prepare('SELECT projectId, chatId FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey);
-            if (existing) return existing;
-            const { projects } = workspace('workspace.summary', {}) as { projects: { id: string; name: string }[] };
-            const target = projects.find((project) => project.id === p.project || project.name === p.project) ?? projects[0];
-            if (!target) throw new Error('PROJECT_NOT_FOUND');
+            const existing = db.prepare('SELECT projectId, chatId FROM mcp_sessions WHERE sessionKey = ?').get(p.sessionKey) as
+              { projectId: string; chatId: string } | undefined;
+            const target = execute('video.mcpProject', p) as { id: string };
+            if (existing) {
+              if (existing.projectId !== target.id) throw new Error('MCP_SESSION_PROJECT_CHANGED');
+              return existing;
+            }
             const chat = workspace('workspace.newChat', { projectId: target.id, title: p.client + ' · 外部 AI' }) as { id: string };
             db.prepare('INSERT INTO mcp_sessions (sessionKey, client, projectId, chatId, createdAt) VALUES (?, ?, ?, ?, ?)').run(
               p.sessionKey,
@@ -374,6 +432,89 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db
           .prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500')
           .all(p.projectId ?? null, p.projectId ?? null);
+      case 'video.dailyRows': {
+        workspace('workspace.project', { projectId: p.projectId });
+        const quotes = db
+          .prepare('SELECT * FROM video_quotes WHERE projectId=? ORDER BY createdAt DESC,rowid DESC')
+          .all(p.projectId) as Params[];
+        const jobs = new Map(
+          (db.prepare('SELECT * FROM video_jobs WHERE projectId=?').all(p.projectId) as Params[]).map((job) => [
+            job.quoteId + ':' + job.itemNo,
+            job,
+          ]),
+        );
+        const paths = db.prepare('SELECT filePath FROM video_daily_derivatives WHERE jobId=? ORDER BY kind').pluck();
+        return {
+          rows: quotes.flatMap((q) =>
+            (JSON.parse(q.itemsJson) as Params[]).map((item) => {
+              const job = jobs.get(q.id + ':' + item.no);
+              const row = controls(q.id, item.no);
+              return {
+                quoteId: q.id,
+                itemNo: item.no,
+                jobId: job?.id ?? null,
+                createdAt: job?.createdAt ?? q.createdAt,
+                storyId: item.storyId,
+                title: item.title,
+                publishTitle: job ? job.publishTitle : (row?.title ?? null),
+                publishTitleSource: job?.publishTitleSource ?? (row?.title ? 'user' : null),
+                category: item.category,
+                prompt: item.prompt,
+                modelId: q.modelId,
+                channel: q.channel,
+                durationSeconds: item.durationSeconds,
+                filePath: job?.filePath ?? null,
+                coverPath: job?.coverPath ?? null,
+                progress: row?.progress ?? dailyProgress(job),
+                account: row ? row.account : (job?.reviewAccount ?? null),
+                cloudState: job?.state ?? q.status,
+                derivativePaths: job ? paths.all(job.id) : [],
+              };
+            }),
+          ),
+        };
+      }
+      case 'video.dailyOne':
+        return dailyItem(p.projectId, p.quoteId, p.itemNo);
+      case 'video.dailyEdit':
+        return db
+          .transaction(() => {
+            const { job, control } = dailyItem(p.projectId, p.quoteId, p.itemNo);
+            const row: Controls = control ?? {
+              title: job?.publishTitle ?? null,
+              progress: null,
+              account: job?.reviewAccount ?? null,
+              revision: 0,
+            };
+            if (p.change.field === 'title') {
+              row.title = p.change.value || null;
+              if (job) {
+                db.prepare('UPDATE video_jobs SET publishTitle=?,publishTitleSource=?,updatedAt=? WHERE id=?').run(
+                  row.title,
+                  row.title ? 'user' : null,
+                  Date.now(),
+                  job.id,
+                );
+              }
+            } else if (p.change.field === 'progress') {
+              row.progress = p.change.value;
+              if (row.progress === 'discarded') row.account = null;
+            } else {
+              const { accounts } = execute('video.publishAccounts', {}) as { accounts: { suffix: string }[] };
+              if (p.change.value && !accounts.some((account) => account.suffix === p.change.value))
+                throw new Error('VIDEO_REVIEW_ACCOUNT_UNKNOWN');
+              row.account = p.change.value;
+              if (row.account) row.progress = 'published';
+              else if (row.progress === 'published') row.progress = null;
+            }
+            db.prepare(
+              `INSERT INTO video_daily_controls VALUES(?,?,?,?,?,?)
+            ON CONFLICT(quoteId,itemNo) DO UPDATE SET title=excluded.title,progress=excluded.progress,
+            account=excluded.account,revision=excluded.revision`,
+            ).run(p.quoteId, p.itemNo, row.title, row.progress, row.account, row.revision + 1);
+            return { saved: true };
+          })
+          .immediate();
       case 'video.getJob':
         return job(String(p.jobId));
       case 'video.qcPending':
@@ -457,8 +598,15 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db
           .transaction(() => {
             const current = job(p.jobId);
-            if (current.state !== 'SAVED' || current.filePath !== p.move.video.from || current.coverPath !== (p.move.cover?.from ?? null)) {
+            if (
+              current.state !== 'SAVED' ||
+              current.filePath !== (p.move.daily?.priorPath ?? p.move.video.from) ||
+              current.coverPath !== (p.move.cover?.from ?? null)
+            ) {
               throw new Error('VIDEO_REVIEW_STATE_CHANGED');
+            }
+            if (p.move.daily && (controls(current.quoteId, current.itemNo)?.revision ?? 0) !== p.move.daily.revision) {
+              throw new Error('DAILY_ROW_CHANGED');
             }
             if (current.coverState === 'PENDING' || db.prepare('SELECT 1 FROM video_review_moves WHERE jobId = ?').get(p.jobId)) {
               throw new Error('VIDEO_REVIEW_BUSY');
@@ -481,11 +629,29 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               filePath: move.video.to,
               coverPath: move.cover?.to ?? null,
               reviewBasePath: move.basePath,
-              reviewStatus: move.action === 'approve' ? 'APPROVED' : 'DISCARDED',
+              reviewStatus:
+                move.action === 'discard'
+                  ? 'DISCARDED'
+                  : move.daily
+                    ? job(p.jobId).reviewStatus === 'DISCARDED'
+                      ? null
+                      : job(p.jobId).reviewStatus
+                    : 'APPROVED',
               reviewAccount: move.account,
             });
+            if (move.daily) {
+              db.prepare('DELETE FROM video_daily_derivatives WHERE jobId=?').run(p.jobId);
+              const insert = db.prepare('INSERT INTO video_daily_derivatives VALUES(?,?,?,?,?)');
+              for (const derived of move.daily.derivatives) insert.run(p.jobId, derived.kind, derived.to, derived.hash, derived.bytes);
+              if (move.daily.detectedDiscard && (controls(updated.quoteId, updated.itemNo)?.revision ?? 0) === move.daily.revision) {
+                db.prepare(
+                  `INSERT INTO video_daily_controls VALUES(?,?,?,'discarded',NULL,1)
+                  ON CONFLICT(quoteId,itemNo) DO UPDATE SET progress='discarded',account=NULL,revision=revision+1`,
+                ).run(updated.quoteId, updated.itemNo, updated.publishTitle ?? null);
+              }
+            }
             db.prepare("UPDATE video_review_moves SET phase = 'COMMITTED' WHERE jobId = ?").run(p.jobId);
-            recordAction(p.jobId, move.action === 'approve' ? 'REVIEW_APPROVE' : 'REVIEW_DISCARD', {
+            recordAction(p.jobId, move.daily ? 'DAILY_SYNC' : move.action === 'approve' ? 'REVIEW_APPROVE' : 'REVIEW_DISCARD', {
               from: move.video.from,
               to: move.video.to,
               cover: move.cover ?? null,

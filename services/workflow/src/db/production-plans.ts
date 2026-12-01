@@ -7,6 +7,7 @@ import {
   type ProductionPlan,
 } from '../../../../packages/contracts/src/production-plan.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
+import { planSources } from '../../../../packages/contracts/src/project-library.js';
 import { hash } from '../../../../packages/domain/src/hash.js';
 
 type Scope = { projectId: string; id: string };
@@ -50,8 +51,8 @@ export function productionPlans(db: Database.Database) {
         const scope = { projectId: WorkspaceId.parse(raw.projectId), id: WorkspaceId.parse(raw.id) };
         const sessionId = WorkspaceId.parse(raw.sessionId);
         const proposed = ProductionPlanInput.parse(raw.plan);
-        const sources = z.array(PlanSource).length(4).parse(raw.sources);
-        const expectedSources = [proposed.storyId, 'baseline-rules', 'guga', 'muscle-dog'];
+        const expectedSources = planSources(scope.projectId, proposed.storyId);
+        const sources = z.array(PlanSource).length(expectedSources.length).parse(raw.sources);
         if (sources.some((source, i) => source.id !== expectedSources[i])) throw new Error('PLAN_SOURCE_MISMATCH');
         const turn = db
           .prepare(

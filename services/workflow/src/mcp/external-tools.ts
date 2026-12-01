@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { roleAssets } from '../../../../packages/contracts/src/project-library.js';
 import { VIDEO_MODELS } from '../../../../packages/providers/src/video/catalog.js';
 import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
@@ -22,9 +23,9 @@ const item = {
     aspectRatio: { type: 'string', enum: ['9:16', '16:9', '1:1'] },
     roles: {
       type: 'array',
-      maxItems: 2,
-      items: { type: 'string', enum: ['guga', 'muscle-dog'] },
-      description: '参考图角色，顺序即参考图 1、2',
+      maxItems: 8,
+      items: { type: 'string', enum: roleAssets.map((role) => role.id) },
+      description: '按顺序选择所用项目的参考图 ID。',
     },
   },
 };
@@ -33,7 +34,7 @@ export const EXTERNAL_TOOLS = [
   {
     name: 'lumi_guide',
     description: '先调用：返回噜咪工作台的制作流程、规则与资料清单、报价与确认规则。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { project: { type: 'string', maxLength: 80 } }, additionalProperties: false },
   },
   {
     name: 'lumi_projects',
@@ -47,7 +48,7 @@ export const EXTERNAL_TOOLS = [
       type: 'object',
       additionalProperties: false,
       required: ['id'],
-      properties: { id: { type: 'string', minLength: 1, maxLength: 60 } },
+      properties: { id: { type: 'string', minLength: 1, maxLength: 60 }, project: { type: 'string', maxLength: 80 } },
     },
   },
   {
@@ -149,6 +150,12 @@ const Call = z.strictObject({
 });
 
 export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof materialLibrary>; production: () => ProductionService }) {
+  async function materialProject(sessionKey: string, requested: unknown) {
+    return deps.ledger.call<{ id: string; name: string }>('video.mcpProject', {
+      sessionKey,
+      project: typeof requested === 'string' ? requested.trim() : '',
+    });
+  }
   async function scopeFor(sessionKey: string, client: string, project?: unknown) {
     const { projectId, chatId } = await deps.ledger.call<{ projectId: string; chatId: string }>('video.openMcpSession', {
       sessionKey,
@@ -161,20 +168,21 @@ export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof
   return async function call(input: unknown): Promise<unknown> {
     const { sessionKey, client, tool, args } = Call.parse(input);
     switch (tool) {
-      case 'lumi_guide':
+      case 'lumi_guide': {
+        const project = await materialProject(sessionKey, args.project);
         return {
           guide: GUIDE,
-          materials: deps.library
-            .list()
-            .filter((item) => item.kind !== 'image')
-            .map(({ id, title, kind, summary, version }) => ({ id, title, kind, summary, version })),
+          project,
+          materials: deps.library.list(project.id).map(({ id, title, kind, summary, version }) => ({ id, title, kind, summary, version })),
         };
+      }
       case 'lumi_projects': {
         const { projects } = await deps.ledger.call<any>('workspace.summary');
         return { projects: projects.map((p: any) => ({ id: p.id, name: p.name })) };
       }
       case 'lumi_material_read': {
-        const item = deps.library.get(String(args.id ?? ''));
+        const project = await materialProject(sessionKey, args.project);
+        const item = deps.library.get(String(args.id ?? ''), project.id);
         if (item.kind === 'image')
           return { id: item.id, title: item.title, kind: 'image', note: '角色参考图会在报价时按 roles 自动附上，不需要上传。' };
         return {

@@ -1,16 +1,5 @@
 import React, { useEffect, useState } from 'react';
-
-const STORIES = [
-  ['tool-replace', '工具替换'],
-  ['door-reveal', '开门出现东西'],
-  ['milk-tea-prank', '奶茶整蛊'],
-  ['mischief', '咕嘎捣乱'],
-  ['giant-chase', '大型物体追逐'],
-];
-const ROLES = [
-  ['guga', '咕嘎'],
-  ['muscle-dog', '筋肉狗'],
-] as const;
+import { projectRoles, stories } from '../../../../packages/contracts/src/project-library.js';
 type Model = {
   modelId: string;
   label: string;
@@ -101,9 +90,9 @@ export function CanvasQuoteForm({
         <label>
           剧情
           <select value={storyId} onChange={(event) => setStoryId(event.target.value)}>
-            {STORIES.map(([id, label]) => (
+            {stories.map(({ id, title }) => (
               <option value={id} key={id}>
-                {label}
+                {title}
               </option>
             ))}
           </select>
@@ -147,7 +136,7 @@ export function CanvasQuoteForm({
         </label>
         <fieldset>
           <legend>角色参考图</legend>
-          {ROLES.map(([id, name]) => (
+          {projectRoles(projectId).map(({ id, title: name }) => (
             <label key={id}>
               <input
                 type="checkbox"

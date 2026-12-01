@@ -31,6 +31,8 @@ import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 import { productionService, QuoteArgs, type ProductionService } from './production/service.js';
 import { videoQuality } from './production/qc.js';
 import { videoReview } from './production/review.js';
+import { DailyEdit, DailyScope } from '../../../packages/contracts/src/daily.js';
+import { analyticsService } from './analytics.js';
 import { externalTools, EXTERNAL_TOOLS } from './mcp/external-tools.js';
 import { VIDEO_MODELS, DEFAULT_VIDEO_PRICES, VIDEO_PRICE_TABLE_CHECKED_AT } from '../../../packages/providers/src/video/catalog.js';
 
@@ -105,6 +107,7 @@ let videoKeys = new Map<'seedance' | 'wan', string>();
 let production: ProductionService;
 let quality: ReturnType<typeof videoQuality>;
 let reviewing: ReturnType<typeof videoReview>;
+let analysis: ReturnType<typeof analyticsService>;
 let external: ReturnType<typeof externalTools>;
 let dispatcherTimer: ReturnType<typeof setInterval> | undefined;
 let closing: Promise<void> | undefined;
@@ -254,6 +257,7 @@ async function execute(method: string, input: any) {
       }
       quality = videoQuality(ledger, config.cacheRoot, config.home);
       reviewing = videoReview(ledger);
+      analysis = analyticsService(ledger, typeof input.desktopDir === 'string' ? input.desktopDir : null);
       await reviewing.recover();
       library = materialLibrary(config.source);
       production = productionService({
@@ -261,9 +265,9 @@ async function execute(method: string, input: any) {
         source: config.source,
         home: config.home,
         desktopDir: typeof input.desktopDir === 'string' ? input.desktopDir : null,
-        storyTitle: (storyId: string) => {
+        storyTitle: (storyId, projectId) => {
           try {
-            return library.get(storyId).title;
+            return library.get(storyId, projectId).title;
           } catch {
             return '其他';
           }
@@ -412,6 +416,24 @@ async function execute(method: string, input: any) {
       return quality.finishCover(input);
     case 'videoReview':
       return reviewing.review(input);
+    case 'dailyRows':
+      return ledger.call('video.dailyRows', DailyScope.parse(input));
+    case 'dailyEdit':
+      return ledger.call('video.dailyEdit', DailyEdit.parse(input));
+    case 'dailySync':
+      return reviewing.organize(input);
+    case 'analysisOpen':
+    case 'analysisSheet':
+    case 'analysisPreview':
+    case 'analysisSave':
+    case 'analysisList':
+    case 'analysisLoad':
+    case 'analysisHighlights':
+    case 'analysisReview':
+    case 'analysisOpenLink':
+    case 'analysisExport':
+    case 'analysisTemplate':
+      return analysis(method, input);
     case 'videoReviewRecord':
       return reviewing.record(input);
     case 'videoPublishAccounts':
@@ -454,9 +476,11 @@ async function execute(method: string, input: any) {
     case 'aiUsage':
       return ledger.call('ai.usageSummary', { since: Number.isSafeInteger(input?.since) ? input.since : 0 });
     case 'materials':
-      return library.list();
-    case 'material':
-      return library.get(input.id);
+    case 'material': {
+      const projectId = input?.projectId === undefined ? undefined : WorkspaceId.parse(input.projectId);
+      if (projectId) await ledger.call('workspace.project', { projectId });
+      return method === 'materials' ? library.list(projectId) : library.get(input.id, projectId);
+    }
     case 'chat': {
       const p = ChatInput.parse(input);
       if (busy.has(p.id)) throw new Error('CHAT_BUSY');
@@ -509,7 +533,7 @@ async function execute(method: string, input: any) {
       const plan = await ledger.call<ProductionPlan>('workspace.getProductionPlan', confirmation);
       if (!plan.batchId) {
         for (const source of plan.sources) {
-          if (library.get(source.id).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
+          if (library.get(source.id, confirmation.projectId).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
         }
       }
       const result = await ledger.call('confirmProductionPlan', { confirmation, now: Date.now() });
@@ -520,7 +544,7 @@ async function execute(method: string, input: any) {
       const detail = await ledger.call('describeBatch', { batchId: (await scopedBatch(p)).id });
       if (!detail.plan) throw new Error('PLAN_BATCH_REQUIRED');
       for (const source of (detail.plan as ProductionPlan).sources) {
-        if (library.get(source.id).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
+        if (library.get(source.id, p.projectId).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
       }
       return ledger.call('renewSimulationQuote', { ...p, now: Date.now() });
     }
@@ -579,7 +603,7 @@ async function execute(method: string, input: any) {
         if (detail.attempt) throw new Error('ATTEMPT_ALREADY_EXISTS');
         const plan = detail.plan as ProductionPlan | null;
         for (const source of plan?.sources ?? []) {
-          if (library.get(source.id).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
+          if (library.get(source.id, projectId).sha256 !== source.sha256) throw new Error('PLAN_SOURCE_CHANGED');
         }
         await ledger.call('approve', {
           batchId,

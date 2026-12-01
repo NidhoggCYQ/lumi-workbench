@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { existsSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { root, buildRoot } from './paths.mjs';
+import { roleAssets } from '../packages/contracts/src/project-library.ts';
 const base = {
   bundle: true,
   platform: 'node',
@@ -43,8 +44,9 @@ if (existsSync(path.join(root, 'apps/desktop/src/renderer/main.tsx'))) {
   }
   const materials = path.join(renderer, 'materials');
   mkdirSync(materials, { recursive: true });
-  copyFileSync(path.join(root, 'resources/materials/roles/咕嘎.jpg'), path.join(materials, 'guga.jpg'));
-  copyFileSync(path.join(root, 'resources/materials/roles/筋肉狗.png'), path.join(materials, 'muscle-dog.png'));
+  for (const role of roleAssets) {
+    copyFileSync(path.join(root, 'resources/materials', role.file), path.join(materials, role.preview));
+  }
 }
 const qc = path.join(buildRoot, 'qc');
 mkdirSync(qc, { recursive: true });

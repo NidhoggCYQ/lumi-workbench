@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
+import { planSources } from '../../../../packages/contracts/src/project-library.js';
 import { QuoteArgs, ConfirmArgs, StatusArgs, type ProductionService } from '../production/service.js';
 import { VideoJobId } from '../../../../packages/contracts/src/video-qc.js';
 import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
@@ -36,7 +37,7 @@ const argumentsByTool = {
       .regex(/^[0-9a-f]{64}$/)
       .optional(),
   }),
-  lumi_assets_search: z.strictObject({ roleId: z.enum(['guga', 'muscle-dog']).optional() }),
+  lumi_assets_search: z.strictObject({ roleId: z.string().min(1).max(40).optional() }),
   lumi_batch_query: z.strictObject({
     batchId: WorkspaceId.optional(),
     before: z.number().int().positive().safe().optional(),
@@ -99,13 +100,13 @@ export function readBridge(
           mediaDocument: media ? await media.lookup(scope.projectId) : null,
           confirmedSettings: null,
           confirmedSettingsStatus: 'NOT_IMPLEMENTED',
-          ruleRefs: library.list().filter((item) => item.kind !== 'image'),
+          ruleRefs: library.list(scope.projectId).filter((item) => item.kind !== 'image'),
           production: false,
         };
         label = '已读取当前项目与 5 套剧情版本';
       } else if (request.tool === 'lumi_context_read') {
         const args = argumentsByTool.lumi_context_read.parse(request.args),
-          item = library.get(args.storyId);
+          item = library.get(args.storyId, scope.projectId);
         if (item.kind === 'image') throw new Error('TEXT_CONTEXT_REQUIRED');
         if (args.expectedSha256 && args.expectedSha256 !== item.sha256) throw new Error('CONTEXT_VERSION_CHANGED');
         data = { ...item, contentKind: 'reference-data', complete: true, adoptedForProduction: false };
@@ -113,13 +114,13 @@ export function readBridge(
         label = '已读取「' + item.title + '」全文';
       } else if (request.tool === 'lumi_assets_search') {
         const args = argumentsByTool.lumi_assets_search.parse(request.args);
-        const items = library.list().filter((item) => item.kind === 'image' && (!args.roleId || args.roleId === item.id));
+        const items = library.list(scope.projectId).filter((item) => item.kind === 'image' && (!args.roleId || args.roleId === item.id));
         data = { items, channelBound: false, uploads: 0 };
         label = '已核对 ' + items.length + ' 份角色参考文件';
       } else if (request.tool === 'lumi_story_draft') {
         const plan = ProductionPlanInput.parse(request.args);
-        const sources = [plan.storyId, 'baseline-rules', 'guga', 'muscle-dog'].map((id) => {
-          const { title, kind, version, sha256 } = library.get(id);
+        const sources = planSources(scope.projectId, plan.storyId).map((id) => {
+          const { title, kind, version, sha256 } = library.get(id, scope.projectId);
           return PlanSource.parse({ id, title, kind, version, sha256 });
         });
         data = await ledger.call<ProductionPlan>('workspace.saveProductionPlan', { ...scope, plan, sources });

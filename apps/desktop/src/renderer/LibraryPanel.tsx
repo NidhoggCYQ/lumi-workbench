@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Icon, type Material } from './ui.js';
-
-const pictures: Record<string, string> = { guga: 'materials/guga.jpg', 'muscle-dog': 'materials/muscle-dog.png' };
+import { Icon, type Material, type Overview } from './ui.js';
 function Document({ text }: { text: string }) {
   // Render supplied text as React text nodes. Embedded HTML/commands never run.
   return (
@@ -16,7 +14,17 @@ function Document({ text }: { text: string }) {
     </div>
   );
 }
-export function LibraryPanel({ materials }: { materials: Material[] }) {
+export function LibraryPanel({
+  materials,
+  projectId,
+  projects,
+  onProject,
+}: {
+  materials: Material[];
+  projectId: string;
+  projects: Overview['projects'];
+  onProject: (id: string) => void;
+}) {
   const [kind, setKind] = useState('all');
   const [selected, setSelected] = useState<string | null>(null);
   const [content, setContent] = useState<Material | null>(null);
@@ -27,7 +35,7 @@ export function LibraryPanel({ materials }: { materials: Material[] }) {
     setError('');
     if (selected)
       void window.lumi
-        .call('material', { id: selected })
+        .call('material', { id: selected, projectId })
         .then((value) => {
           if (current) setContent(value);
         })
@@ -37,7 +45,7 @@ export function LibraryPanel({ materials }: { materials: Material[] }) {
     return () => {
       current = false;
     };
-  }, [selected]);
+  }, [selected, projectId]);
   if (selected)
     return (
       <div className="library-reader">
@@ -57,7 +65,7 @@ export function LibraryPanel({ materials }: { materials: Material[] }) {
             <header className="page-heading">
               <div>
                 <span className="eyebrow">
-                  {content.kind === 'image' ? '角色参考图' : content.kind === 'story' ? '共用剧情' : '基础规则'}
+                  {content.kind === 'image' ? '角色参考图' : content.kind === 'story' ? '剧情配置' : '基础规则'}
                 </span>
                 <h2>{content.title}</h2>
                 <p>内容指纹 {content.version} · 已核对文件 · 尚未绑定制作通道</p>
@@ -67,7 +75,7 @@ export function LibraryPanel({ materials }: { materials: Material[] }) {
             <div className="card document-card">
               {content.kind === 'image' ? (
                 <div className="reference-preview">
-                  <img src={pictures[content.id]} alt={content.title + '正式参考图'} />
+                  <img src={'materials/' + content.preview} alt={content.title + '正式参考图'} />
                   <p>正式制作前仍需核对所选通道与这份文件的真实绑定。</p>
                 </div>
               ) : (
@@ -96,12 +104,28 @@ export function LibraryPanel({ materials }: { materials: Material[] }) {
           <h2>剧情与资料</h2>
           <p>保留全文、版本和来源。看过资料，不等于已经批准制作。</p>
         </div>
-        <span className="tag">5 套剧情 · 2 份角色参考图</span>
+        <span className="tag">
+          {materials.filter((item) => item.kind === 'story').length} 套剧情 · {materials.filter((item) => item.kind === 'image').length}{' '}
+          份角色参考图
+        </span>
       </header>
+      <div className="segments project-library-switch" aria-label="资料所属项目">
+        {projects.map((project) => (
+          <button
+            key={project.id}
+            className={project.id === projectId ? 'active' : ''}
+            aria-pressed={project.id === projectId}
+            onClick={() => onProject(project.id)}
+          >
+            <Icon name="folder" size={15} />
+            {project.name}
+          </button>
+        ))}
+      </div>
       <div className="segments" aria-label="资料分类">
         {[
           ['all', '全部资料'],
-          ['story', '共用剧情'],
+          ['story', '剧情配置'],
           ['image', '角色参考'],
           ['rules', '基础规则'],
         ].map(([value, label]) => (
@@ -117,7 +141,7 @@ export function LibraryPanel({ materials }: { materials: Material[] }) {
             <button key={item.id} className={'material-card card ' + item.kind} onClick={() => setSelected(item.id)}>
               {item.kind === 'image' ? (
                 <div className="material-cover">
-                  <img src={pictures[item.id]} alt={item.title + '参考图'} />
+                  <img src={'materials/' + item.preview} alt={item.title + '参考图'} />
                 </div>
               ) : (
                 <div className="material-symbol">

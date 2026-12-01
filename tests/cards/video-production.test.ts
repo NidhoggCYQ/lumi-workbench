@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fixture } from '../helpers.js';
 import { startWorkflow } from '../workflow-process.js';
@@ -146,7 +146,7 @@ test('marking a verified missing task releases its slot and preserves the origin
 });
 
 test("quote in chat → only the user's real reply confirms → one submission per item → download into the folder rules", async () => {
-  const { f, model, platforms, workflow, say } = await setup();
+  const { f, model, platforms, workflow, say, project } = await setup();
   try {
     // 1. Quote. Nothing is submitted.
     let chat = await say('按工具替换做两条，用 Wan 3.0，480P，帮我报价');
@@ -155,6 +155,14 @@ test("quote in chat → only the user's real reply confirms → one submission p
     expect(quote).toMatchObject({ modelId: 'wan-3.0', resolution: '480p', totalFen: 900, status: 'OPEN' });
     expect(quote.items.map((i: any) => i.amountFen)).toEqual([450, 450]);
     expect(platforms.creates).toHaveLength(0);
+    const dailyKey = { projectId: project.id, quoteId: quote.id, itemNo: 1 };
+    const before = await workflow.call('dailyRows', { projectId: project.id });
+    expect(before.rows).toHaveLength(2);
+    expect(before.rows[0]).toMatchObject({ title: '满院落叶清扫', progress: 'pending', jobId: null });
+    await workflow.call('dailyEdit', { ...dailyKey, change: { field: 'title', value: '扫完满院落叶' } });
+    await expect(
+      workflow.call('dailyEdit', { ...dailyKey, projectId: 'fanying', change: { field: 'progress', value: 'published' } }),
+    ).rejects.toThrow('DAILY_ROW_NOT_IN_PROJECT');
 
     // 2. The AI tries to confirm although the user only asked a question → refused.
     chat = await say('这个报价看起来怎么样？');
@@ -207,6 +215,40 @@ test("quote in chat → only the user's real reply confirms → one submission p
     expect(platforms.creates).toHaveLength(2);
     expect(chat.videoQuotes[0].status).toBe('CONFIRMED');
     expect(model.calls).toBeGreaterThan(0);
+    const first = all.find((job) => job.itemNo === 1);
+    expect(first.publishTitle).toBe('扫完满院落叶');
+    const derivative = path.join(folder, '1-满院落叶清扫-v1-剪辑.mp4');
+    writeFileSync(derivative, Buffer.from('edited evidence'));
+    await workflow.call('videoSaveAccounts', { accounts: [{ name: '发布测试', suffix: 'TEST' }] });
+    await workflow.call('dailyEdit', { ...dailyKey, change: { field: 'account', value: 'TEST' } });
+    const sync = () => workflow.call('dailySync', { projectId: project.id, rows: [{ quoteId: quote.id, itemNo: 1 }] });
+    expect((await sync()).results[0].status).toBe('updated');
+    const published = path.join(folder, '1-满院落叶清扫-v1-剪辑-TEST.mp4');
+    const archived = path.join(folder, '原片', '1-满院落叶清扫-v1.mp4');
+    expect(readFileSync(published).toString()).toBe('edited evidence');
+    expect(readFileSync(archived)).toEqual(video);
+    expect((await workflow.call('dailyRows', { projectId: project.id })).rows[0]).toMatchObject({
+      progress: 'published',
+      cloudState: 'SAVED',
+      filePath: archived,
+      derivativePaths: [published],
+    });
+    writeFileSync(derivative, Buffer.from('a different cut'));
+    expect((await sync()).results[0]).toMatchObject({ status: 'error', code: 'DAILY_AMBIGUOUS_FILES' });
+    expect(readFileSync(published).toString()).toBe('edited evidence');
+    unlinkSync(derivative);
+    await workflow.call('dailyEdit', { ...dailyKey, change: { field: 'progress', value: 'discarded' } });
+    expect((await sync()).results[0].status).toBe('updated');
+    const discarded = path.join(folder, '废片', '1-满院落叶清扫-v1.mp4');
+    expect(readFileSync(discarded)).toEqual(video);
+    await workflow.call('dailyEdit', { ...dailyKey, change: { field: 'progress', value: 'succeeded' } });
+    expect((await sync()).results[0].status).toBe('updated');
+    expect(existsSync(discarded)).toBe(true);
+    await workflow.call('dailyEdit', { ...dailyKey, change: { field: 'account', value: 'TEST' } });
+    expect((await sync()).results[0].status).toBe('updated');
+    expect(readFileSync(archived)).toEqual(video);
+    expect(readFileSync(published).toString()).toBe('edited evidence');
+    expect(platforms.creates).toHaveLength(2);
   } finally {
     await workflow.close();
     await platforms.close();

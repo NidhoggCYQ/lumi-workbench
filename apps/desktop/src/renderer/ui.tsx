@@ -17,6 +17,7 @@ export type Overview = {
   service?: { connectedAt: number; dsh: string; activeChats: number; cursor: number };
 };
 export type Material = {
+  preview?: string;
   id: string;
   title: string;
   kind: string;
@@ -65,6 +66,8 @@ const iconPaths = {
   plus: ['M12 5v14M5 12h14'],
   close: ['M6 6l12 12M18 6 6 18'],
   trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7'],
+  edit: ['m5 16-1 4 4-1L20 7l-3-3L5 16ZM14 7l3 3'],
+  chart: ['M4 3v17h17M8 16v-3M12 16V9M16 16v-5M20 16V5'],
   canvas: ['M3 3h7v7H3ZM14 14h7v7h-7ZM10 6h8v8M6 10v8h8'],
   tasks: ['M10 5h11M10 12h11M10 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2'],
   review: ['M9 12l2 2 4-4', 'M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7Z'],

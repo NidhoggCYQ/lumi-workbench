@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { link, lstat, mkdir, unlink } from 'node:fs/promises';
+import { link, lstat, mkdir, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { PublishAccounts, VideoReview } from '../../../../packages/contracts/src/video-publishing.js';
 import { VideoJobId } from '../../../../packages/contracts/src/video-qc.js';
+import { DailySync } from '../../../../packages/contracts/src/daily.js';
 import type { Ledger } from '../db/client.js';
 
 type FileMove = { from: string; to: string; hash: string };
+type Derivative = FileMove & { kind: string; bytes: number };
 type Move = {
   action: 'approve' | 'discard';
   account: string | null;
@@ -15,6 +17,7 @@ type Move = {
   basePath: string;
   video: FileMove;
   cover: FileMove | null;
+  daily?: { priorPath: string; revision: number; detectedDiscard: boolean; derivatives: Derivative[]; pairedCovers: FileMove[] };
 };
 type MoveRecord = { jobId: string; phase: 'PREPARED' | 'COMMITTED'; data: string };
 
@@ -50,7 +53,101 @@ async function cleanMove(file: FileMove, committed: boolean) {
 }
 
 function files(move: Move) {
-  return move.cover ? [move.video, move.cover] : [move.video];
+  return [move.video, ...(move.cover ? [move.cover] : []), ...(move.daily?.derivatives ?? []), ...(move.daily?.pairedCovers ?? [])];
+}
+
+async function checkedFolder(folder: string) {
+  const existing = await fileOrNull(folder);
+  if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) throw new Error('VIDEO_REVIEW_FOLDER_INVALID');
+  if (!existing) await mkdir(folder);
+}
+
+async function planDailyMove(
+  job: {
+    filePath: string;
+    reviewBasePath: string | null;
+    reviewAccount: string | null;
+    reviewStatus: string | null;
+    sha256: string;
+    coverPath: string | null;
+  },
+  control?: { revision: number; progress: string | null; account: string | null },
+): Promise<Move> {
+  const basePath = job.reviewBasePath ?? job.filePath;
+  const base = path.parse(basePath);
+  if (!path.isAbsolute(basePath) || !/^\d+-.+-v[1-9]\d*$/i.test(base.name)) throw new Error('DAILY_FILENAME_UNVERIFIED');
+  if (!(await fileOrNull(base.dir))?.isDirectory()) throw new Error('VIDEO_REVIEW_FOLDER_INVALID');
+  const originalDir = path.join(base.dir, '原片');
+  const discardDir = path.join(base.dir, '废片');
+  await checkedFolder(originalDir);
+  await checkedFolder(discardDir);
+  const folders = [base.dir, originalDir, discardDir];
+  const account = control ? control.account : job.reviewAccount;
+  const suffixes = [...new Set([null, job.reviewAccount, account])].map((value) => (value ? '-' + value : ''));
+  const rawPaths = folders.flatMap((dir) => suffixes.map((suffix) => path.join(dir, base.name + suffix + base.ext)));
+  const actualSources = [];
+  for (const file of rawPaths) {
+    if ((await fileOrNull(file))?.isFile()) actualSources.push(file);
+  }
+  if (actualSources.length !== 1) throw new Error(actualSources.length ? 'DAILY_AMBIGUOUS_FILES' : 'VIDEO_REVIEW_FILE_CHANGED');
+  const from = actualSources[0]!;
+  await verify(from, job.sha256);
+  const detectedDiscard = path.dirname(from) === discardDir && job.filePath !== from;
+  const discard = detectedDiscard || control?.progress === 'discarded' || (job.reviewStatus === 'DISCARDED' && !account);
+  const publishAccount = discard ? null : account;
+  const tail = publishAccount ? '-' + publishAccount : '';
+  const candidates: { from: string; kind: string }[] = [];
+  for (const dir of folders) {
+    for (const item of await readdir(dir, { withFileTypes: true })) {
+      const file = path.parse(item.name);
+      if (!item.isFile() || !/^(\.mp4|\.mov|\.m4v|\.webm)$/i.test(file.ext)) continue;
+      const kind = ['修复', '剪辑'].find((kind) => suffixes.some((suffix) => file.name === base.name + '-' + kind + suffix));
+      if (kind) candidates.push({ from: path.join(dir, item.name), kind });
+    }
+  }
+  if (new Set(candidates.map(({ kind }) => kind)).size !== candidates.length) throw new Error('DAILY_AMBIGUOUS_FILES');
+  const rawDir = discard ? discardDir : publishAccount && candidates.length ? originalDir : base.dir;
+  const rawTarget = path.join(rawDir, base.name + (rawDir === base.dir ? tail : '') + base.ext);
+  const derivatives: Derivative[] = [];
+  const pairedCovers: FileMove[] = [];
+  for (const candidate of candidates) {
+    const file = path.parse(candidate.from);
+    const targetDir = discard ? discardDir : publishAccount ? base.dir : file.dir;
+    const name = discard || publishAccount ? base.name + '-' + candidate.kind + tail : file.name;
+    derivatives.push({
+      ...candidate,
+      to: path.join(targetDir, name + file.ext),
+      hash: await digest(candidate.from),
+      bytes: (await lstat(candidate.from)).size,
+    });
+    const matches = [];
+    for (const ext of ['.jpg', '.png', '.webp']) {
+      const cover = path.join(file.dir, file.name + ext);
+      if ((await fileOrNull(cover))?.isFile()) matches.push({ cover, ext });
+    }
+    if (matches.length > 1) throw new Error('DAILY_AMBIGUOUS_FILES');
+    if (matches[0]) {
+      const { cover, ext } = matches[0];
+      pairedCovers.push({ from: cover, to: path.join(targetDir, name + ext), hash: await digest(cover) });
+    }
+  }
+  const cover = job.coverPath
+    ? {
+        from: job.coverPath,
+        to: path.join(rawDir, path.parse(rawTarget).name + path.extname(job.coverPath)),
+        hash: await digest(job.coverPath),
+      }
+    : null;
+  return {
+    action: discard ? 'discard' : 'approve',
+    account: publishAccount,
+    watched: false,
+    heard: false,
+    basePath,
+    video: { from, to: rawTarget, hash: job.sha256 },
+    cover,
+    daily: { priorPath: job.filePath, revision: control?.revision ?? 0, detectedDiscard, derivatives, pairedCovers },
+  };
 }
 
 export function videoReview(ledger: Ledger) {
@@ -69,6 +166,42 @@ export function videoReview(ledger: Ledger) {
         // Keep the intent for recovery if either path is unavailable or changed.
       }
     }
+  }
+
+  async function executeMove(jobId: string, move: Move) {
+    await verify(move.video.from, move.video.hash);
+    const affected = files(move);
+    for (const file of affected) {
+      if (file.from !== file.to && (await fileOrNull(file.to))) throw new Error('VIDEO_REVIEW_FILE_EXISTS');
+    }
+    await ledger.call('video.beginReviewMove', { jobId, move });
+    const created: FileMove[] = [];
+    try {
+      for (const file of affected) {
+        if (file.from !== file.to) {
+          try {
+            await link(file.from, file.to);
+            created.push(file);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error('VIDEO_REVIEW_FILE_EXISTS');
+            throw error;
+          }
+        }
+        await verify(file.to, file.hash);
+      }
+    } catch (error) {
+      for (const file of created) await cleanMove(file, false);
+      await clear(jobId, 'PREPARED', error instanceof Error ? error.message : 'VIDEO_REVIEW_FAILED');
+      throw error;
+    }
+    const updated = await ledger.call('video.commitReviewMove', { jobId });
+    try {
+      for (const file of affected) await cleanMove(file, true);
+      await clear(jobId, 'COMMITTED');
+    } catch {
+      // The verified new file is current. Retain the intent to retry cleanup on next start.
+    }
+    return updated;
   }
 
   async function review(raw: unknown) {
@@ -99,51 +232,50 @@ export function videoReview(ledger: Ledger) {
         video: { from: job.filePath, to: target, hash: job.sha256 },
         cover,
       };
-      await verify(move.video.from, move.video.hash);
       if (input.action === 'discard') {
         await mkdir(dir, { recursive: true });
         if (!(await lstat(dir)).isDirectory()) throw new Error('VIDEO_REVIEW_FOLDER_INVALID');
       }
-      for (const file of files(move)) {
-        if (file.from !== file.to && (await fileOrNull(file.to))) throw new Error('VIDEO_REVIEW_FILE_EXISTS');
-      }
-      await ledger.call('video.beginReviewMove', { jobId, move });
-      const created: FileMove[] = [];
-      try {
-        for (const file of files(move)) {
-          if (file.from !== file.to) {
-            try {
-              await link(file.from, file.to);
-              created.push(file);
-            } catch (error) {
-              if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error('VIDEO_REVIEW_FILE_EXISTS');
-              throw error;
-            }
-          }
-          await verify(file.to, file.hash);
-        }
-      } catch (error) {
-        for (const file of created) await cleanMove(file, false);
-        await clear(jobId, 'PREPARED', error instanceof Error ? error.message : 'VIDEO_REVIEW_FAILED');
-        throw error;
-      }
-      const updated = await ledger.call('video.commitReviewMove', { jobId });
-      try {
-        for (const file of files(move)) await cleanMove(file, true);
-        await clear(jobId, 'COMMITTED');
-      } catch {
-        // The verified new file is current. Retain the intent to retry cleanup on next start.
-      }
-      return updated;
+      return await executeMove(jobId, move);
     } finally {
       busy.delete(jobId);
     }
+  }
+
+  async function organize(raw: unknown) {
+    const { projectId, rows } = DailySync.parse(raw);
+    const targets = await Promise.all(rows.map((row) => ledger.call('video.dailyOne', { projectId, ...row })));
+    const results: { quoteId: string; itemNo: number; status: 'updated' | 'skipped' | 'error'; code?: string }[] = [];
+    for (const [index, target] of targets.entries()) {
+      const key = rows[index]!;
+      const { job, control } = target;
+      if (job?.state !== 'SAVED' || !job.filePath || !job.sha256) {
+        results.push({ ...key, status: 'skipped' });
+        continue;
+      }
+      if (busy.has(job.id)) {
+        results.push({ ...key, status: 'error', code: 'VIDEO_REVIEW_BUSY' });
+        continue;
+      }
+      busy.add(job.id);
+      try {
+        const move = await planDailyMove(job, control);
+        await executeMove(job.id, move);
+        results.push({ ...key, status: 'updated' });
+      } catch (error) {
+        results.push({ ...key, status: 'error', code: error instanceof Error ? error.message : 'DAILY_UPDATE_FAILED' });
+      } finally {
+        busy.delete(job.id);
+      }
+    }
+    return { results };
   }
 
   return {
     accounts,
     recover,
     review,
+    organize,
     saveAccounts: (raw: unknown) => ledger.call('video.savePublishAccounts', PublishAccounts.parse(raw)),
     record: (raw: unknown) => ledger.call('video.reviewRecord', VideoJobId.parse(raw)),
   };

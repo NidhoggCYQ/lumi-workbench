@@ -6,6 +6,8 @@ engineStrict: true
 saveExact: true
 autoInstallPeers: false
 verifyDepsBeforeRun: error
+overrides:
+  xlsx@0.20.3: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
 allowBuilds:
   better-sqlite3@13.2.0: true
   electron@45.4.1: true

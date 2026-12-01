@@ -36,7 +36,7 @@
       "properties": {
         "roleId": {
           "type": "string",
-          "enum": ["guga", "muscle-dog"]
+          "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views"]
         }
       },
       "additionalProperties": false
@@ -398,10 +398,10 @@
               },
               "roles": {
                 "type": "array",
-                "maxItems": 2,
+                "maxItems": 8,
                 "items": {
                   "type": "string",
-                  "enum": ["guga", "muscle-dog"]
+                  "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views"]
                 },
                 "description": "要作为参考图的角色，顺序即参考图 1、2"
               }

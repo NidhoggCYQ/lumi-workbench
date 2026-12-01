@@ -219,7 +219,7 @@ async function start() {
     source,
     cacheRoot: cfg.cacheRoot,
     approvalKey,
-    desktopDir: app.getPath('desktop'),
+    desktopDir: backgroundTest ? path.join(profile, 'desktop') : app.getPath('desktop'),
     production: packaged,
   });
   await pushKeys();
@@ -318,6 +318,20 @@ async function start() {
     'videoSetTitle',
     'videoSetCover',
     'videoReview',
+    'dailyRows',
+    'dailyEdit',
+    'dailySync',
+    'analysisOpen',
+    'analysisSheet',
+    'analysisPreview',
+    'analysisSave',
+    'analysisList',
+    'analysisLoad',
+    'analysisHighlights',
+    'analysisReview',
+    'analysisOpenLink',
+    'analysisExport',
+    'analysisTemplate',
     'videoReviewRecord',
     'videoPublishAccounts',
     'videoSaveAccounts',
@@ -359,6 +373,11 @@ async function start() {
         connectionFile: mcpPipe?.connectionFile ?? null,
         running: Boolean(mcpPipe),
       };
+    }
+    if (method === 'analysisOpenLink') {
+      const { url } = await call(method, p);
+      if (!backgroundTest) await shell.openExternal(url);
+      return { opened: true };
     }
     if (method === 'revealVideo') {
       // Path comes from the ledger record of a saved job, never from the renderer.

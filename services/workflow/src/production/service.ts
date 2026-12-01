@@ -76,10 +76,10 @@ export const VideoSettings = z.strictObject({
 });
 export type VideoSettings = z.infer<typeof VideoSettings>;
 
-const ROLE_FILES: Record<string, { file: string; mime: ReferenceImage['mime']; label: string }> = {
-  guga: { file: 'resources/materials/roles/咕嘎.jpg', mime: 'image/jpeg', label: '咕嘎' },
-  'muscle-dog': { file: 'resources/materials/roles/筋肉狗.png', mime: 'image/png', label: '筋肉狗' },
-};
+import { FANYING_PROJECT_ID, roleAssets } from '../../../../packages/contracts/src/project-library.js';
+import { materialLibrary } from '../materials.js';
+
+type FrozenReference = { id: string; sha256: string };
 
 export const QuoteArgs = z.strictObject({
   modelId: z.string().min(1).max(60),
@@ -92,7 +92,7 @@ export const QuoteArgs = z.strictObject({
         prompt: z.string().min(1).max(12000),
         durationSeconds: z.number().int().min(1).max(60),
         aspectRatio: z.enum(['9:16', '16:9', '1:1']),
-        roles: z.array(z.enum(['guga', 'muscle-dog'])).max(2),
+        roles: z.array(z.enum(roleAssets.map((role) => role.id))).max(8),
       }),
     )
     .min(1)
@@ -126,7 +126,7 @@ export type ProductionDeps = {
   source: string;
   home: string;
   desktopDir: string | null;
-  storyTitle: (storyId: string) => string;
+  storyTitle: (storyId: string, projectId: string) => string;
   videoKey: (channel: VideoChannelId) => string | undefined;
   adapter?: (channel: VideoChannelId) => VideoAdapter;
   fetchImpl?: typeof fetch;
@@ -178,16 +178,19 @@ export function productionService(deps: ProductionDeps) {
     if (!s.wan?.workspaceId) return { missing: '未填写百炼业务空间 ID（Workspace ID）' };
     return { endpoint: { baseUrl: wanBaseUrl(s.wan.workspaceId, s.wan.region), apiKey } };
   }
-  function referenceImages(roles: string[]): ReferenceImage[] {
+  const library = materialLibrary(deps.source);
+  function referenceImages(projectId: string, roles: (string | FrozenReference)[]): ReferenceImage[] {
     return roles.map((role) => {
-      const ref = ROLE_FILES[role]!;
-      return { mime: ref.mime, base64: readFileSync(path.join(deps.source, ref.file)).toString('base64') };
+      const ref = library.reference(typeof role === 'string' ? role : role.id, projectId);
+      if (typeof role !== 'string' && role.sha256 !== ref.sha256) throw new Error('VIDEO_REFERENCE_CHANGED');
+      return { mime: ref.mime, base64: ref.bytes.toString('base64') };
     });
   }
-  function videoRoot(s: VideoSettings): string {
-    if (s.videoRoot) return s.videoRoot;
+  function videoRoot(s: VideoSettings, projectId: string): string {
+    const fan = projectId === FANYING_PROJECT_ID;
+    if (s.videoRoot) return fan ? path.join(s.videoRoot, '凡应') : s.videoRoot;
     if (!deps.desktopDir) throw new Error('VIDEO_ROOT_NOT_CONFIGURED');
-    return path.join(deps.desktopDir, '噜咪-视频');
+    return path.join(deps.desktopDir, fan ? '凡应-视频' : '噜咪-视频');
   }
 
   async function models() {
@@ -221,12 +224,12 @@ export function productionService(deps: ProductionDeps) {
       return {
         no: index + 1,
         title: safeSegment(item.title, '未命名'),
-        category: safeSegment(deps.storyTitle(item.storyId), '其他'),
+        category: safeSegment(deps.storyTitle(item.storyId, scope.projectId), '其他'),
         storyId: item.storyId,
         prompt: item.prompt,
         durationSeconds: item.durationSeconds,
         ratio: item.aspectRatio,
-        refs: item.roles,
+        refs: [...new Set(item.roles)].map((id) => ({ id, sha256: library.reference(id, scope.projectId).sha256 })),
         amountFen: price.amountFen,
         basis: price.basis,
       };
@@ -363,6 +366,13 @@ export function productionService(deps: ProductionDeps) {
       if (error instanceof Error && error.message === 'VIDEO_UPDATE_IN_PROGRESS') return;
       throw error;
     }
+    let references: ReferenceImage[];
+    try {
+      references = referenceImages(job.projectId, JSON.parse(job.refsJson));
+    } catch {
+      await deps.ledger.call('video.markRejected', { jobId: job.id, code: 'VIDEO_REFERENCE_CHANGED', message: '参考图未通过核对' });
+      return;
+    }
     try {
       const { taskId } = await adapter(job.channel).create(endpoint, {
         upstreamModel: job.upstreamModel,
@@ -370,7 +380,7 @@ export function productionService(deps: ProductionDeps) {
         resolution: job.resolution,
         ratio: job.ratio,
         durationSeconds: job.durationSeconds,
-        referenceImages: referenceImages(JSON.parse(job.refsJson)),
+        referenceImages: references,
       });
       await deps.ledger.call('video.markAccepted', { jobId: job.id, taskId, nextPollAt: now() + (s.pollIntervalMs ?? 15000) });
     } catch (error) {
@@ -433,7 +443,7 @@ export function productionService(deps: ProductionDeps) {
     const created = new Date(job.createdAt);
     const folderName = `${created.getMonth() + 1}月${created.getDate()}日-${CHANNEL_FOLDER[job.channel as VideoChannelId]}`;
     const groupKey = `${created.getFullYear()}-${created.getMonth() + 1}-${created.getDate()}|${job.channel}|${job.category}`;
-    const folder = path.join(videoRoot(s), folderName, job.category);
+    const folder = path.join(videoRoot(s, job.projectId), folderName, job.category);
     const tempDir = path.join(deps.home, 'downloads');
     try {
       for (const dir of [folder, path.join(folder, '原片'), path.join(folder, '废片'), tempDir]) mkdirSync(dir, { recursive: true });

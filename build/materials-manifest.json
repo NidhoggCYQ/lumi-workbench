@@ -62,6 +62,76 @@
       "path": "resources/rules/数据分析要求.md",
       "bytes": 23696,
       "sha256": "ecd13c4d7e986ed5cbeb0d46385cea75b6882abdf98c42ea05fa90aa8a3009b6"
+    },
+    {
+      "path": "resources/materials/fanying/AI制作工作流.md",
+      "bytes": 828,
+      "sha256": "47b0c71a8c4d339d4f536586ae6d7ef51b2016d7ea9eea52c1700b72c2bb7a3e"
+    },
+    {
+      "path": "resources/materials/fanying/roles/kai-views.jpg",
+      "bytes": 1574449,
+      "sha256": "e32a51a221475bb7009b7cc0936eb14da51b636d21bed0bfee987eb34bce02f4"
+    },
+    {
+      "path": "resources/materials/fanying/roles/kai.png",
+      "bytes": 402786,
+      "sha256": "e989717bfd77ddb6703c4584681a4804febdf452a34484662aefdfda925953fb"
+    },
+    {
+      "path": "resources/materials/fanying/roles/leina-views.png",
+      "bytes": 4184368,
+      "sha256": "a730917bd67a6fb46f4b80d5d249c89da0eb37c50ae863386247b22bd81dabbf"
+    },
+    {
+      "path": "resources/materials/fanying/roles/leina.png",
+      "bytes": 323333,
+      "sha256": "29b0003be62699b0d8f4659652043006ec7bae92379ab3631581bc69dc721ae5"
+    },
+    {
+      "path": "resources/materials/fanying/roles/luohua-views.png",
+      "bytes": 4133358,
+      "sha256": "30ec9a1977fe51e4758a7e2435dd4417984e15c2adfa1260952fb9b1599c60f4"
+    },
+    {
+      "path": "resources/materials/fanying/roles/luohua.png",
+      "bytes": 337881,
+      "sha256": "8161517cdd88f7bf073e0f0d3cc42f6e8d8504868868b9ac50d3811db7851d35"
+    },
+    {
+      "path": "resources/materials/fanying/stories/door-reveal.md",
+      "bytes": 6152,
+      "sha256": "de4bc8244448702d15f248c64a8b3e30d159c7c7dcd433eb174d1a151eb6ca45"
+    },
+    {
+      "path": "resources/materials/fanying/stories/giant-chase.md",
+      "bytes": 7839,
+      "sha256": "1987bb02118e00fa7af3d5a9aab54cd4a5729b5297cc9a9c7abd0570c2bed821"
+    },
+    {
+      "path": "resources/materials/fanying/stories/milk-tea-prank.md",
+      "bytes": 5979,
+      "sha256": "cbdaba7fc45d32d0914640c0a3f92bd86fe51ad8318e2ca073de1f3d04aad2eb"
+    },
+    {
+      "path": "resources/materials/fanying/stories/mischief.md",
+      "bytes": 5428,
+      "sha256": "aecd0c6e16ad5b29910bf65a4b699217532cafd6dadbea4781b6d600d04720e4"
+    },
+    {
+      "path": "resources/materials/fanying/stories/tool-replace.md",
+      "bytes": 8248,
+      "sha256": "6d09e5faba14027d3c00d67d33acf9599865d060b5973f5a3a128da2ee061b70"
+    },
+    {
+      "path": "resources/materials/fanying/制作要求.md",
+      "bytes": 988,
+      "sha256": "1e403302180ea462795892a94b0b8f1fac21ac34843dcc2ac8046404b1aceae6"
+    },
+    {
+      "path": "resources/materials/fanying/基础制作与规则绑定.md",
+      "bytes": 475,
+      "sha256": "d85f07b9661f068accd17757904f11752a16965e65d96d24e24d1564ddf8856c"
     }
   ]
 }

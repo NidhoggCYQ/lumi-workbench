@@ -104,6 +104,14 @@ export async function stageRelease(staging, config) {
     ['third_party/mediabunny/LICENSE', 'Mediabunny-LICENSE'],
   ])
     copy(path.join(root, 'vendor', 'beatdesign', source), path.join(runtime, 'licenses', target));
+  for (const [name, license] of [
+    ['xlsx', 'SheetJS-LICENSE'],
+    ['uplot', 'uPlot-LICENSE'],
+  ]) {
+    const location = packageFolder(name, root);
+    if (!location) throw new Error('RELEASE_DEPENDENCY_MISSING: ' + name);
+    copy(path.join(location, 'LICENSE'), path.join(runtime, 'licenses', license));
+  }
 
   const inventory = new Map();
   collectPackages(root, runtime, ['better-sqlite3', 'electron-updater'], inventory);

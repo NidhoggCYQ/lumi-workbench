@@ -32,6 +32,9 @@ import { BillingPage } from './BillingPage.js';
 import { VideoQuoteCard, quickReplies, yuan, type VideoQuote } from './VideoQuoteCard.js';
 import { VideoJobsPanel } from './VideoJobsPanel.js';
 import { ChatContextMenu, ChatDeleteDialog, type ChatTarget } from './ChatActions.js';
+import { DailyPanel } from './DailyPanel.js';
+import { AnalysisPanel } from './AnalysisPanel.js';
+import './features.css';
 
 declare global {
   interface Window {
@@ -143,7 +146,7 @@ function App() {
   const [projectId, setProjectId] = useState('');
   const [chat, setChat] = useState<WorkspaceChat | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
-  type Page = 'workspace' | 'library' | 'billing' | 'settings';
+  type Page = 'workspace' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
   const [page, setPage] = useState<Page>('workspace');
   // Any non-workspace page hides the chat composer, tabs and status panel.
   const settings = page !== 'workspace';
@@ -167,7 +170,8 @@ function App() {
   const [detail, setDetail] = useState<BatchDetail | null>(null);
   const [ackLoss, setAckLoss] = useState(false);
   const [reviewExpanded, setReviewExpanded] = useState(false);
-  const [materials, setMaterials] = useState<Material[]>([]);
+  const [materialState, setMaterials] = useState<{ projectId: string; items: Material[] } | null>(null);
+  const materials = materialState?.projectId === projectId ? materialState.items : [];
   const [paths, setPaths] = useState<{ source: string; cache: string; profile: string } | null>(null);
   const [theme, setTheme] = useState(localStorage.getItem('theme') ?? 'system');
   const [glass, setGlass] = useState(localStorage.getItem('glass') !== 'off');
@@ -310,17 +314,27 @@ function App() {
     const preferred = localStorage.getItem('active-project');
     const pid = next.projects.find((p) => p.id === preferred)?.id ?? next.projects[0]?.id;
     if (pid) await activateProject(pid, next);
-    const [locations, resources, ai] = await Promise.all([
-      window.lumi.call('paths'),
-      window.lumi.call('materials'),
-      window.lumi.call('aiSettings'),
-    ]);
+    const [locations, ai] = await Promise.all([window.lumi.call('paths'), window.lumi.call('aiSettings')]);
     setPaths(locations);
-    setMaterials(resources);
     setAiView(ai);
     setLoading(false);
     booted.current = true;
   };
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    void window.lumi
+      .call('materials', { projectId })
+      .then((items: Material[]) => {
+        if (active) setMaterials({ projectId, items });
+      })
+      .catch((error) => {
+        if (active) report(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
   useEffect(() => {
     void boot().catch((e) => {
       report(e);
@@ -756,8 +770,8 @@ function App() {
                   aria-current={projectId === p.id ? 'true' : undefined}
                   onClick={() =>
                     void perform(async () => {
-                      setPage('workspace');
                       await activateProject(p.id);
+                      setPage(page === 'library' || page === 'daily' || page === 'analytics' ? page : 'workspace');
                     })
                   }
                 >
@@ -820,12 +834,30 @@ function App() {
         </nav>
         <div className="sidebar-footer">
           <button
+            className={'nav-item ' + (page === 'daily' ? 'active' : '')}
+            aria-current={page === 'daily' ? 'page' : undefined}
+            onClick={() => openPage('daily')}
+            disabled={!projectId}
+          >
+            <Icon name="tasks" size={16} />
+            每日批次
+          </button>
+          <button
             className={'nav-item ' + (page === 'library' ? 'active' : '')}
             aria-current={page === 'library' ? 'page' : undefined}
             onClick={() => openPage('library')}
           >
             <Icon name="library" size={16} />
             剧情与资料
+          </button>
+          <button
+            className={'nav-item ' + (page === 'analytics' ? 'active' : '')}
+            aria-current={page === 'analytics' ? 'page' : undefined}
+            onClick={() => openPage('analytics')}
+            disabled={!projectId}
+          >
+            <Icon name="chart" size={16} />
+            数据分析
           </button>
           <button
             className={'nav-item ' + (page === 'billing' ? 'active' : '')}
@@ -970,12 +1002,34 @@ function App() {
         )}
         {page === 'library' && (
           <section className="workspace-content page-content">
-            <LibraryPanel materials={materials} />
+            <LibraryPanel
+              key={projectId}
+              materials={materials}
+              projectId={projectId}
+              projects={overview.projects}
+              onProject={(id) => {
+                if (id !== projectId)
+                  void perform(async () => {
+                    await activateProject(id);
+                    setPage('library');
+                  });
+              }}
+            />
           </section>
         )}
         {page === 'billing' && (
           <section className="workspace-content page-content">
             <BillingPage simulatedBatches={overview.batches.length} />
+          </section>
+        )}
+        {page === 'daily' && (
+          <section className="workspace-content page-content">
+            <DailyPanel key={projectId} projectId={projectId} projectName={project?.name ?? ''} onSettings={() => openPage('settings')} />
+          </section>
+        )}
+        {page === 'analytics' && (
+          <section className="workspace-content page-content">
+            <AnalysisPanel key={projectId} projectId={projectId} projectName={project?.name ?? ''} />
           </section>
         )}
 
@@ -1272,14 +1326,14 @@ function App() {
             </ol>
             <h3>角色参考</h3>
             <div className="roles">
-              <div className="role">
-                <img src="materials/guga.jpg" alt="咕嘎参考图" />
-                咕嘎
-              </div>
-              <div className="role">
-                <img src="materials/muscle-dog.png" alt="筋肉狗参考图" />
-                筋肉狗
-              </div>
+              {materials
+                .filter((role) => role.kind === 'image' && !role.id.endsWith('-views'))
+                .map((role) => (
+                  <div className="role" key={role.id}>
+                    <img src={'materials/' + role.preview} alt={role.title + '参考图'} />
+                    {role.title}
+                  </div>
+                ))}
             </div>
             <button
               className="text-button"
