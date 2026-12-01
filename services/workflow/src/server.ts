@@ -325,6 +325,8 @@ async function execute(method: string, input: any) {
       return ledger.call('workspace.newChat', NewChatInput.parse(input));
     case 'getChat':
       return withQuotes(await ledger.call('workspace.getChat', ChatScope.parse(input)));
+    case 'deleteChat':
+      return ledger.call('workspace.deleteChat', ChatScope.parse(input));
     case 'saveDraft':
       return ledger.call('workspace.saveDraft', DraftInput.parse(input));
     case 'bindBatch':

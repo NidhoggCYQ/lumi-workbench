@@ -31,6 +31,7 @@ import { SoftwareUpdate } from './SoftwareUpdate.js';
 import { BillingPage } from './BillingPage.js';
 import { VideoQuoteCard, quickReplies, yuan, type VideoQuote } from './VideoQuoteCard.js';
 import { VideoJobsPanel } from './VideoJobsPanel.js';
+import { ChatContextMenu, ChatDeleteDialog, type ChatTarget } from './ChatActions.js';
 
 declare global {
   interface Window {
@@ -155,6 +156,8 @@ function App() {
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [newProject, setNewProject] = useState(false);
+  const [chatMenu, setChatMenu] = useState<{ chat: ChatTarget; x: number; y: number } | null>(null);
+  const [chatToDelete, setChatToDelete] = useState<ChatTarget | null>(null);
   const [confirmingPlan, setConfirmingPlan] = useState<string | null>(null);
   const [operationBusy, setOperationBusy] = useState(false);
   const [busyChats, setBusyChats] = useState<Set<string>>(new Set());
@@ -279,6 +282,19 @@ function App() {
     const next = (await window.lumi.call('newChat', { projectId: pid })) as WorkspaceChat;
     await refresh();
     await openChat(pid, next.id);
+  };
+  const deleteChat = async (target: ChatTarget) => {
+    if (chatRef.current === target.id) await canvasRef.current?.flush();
+    if (draftPending.current?.id === target.id) await flushDraft();
+    await window.lumi.call('deleteChat', { projectId: target.projectId, id: target.id });
+    localStorage.removeItem('unsaved-chat:' + target.id);
+    const key = 'active-chat:' + target.projectId;
+    if (localStorage.getItem(key) === target.id) localStorage.removeItem(key);
+    setOverview((current) => ({ ...current, chats: current.chats.filter((item) => item.id !== target.id) }));
+    if (chatRef.current === target.id) {
+      const next = overview.chats.find((item) => item.projectId === target.projectId && item.id !== target.id);
+      void perform(() => openChat(target.projectId, next?.id ?? null));
+    }
   };
   const perform = async (action: () => Promise<unknown>) => {
     setError('');
@@ -759,6 +775,17 @@ function App() {
                         key={c.id}
                         className={'chat-link ' + (chat?.id === c.id && !settings ? 'active' : '')}
                         aria-current={chat?.id === c.id ? 'page' : undefined}
+                        aria-haspopup="menu"
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          const bounds = event.currentTarget.getBoundingClientRect();
+                          event.currentTarget.focus();
+                          setChatMenu({
+                            chat: c,
+                            x: Math.max(8, Math.min(event.clientX || bounds.left, innerWidth - 168)),
+                            y: Math.max(8, Math.min(event.clientY || bounds.bottom, innerHeight - 56)),
+                          });
+                        }}
                         onClick={() =>
                           void perform(async () => {
                             setPage('workspace');
@@ -1285,6 +1312,20 @@ function App() {
             </div>
           </aside>
         </>
+      )}
+      {chatMenu && (
+        <ChatContextMenu
+          x={chatMenu.x}
+          y={chatMenu.y}
+          onClose={() => setChatMenu(null)}
+          onDelete={() => {
+            setChatToDelete(chatMenu.chat);
+            setChatMenu(null);
+          }}
+        />
+      )}
+      {chatToDelete && (
+        <ChatDeleteDialog chat={chatToDelete} onClose={() => setChatToDelete(null)} onDelete={() => deleteChat(chatToDelete)} />
       )}
       {newProject && (
         <ProjectDialog

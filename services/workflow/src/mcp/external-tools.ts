@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { VIDEO_MODELS } from '../../../../packages/providers/src/video/catalog.js';
 import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import type { ProductionService } from '../production/service.js';
@@ -66,15 +67,7 @@ export const EXTERNAL_TOOLS = [
         project: { type: 'string', maxLength: 80, description: '项目名称或 ID；不填用第一个项目' },
         modelId: {
           type: 'string',
-          enum: [
-            'seedance-2.0',
-            'seedance-2.0-fast',
-            'seedance-2.0-mini',
-            'seedance-2.5',
-            'seedance-2.5-flash',
-            'wan-3.0',
-            'wan-3.0-prime',
-          ],
+          enum: VIDEO_MODELS.map((model) => model.id),
         },
         resolution: { type: 'string', enum: ['480p', '720p', '1080p'] },
         items: { type: 'array', minItems: 1, maxItems: 20, items: item },

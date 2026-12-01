@@ -51,6 +51,7 @@ test('project scope rejects reading, writing and completing another project conv
   try {
     for (const [method, extra] of [
       ['workspace.getChat', {}],
+      ['workspace.deleteChat', {}],
       ['workspace.saveDraft', { text: '不应写入' }],
       ['workspace.startTurn', { text: '不应发送' }],
       ['workspace.finishTurn', { assistantId: 'absent', text: '不应覆盖' }],
@@ -58,6 +59,23 @@ test('project scope rejects reading, writing and completing another project conv
       await expect(ledger.call(method, { ...extra, id: chat.id, projectId: b.id })).rejects.toThrow('CHAT_NOT_IN_PROJECT');
     expect((await ledger.call('workspace.getChat', scope)).messages).toHaveLength(0);
     expect((await ledger.call('workspace.summary')).projects.map((p: any) => p.id)).toContain(a.id);
+  } finally {
+    await ledger.close();
+  }
+});
+
+test('deletion removes a completed ordinary chat while protecting an active reply', async () => {
+  const { ledger, a, scope } = await workspace();
+  try {
+    const other = await ledger.call('workspace.newChat', { projectId: a.id });
+    const turn = await ledger.call('workspace.startTurn', { ...scope, text: '只讨论' });
+    await ledger.call('workspace.saveDraft', { ...scope, text: '这条草稿随会话一起删除' });
+    await expect(ledger.call('workspace.deleteChat', scope)).rejects.toThrow('CHAT_BUSY');
+    await ledger.call('workspace.finishTurn', { ...scope, assistantId: turn.assistantId, text: '已完成' });
+    await expect(ledger.call('workspace.deleteChat', scope)).resolves.toEqual({ deleted: true });
+    await expect(ledger.call('workspace.getChat', scope)).rejects.toThrow('CHAT_NOT_IN_PROJECT');
+    const chats = (await ledger.call('workspace.summary')).chats.filter((item: any) => item.projectId === a.id);
+    expect(chats.map((item: any) => item.id)).toEqual([other.id]);
   } finally {
     await ledger.close();
   }
@@ -121,6 +139,7 @@ test('binding requires same project and revision CAS and creates no new producti
     const bound = await ledger.call('workspace.bindBatch', { ...scope, batchId: batch.batchId, expectedRevision: 0 });
     expect(bound.boundBatchId).toBe(batch.batchId);
     expect(bound.bindingRevision).toBe(1);
+    await expect(ledger.call('workspace.deleteChat', scope)).rejects.toThrow('CHAT_HAS_PRODUCTION_RECORDS');
     await expect(ledger.call('workspace.bindBatch', { ...scope, batchId: null, expectedRevision: 0 })).rejects.toThrow(
       'BINDING_REVISION_CONFLICT',
     );

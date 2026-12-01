@@ -10,7 +10,7 @@ let app, page, frame;
 async function attach() {
   app = await electron.launch({
     executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-    args: [path.join(buildRoot, 'main.cjs')],
+    args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
     env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
     timeout: 30000,
   });

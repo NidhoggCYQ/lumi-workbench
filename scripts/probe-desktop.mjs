@@ -8,7 +8,7 @@ const checks = [],
 const launch = () =>
   electron.launch({
     executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-    args: [path.join(buildRoot, 'main.cjs')],
+    args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
     env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
     timeout: 30000,
   });
@@ -46,6 +46,23 @@ try {
   ).toBe(true);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-light.png') });
   checks.push('Hidden Electron only; shell loads the brand PNG and Windows ICO, project tree, tabs and state pane');
+
+  await page.getByRole('button', { name: '新建会话', exact: true }).click();
+  const disposableLink = page.locator('.project-chats .chat-link[aria-current="page"]');
+  await expect(disposableLink).toBeVisible();
+  const disposable = (await rpc('overview')).chats[0];
+  await disposableLink.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '删除对话' }).click();
+  const deleteDialog = page.getByRole('dialog', { name: '删除对话？' });
+  await deleteDialog.getByRole('button', { name: '取消' }).click();
+  await expect(disposableLink).toBeVisible();
+  await disposableLink.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '删除对话' }).click();
+  await deleteDialog.getByRole('button', { name: '确认删除' }).click();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(disposableLink).toHaveCount(0);
+  await expect(rpc('getChat', { projectId: disposable.projectId, id: disposable.id })).rejects.toThrow('CHAT_NOT_IN_PROJECT');
+  checks.push('Right-click menu: cancel keeps the chat; confirmation deletes it from the local workspace');
 
   const composer = () => page.getByRole('textbox', { name: '发送给噜咪的消息' });
   await composer().fill('请记住：紫色纸飞机。');

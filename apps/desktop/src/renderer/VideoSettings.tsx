@@ -23,7 +23,7 @@ type View = {
     dailyLimitFen?: number;
   };
   catalog: CatalogModel[];
-  defaultPrices: Record<string, Partial<Record<Resolution, number | null>>>;
+  models: { modelId: string; prices: Partial<Record<Resolution, number | null>> }[];
   priceCheckedAt: string;
   keys: { channel: Channel; stored: boolean; masked: string | null }[];
 };
@@ -70,10 +70,11 @@ export function VideoChannels() {
     setVideoRoot(next.settings.videoRoot ?? '');
     setDailyLimit(next.settings.dailyLimitFen === undefined ? '' : (next.settings.dailyLimitFen / 100).toFixed(2));
     const p: Record<string, Partial<Record<Resolution, string>>> = {};
+    const pricesByModel = new Map(next.models.map((model) => [model.modelId, model.prices]));
     for (const model of next.catalog) {
       p[model.id] = {};
       for (const res of model.resolutions) {
-        const value = next.settings.prices?.[model.id]?.[res] ?? next.defaultPrices[model.id]?.[res];
+        const value = pricesByModel.get(model.id)?.[res];
         p[model.id]![res] = value === null || value === undefined ? '' : String(value);
       }
     }
@@ -307,10 +308,10 @@ export function VideoChannels() {
                     </button>
                   </div>
                   <p className="help-text">
-                    Key 在「{channel.console}」申请。价格为空的分辨率不能报价，避免猜价格；
+                    Key 在「{channel.console}」申请。
                     {channel.id === 'seedance'
-                      ? 'Seedance 按官方公式估算 token，实际以平台返回用量为准。'
-                      : 'Wan 3.0 的 480P 单价来自旧工具的实际报价，其余请按百炼官网填写。'}
+                      ? '价格留空的分辨率不能报价。Seedance 按官方公式估算 token，实际以平台返回用量为准。'
+                      : 'Wan 3.0 使用百炼北京地域公开原价。720P 和 1080P 留空时沿用默认价。'}
                   </p>
                 </div>
               )}

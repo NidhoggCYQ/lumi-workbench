@@ -12,6 +12,7 @@ const allowed = [
   'createProject',
   'newChat',
   'getChat',
+  'deleteChat',
   'saveDraft',
   'bindBatch',
   'chat',

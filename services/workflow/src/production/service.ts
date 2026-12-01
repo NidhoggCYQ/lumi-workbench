@@ -155,6 +155,14 @@ export function productionService(deps: ProductionDeps) {
   function prices(s: VideoSettings) {
     const table: Record<string, Partial<Record<Resolution, number | null>>> = {};
     for (const model of VIDEO_MODELS) table[model.id] = { ...DEFAULT_VIDEO_PRICES[model.id], ...(s.prices?.[model.id] ?? {}) };
+    // Previous settings saved the then-unpriced Wan cells as null. Use the published
+    // defaults for those cells while keeping any explicit numeric overrides.
+    const wan = table['wan-3.0']!;
+    const defaults = DEFAULT_VIDEO_PRICES['wan-3.0']!;
+    for (const resolution of ['720p', '1080p'] as const) {
+      const published = defaults[resolution];
+      if (published != null) wan[resolution] ??= published;
+    }
     return table;
   }
   function upstreamOf(s: VideoSettings, modelId: string) {

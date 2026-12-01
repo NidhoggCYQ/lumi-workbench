@@ -22,27 +22,24 @@ const request: VideoTaskRequest = {
   referenceImages: [{ mime: 'image/png', base64: 'aGVsbG8=' }],
 };
 
-test("price table reproduces the official Ark example and the previous tool's Wan quote", () => {
+test('price table reproduces the official Ark example and Beijing Wan rates', () => {
   // Ark docs: Seedance 2.0, 720p, 5 s, no input video ≈ ¥4.97.
   expect(formatFen(priceVideo({ modelId: 'seedance-2.0', resolution: '720p', durationSeconds: 5 }).amountFen)).toBe('¥4.97');
-  // Previous tool (user's real quotes): Wan 3.0, 480P, 15 s = ¥4.50.
-  expect(priceVideo({ modelId: 'wan-3.0', resolution: '480p', durationSeconds: 15 }).amountFen).toBe(450);
-  // Unpublished price is never guessed; invalid specs are refused before any request.
-  expect(() => priceVideo({ modelId: 'wan-3.0', resolution: '720p', durationSeconds: 15 })).toThrow('VIDEO_PRICE_MISSING');
-  expect(() => priceVideo({ modelId: 'seedance-2.0-fast', resolution: '1080p', durationSeconds: 5 })).toThrow(
+  for (const [resolution, amount] of [['480p', 450], ['720p', 900], ['1080p', 1800]] as const) {
+    expect(priceVideo({ modelId: 'wan-3.0', resolution, durationSeconds: 15 }).amountFen).toBe(amount);
+  }
+  expect(() =>
+    priceVideo({ modelId: 'wan-3.0', resolution: '480p', durationSeconds: 15 }, { 'wan-3.0': { '480p': null } }),
+  ).toThrow('VIDEO_PRICE_MISSING');
+  expect(() => priceVideo({ modelId: 'seedance-2.5-flash', resolution: '1080p', durationSeconds: 5 })).toThrow(
     'VIDEO_RESOLUTION_UNSUPPORTED',
   );
   expect(() => priceVideo({ modelId: 'seedance-2.0', resolution: '720p', durationSeconds: 20 })).toThrow('VIDEO_DURATION_OUT_OF_RANGE');
   expect(() => priceVideo({ modelId: 'nope', resolution: '720p', durationSeconds: 5 })).toThrow('VIDEO_MODEL_UNKNOWN');
-  expect(VIDEO_MODELS.map((m) => m.id)).toEqual([
-    'seedance-2.0',
-    'seedance-2.0-fast',
-    'seedance-2.0-mini',
-    'seedance-2.5',
-    'seedance-2.5-flash',
-    'wan-3.0',
-    'wan-3.0-prime',
-  ]);
+  for (const modelId of ['seedance-2.0-fast', 'seedance-2.0-mini', 'wan-3.0-prime']) {
+    expect(() => priceVideo({ modelId, resolution: '720p', durationSeconds: 5 })).toThrow('VIDEO_MODEL_UNKNOWN');
+  }
+  expect(VIDEO_MODELS.map((m) => m.id)).toEqual(['seedance-2.0', 'seedance-2.5', 'seedance-2.5-flash', 'wan-3.0']);
 });
 
 test('Ark adapter sends the documented body, polls to success and returns usage tokens', async () => {

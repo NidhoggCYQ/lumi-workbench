@@ -285,6 +285,7 @@ async function start() {
     'createProject',
     'newChat',
     'getChat',
+    'deleteChat',
     'saveDraft',
     'bindBatch',
     'chat',

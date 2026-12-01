@@ -5,9 +5,8 @@
  * - Seedance: Volcengine Ark docs — create/query video generation task, model pricing
  *   (CNY per 1M tokens; tokens ≈ (input video s + output s) × width × height × fps / 1024,
  *   billed by usage.completion_tokens; only successful videos are billed).
- * - Wan: Alibaba Cloud Model Studio wan3.0 API reference (prices not listed there; the 480P
- *   price below is the ¥0.30/s the user was charged with the previous tool — other
- *   resolutions must be filled in on the settings page before they can be quoted).
+ * - Wan: Alibaba Cloud Model Studio, Beijing list prices for wan3.0-video
+ *   https://docs.bailian.console.aliyun.com/zh/model-studio/wan3-0-video
  * Model ids and prices change; both are editable in settings. A missing price blocks quoting
  * instead of guessing.
  */
@@ -31,7 +30,7 @@ export type VideoModel = {
   maxReferenceImages: number;
 };
 
-export const VIDEO_PRICE_TABLE_VERSION = 'price-table-2026-11-30';
+export const VIDEO_PRICE_TABLE_VERSION = 'price-table-2026-11-30-2';
 export const VIDEO_PRICE_TABLE_CHECKED_AT = '2026-11-30';
 
 export const VIDEO_MODELS: readonly VideoModel[] = [
@@ -41,26 +40,6 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
     label: 'Seedance 2.0',
     upstreamModel: 'doubao-seedance-2-0-260128',
     resolutions: ['480p', '720p', '1080p'],
-    minSeconds: 4,
-    maxSeconds: 15,
-    maxReferenceImages: 9,
-  },
-  {
-    id: 'seedance-2.0-fast',
-    channel: 'seedance',
-    label: 'Seedance 2.0 Fast',
-    upstreamModel: 'doubao-seedance-2-0-fast-260128',
-    resolutions: ['480p', '720p'],
-    minSeconds: 4,
-    maxSeconds: 15,
-    maxReferenceImages: 9,
-  },
-  {
-    id: 'seedance-2.0-mini',
-    channel: 'seedance',
-    label: 'Seedance 2.0 Mini',
-    upstreamModel: 'doubao-seedance-2-0-mini-260615',
-    resolutions: ['480p', '720p'],
     minSeconds: 4,
     maxSeconds: 15,
     maxReferenceImages: 9,
@@ -96,16 +75,6 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
     maxSeconds: 30,
     maxReferenceImages: 10,
   },
-  {
-    id: 'wan-3.0-prime',
-    channel: 'wan',
-    label: 'Wan 3.0 Prime',
-    upstreamModel: 'wan3.0-video-prime',
-    resolutions: ['480p', '720p', '1080p'],
-    minSeconds: 2,
-    maxSeconds: 30,
-    maxReferenceImages: 10,
-  },
 ];
 
 /**
@@ -114,12 +83,9 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
  */
 export const DEFAULT_VIDEO_PRICES: Readonly<Record<string, Partial<Record<Resolution, number | null>>>> = {
   'seedance-2.0': { '480p': 46, '720p': 46, '1080p': 51 },
-  'seedance-2.0-fast': { '480p': 37, '720p': 37 },
-  'seedance-2.0-mini': { '480p': 23, '720p': 23 },
   'seedance-2.5': { '480p': 70, '720p': 70, '1080p': 77 },
   'seedance-2.5-flash': { '480p': 46, '720p': 46 },
-  'wan-3.0': { '480p': 0.3, '720p': null, '1080p': null },
-  'wan-3.0-prime': { '480p': null, '720p': null, '1080p': null },
+  'wan-3.0': { '480p': 0.3, '720p': 0.6, '1080p': 1.2 },
 };
 
 export function videoModel(id: string): VideoModel {

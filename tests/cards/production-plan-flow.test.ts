@@ -217,7 +217,7 @@ test('saved test footage survives interrupted intake, plays in the desktop, and 
   async function launch() {
     return electron.launch({
       executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-      args: [path.join(cacheRoot, 'build/main.cjs')],
+      args: ['--noerrdialogs', path.join(cacheRoot, 'build/main.cjs')],
       env: { ...process.env, LUMI_SOURCE_ROOT: source, LUMI_TEST_PROFILE: f.dir, LUMI_BACKGROUND_TEST: '1' },
       timeout: 20000,
     });

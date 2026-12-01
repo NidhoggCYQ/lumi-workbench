@@ -49,7 +49,7 @@ const platforms = await new FakeVideoPlatforms(videoKey, video).start();
 
 const app = await electron.launch({
   executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-  args: [path.join(buildRoot, 'main.cjs')],
+  args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
   env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
   timeout: 30000,
 });
@@ -62,6 +62,10 @@ try {
   const shot = (name) => page.screenshot({ animations: 'disabled', path: path.join(out, name + '.png') });
   await page.getByRole('textbox', { name: '发送给噜咪的消息' }).waitFor();
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((w) => !w.isVisible()))).toBe(true);
+  await rpc('saveVideoSettings', { prices: { 'wan-3.0': { '480p': 0.3, '720p': null, '1080p': null } } });
+  const videoSettings = await rpc('videoSettings');
+  expect(videoSettings.models.map((model) => model.modelId)).toEqual(['seedance-2.0', 'seedance-2.5', 'seedance-2.5-flash', 'wan-3.0']);
+  expect(videoSettings.models.at(-1).prices).toEqual({ '480p': 0.3, '720p': 0.6, '1080p': 1.2 });
 
   // Settings through the UI: AI key + video key + Wan workspace (endpoint overrides via service for the fake hosts).
   await page.getByRole('button', { name: '设置', exact: true }).click();
@@ -75,6 +79,8 @@ try {
   await expect(page.getByRole('status').filter({ hasText: '已设为当前对话模型' })).toBeVisible();
   await page.getByRole('button', { name: /自定义/ }).click();
   await page.getByRole('button', { name: /阿里云百炼 · 万相 Wan/ }).click();
+  await expect(page.getByLabel('Wan 3.0 720p 单价', { exact: true })).toHaveValue('0.6');
+  await expect(page.getByLabel('Wan 3.0 1080p 单价', { exact: true })).toHaveValue('1.2');
   const workspaceId = page.getByLabel('百炼业务空间 ID');
   const concurrency = page.getByLabel('阿里云百炼 · 万相 Wan 并发上限');
   await workspaceId.fill('ws-probe');

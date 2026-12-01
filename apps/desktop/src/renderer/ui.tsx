@@ -64,6 +64,7 @@ const iconPaths = {
   search: ['M21 21l-5-5', 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z'],
   plus: ['M12 5v14M5 12h14'],
   close: ['M6 6l12 12M18 6 6 18'],
+  trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7'],
   canvas: ['M3 3h7v7H3ZM14 14h7v7h-7ZM10 6h8v8M6 10v8h8'],
   tasks: ['M10 5h11M10 12h11M10 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2'],
   review: ['M9 12l2 2 4-4', 'M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7Z'],

@@ -1599,6 +1599,58 @@ summary {
   gap: 9px;
   margin-top: 22px;
 }
+.chat-menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.chat-context-menu {
+  position: fixed;
+  width: 160px;
+  padding: 4px;
+  border: 1px solid rgb(var(--dsw-border));
+  border-radius: 10px;
+  background: rgb(var(--dsw-surface));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.chat-context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-color: transparent;
+  color: rgb(var(--dsw-err));
+  background: transparent;
+}
+.chat-context-menu button:hover,
+.chat-delete-dialog .chat-delete-button {
+  color: rgb(var(--dsw-err));
+  background: rgb(var(--dsw-err-soft));
+}
+.chat-delete-dialog {
+  width: min(390px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 20px;
+  color: inherit;
+  background: rgb(var(--dsw-surface));
+}
+.chat-delete-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.chat-delete-dialog > p {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-delete-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
 .field-error {
   color: rgb(var(--dsw-err));
   margin-top: 10px;

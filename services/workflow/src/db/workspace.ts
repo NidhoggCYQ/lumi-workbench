@@ -148,6 +148,25 @@ export function workspaceCommands(db: Database.Database) {
       }
       case 'workspace.getChat':
         return fullChat(p);
+      case 'workspace.deleteChat':
+        return db
+          .transaction(() => {
+            const chat = getChat(p.projectId, p.id);
+            if (db.prepare('SELECT 1 FROM workspace_messages WHERE chatId=? AND pending=1').get(chat.id)) throw new Error('CHAT_BUSY');
+            if (
+              chat.boundBatchId ||
+              db.prepare('SELECT 1 FROM video_quotes WHERE chatId=?').get(chat.id) ||
+              db.prepare('SELECT 1 FROM workspace_production_plans WHERE projectId=? AND chatId=?').get(chat.projectId, chat.id)
+            ) {
+              throw new Error('CHAT_HAS_PRODUCTION_RECORDS');
+            }
+            if (db.prepare('SELECT 1 FROM mcp_sessions WHERE chatId=?').get(chat.id)) throw new Error('CHAT_EXTERNAL_BOUND');
+            db.prepare('DELETE FROM workspace_tool_traces WHERE chatId=?').run(chat.id);
+            db.prepare('DELETE FROM workspace_messages WHERE chatId=?').run(chat.id);
+            db.prepare('DELETE FROM workspace_chats WHERE projectId=? AND id=?').run(chat.projectId, chat.id);
+            return { deleted: true };
+          })
+          .immediate();
       case 'workspace.saveDraft': {
         const chat = getChat(p.projectId, p.id);
         if (typeof p.text !== 'string' || p.text.length > 12000) throw new Error('DRAFT_INVALID');
