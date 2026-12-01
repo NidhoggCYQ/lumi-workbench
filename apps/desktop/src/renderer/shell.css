@@ -1266,6 +1266,12 @@ button.ghost {
   display: flex;
   gap: 14px;
 }
+.canvas-quote-form .custom-reference-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .canvas-quote-form fieldset label {
   display: flex;
   align-items: center;

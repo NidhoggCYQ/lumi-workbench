@@ -78,6 +78,7 @@ export type VideoSettings = z.infer<typeof VideoSettings>;
 
 import { FANYING_PROJECT_ID, roleAssets } from '../../../../packages/contracts/src/project-library.js';
 import { materialLibrary } from '../materials.js';
+import { customReferences, CUSTOM_REFERENCE_ID } from './custom-references.js';
 
 type FrozenReference = { id: string; sha256: string };
 
@@ -92,7 +93,7 @@ export const QuoteArgs = z.strictObject({
         prompt: z.string().min(1).max(12000),
         durationSeconds: z.number().int().min(1).max(60),
         aspectRatio: z.enum(['9:16', '16:9', '1:1']),
-        roles: z.array(z.enum(roleAssets.map((role) => role.id))).max(8),
+        roles: z.array(z.union([z.enum(roleAssets.map((role) => role.id)), z.string().regex(CUSTOM_REFERENCE_ID)])).max(8),
       }),
     )
     .min(1)
@@ -126,6 +127,7 @@ export type ProductionDeps = {
   source: string;
   home: string;
   desktopDir: string | null;
+  referenceInbox?: string;
   storyTitle: (storyId: string, projectId: string) => string;
   videoKey: (channel: VideoChannelId) => string | undefined;
   adapter?: (channel: VideoChannelId) => VideoAdapter;
@@ -179,9 +181,12 @@ export function productionService(deps: ProductionDeps) {
     return { endpoint: { baseUrl: wanBaseUrl(s.wan.workspaceId, s.wan.region), apiKey } };
   }
   const library = materialLibrary(deps.source);
+  const custom = customReferences(deps.home, deps.referenceInbox ?? path.join(deps.home, '自定义参考图'));
+  const reference = (id: string, projectId: string) =>
+    CUSTOM_REFERENCE_ID.test(id) ? custom.get(projectId, id) : library.reference(id, projectId);
   function referenceImages(projectId: string, roles: (string | FrozenReference)[]): ReferenceImage[] {
     return roles.map((role) => {
-      const ref = library.reference(typeof role === 'string' ? role : role.id, projectId);
+      const ref = reference(typeof role === 'string' ? role : role.id, projectId);
       if (typeof role !== 'string' && role.sha256 !== ref.sha256) throw new Error('VIDEO_REFERENCE_CHANGED');
       return { mime: ref.mime, base64: ref.bytes.toString('base64') };
     });
@@ -229,7 +234,7 @@ export function productionService(deps: ProductionDeps) {
         prompt: item.prompt,
         durationSeconds: item.durationSeconds,
         ratio: item.aspectRatio,
-        refs: [...new Set(item.roles)].map((id) => ({ id, sha256: library.reference(id, scope.projectId).sha256 })),
+        refs: [...new Set(item.roles)].map((id) => ({ id, sha256: reference(id, scope.projectId).sha256 })),
         amountFen: price.amountFen,
         basis: price.basis,
       };
@@ -551,6 +556,7 @@ export function productionService(deps: ProductionDeps) {
 
   return {
     models,
+    customReferences: custom,
     quote,
     confirm,
     confirmExternal,

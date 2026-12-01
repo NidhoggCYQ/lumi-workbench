@@ -3,3 +3,5 @@ export const VIDEO_CONCURRENCY = {
   max: 10,
   default: 3,
 } as const;
+
+export const MAX_REFERENCE_BYTES = 8 * 1024 * 1024;

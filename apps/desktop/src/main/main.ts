@@ -220,6 +220,8 @@ async function start() {
     cacheRoot: cfg.cacheRoot,
     approvalKey,
     desktopDir: backgroundTest ? path.join(profile, 'desktop') : app.getPath('desktop'),
+    referenceInbox:
+      packaged && !backgroundTest ? path.resolve(process.resourcesPath, '..', '自定义参考图') : path.join(profile, '自定义参考图'),
     production: packaged,
   });
   await pushKeys();
@@ -335,6 +337,7 @@ async function start() {
     'videoReviewRecord',
     'videoPublishAccounts',
     'videoSaveAccounts',
+    'videoImportReference',
     'videoCanvasQuote',
     'videoCanvasResults',
     'backgroundSettings',

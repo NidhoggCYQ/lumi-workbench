@@ -10,6 +10,7 @@ import { VIDEO_MODELS } from '../../../../packages/providers/src/video/catalog.j
 import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import type { ProductionService } from '../production/service.js';
+import { CUSTOM_REFERENCE_ID } from '../production/custom-references.js';
 
 const item = {
   type: 'object',
@@ -24,8 +25,13 @@ const item = {
     roles: {
       type: 'array',
       maxItems: 8,
-      items: { type: 'string', enum: roleAssets.map((role) => role.id) },
-      description: '按顺序选择所用项目的参考图 ID。',
+      items: {
+        anyOf: [
+          { type: 'string', enum: roleAssets.map((role) => role.id) },
+          { type: 'string', pattern: CUSTOM_REFERENCE_ID.source },
+        ],
+      },
+      description: '按顺序填写项目角色 ID 或 lumi_reference_import 返回的外部图片 ID。',
     },
   },
 };
@@ -50,6 +56,16 @@ export const EXTERNAL_TOOLS = [
       additionalProperties: false,
       required: ['id'],
       properties: { id: { type: 'string', minLength: 1, maxLength: 60 }, project: { type: 'string', maxLength: 80 } },
+    },
+  },
+  {
+    name: 'lumi_reference_import',
+    description: '把用户为本次制作指定的图片保存到自定义参考图目录后，按文件名导入当前项目。返回可用于报价的参考图 ID。',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['fileName'],
+      properties: { fileName: { type: 'string', minLength: 1, maxLength: 160 }, project: { type: 'string', maxLength: 80 } },
     },
   },
   {
@@ -173,6 +189,7 @@ export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof
         const project = await materialProject(sessionKey, args.project);
         return {
           guide: GUIDE,
+          referenceFolder: deps.production().customReferences.inbox,
           project,
           materials: deps.library.list(project.id).map(({ id, title, kind, summary, version }) => ({ id, title, kind, summary, version })),
         };
@@ -195,6 +212,10 @@ export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof
           ...(item.usageNote ? { usageNote: item.usageNote } : {}),
           contentKind: 'reference-data',
         };
+      }
+      case 'lumi_reference_import': {
+        const project = await materialProject(sessionKey, args.project);
+        return deps.production().customReferences.importInbox(project.id, args.fileName);
       }
       case 'lumi_video_models':
         return { models: await deps.production().models() };

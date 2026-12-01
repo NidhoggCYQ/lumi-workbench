@@ -105,12 +105,24 @@ internal static class IncrementalUpdate
 
     private static int Apply(string root, Manifest manifest, ZipArchive archive, bool register)
     {
-        if (!Directory.Exists(root) || !File.Exists(SafePath(root, ExeName)))
+        string application = SafePath(root, ExeName);
+        if (!Directory.Exists(root) || !File.Exists(application))
             throw new IOException("找不到现有的噜咪工作台应用目录。");
         foreach (var app in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)))
         {
             using (app)
-                if (!app.HasExited) throw new IOException("请先从系统托盘退出噜咪工作台，再运行此更新包。");
+            {
+                if (app.HasExited) continue;
+                try
+                {
+                    if (String.Equals(app.MainModule.FileName, application, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("请先从系统托盘退出噜咪工作台，再运行此更新包。");
+                }
+                catch (InvalidOperationException)
+                {
+                    if (!app.HasExited) throw;
+                }
+            }
         }
 
         string mutexName;

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { projectRoles, stories } from '../../../../packages/contracts/src/project-library.js';
+import { MAX_REFERENCE_BYTES } from '../../../../packages/contracts/src/video-settings.js';
 type Model = {
   modelId: string;
   label: string;
@@ -8,6 +9,15 @@ type Model = {
   prices: Record<string, number | null>;
 };
 export type CanvasQuoteDraft = { canvasNodeId: string; title: string; prompt: string; ratio?: string; duration?: string | number };
+
+function fileBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
 
 export function CanvasQuoteForm({
   draft,
@@ -29,6 +39,9 @@ export function CanvasQuoteForm({
   const [ratio, setRatio] = useState(['9:16', '16:9', '1:1'].includes(draft.ratio ?? '') ? draft.ratio! : '9:16');
   const [seconds, setSeconds] = useState(String(Number.parseInt(String(draft.duration ?? ''), 10) || 5));
   const [roles, setRoles] = useState<string[]>([]);
+  const [uploads, setUploads] = useState<Record<string, string>>({});
+  const [importing, setImporting] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(draft.title.slice(0, 40) || '画布片段');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,6 +63,46 @@ export function CanvasQuoteForm({
   const resolutions = model?.resolutions.filter((item) => model.prices?.[item] != null) ?? [];
   const chosenResolution = resolutions.includes(resolution) ? resolution : resolutions[0];
 
+  const importImages = async (files: File[]) => {
+    if (files.length === 0) return;
+    if (roles.length + files.length > 8) {
+      setError('每条制作最多选择 8 张参考图。');
+      return;
+    }
+    setImporting(true);
+    setError('');
+    try {
+      for (const file of files) {
+        if (file.size === 0 || file.size > MAX_REFERENCE_BYTES) throw new Error('VIDEO_REFERENCE_SIZE');
+        const image = (await window.lumi.call('videoImportReference', {
+          projectId,
+          chatId,
+          name: file.name,
+          base64: await fileBase64(file),
+        })) as { id: string; name: string };
+        setUploads((previous) => ({ ...previous, [image.id]: image.name }));
+        setRoles((previous) => (previous.includes(image.id) ? previous : [...previous, image.id]));
+      }
+    } catch (cause) {
+      setError(
+        String(cause).includes('VIDEO_REFERENCE_SIZE')
+          ? '每张参考图需小于或等于 8 MB。'
+          : '图片未导入，请选择可读取的 PNG、JPG 或 WebP 图片。',
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const toggleRole = (id: string, checked: boolean) => {
+    if (checked && roles.length >= 8) {
+      setError('每条制作最多选择 8 张参考图。');
+      return;
+    }
+    setRoles((previous) => (checked ? [...previous, id] : previous.filter((value) => value !== id)));
+    setError('');
+  };
+
   const submit = async () => {
     setBusy(true);
     setError('');
@@ -67,7 +120,7 @@ export function CanvasQuoteForm({
       const message = String(cause);
       setError(
         message.includes('VIDEO_TOO_MANY_REFERENCES')
-          ? '此模型支持的参考图较少，请减少勾选的角色。'
+          ? '该模型的参考图数量已达上限，请移除部分图片。'
           : '报价未完成，请检查提示词、模型、分辨率和时长。',
       );
     } finally {
@@ -80,7 +133,7 @@ export function CanvasQuoteForm({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && chosenResolution && title.trim()) void submit();
+          if (!busy && !importing && chosenResolution && title.trim()) void submit();
         }}
       >
         <label>
@@ -135,29 +188,59 @@ export function CanvasQuoteForm({
           />
         </label>
         <fieldset>
-          <legend>角色参考图</legend>
+          <legend>本次参考图</legend>
           {projectRoles(projectId).map(({ id, title: name }) => (
             <label key={id}>
               <input
                 type="checkbox"
                 checked={roles.includes(id)}
-                onChange={(event) => setRoles(event.target.checked ? [...roles, id] : roles.filter((role) => role !== id))}
+                disabled={busy || importing}
+                onChange={(event) => toggleRole(id, event.target.checked)}
               />
               {name}
+              {roles.includes(id) && <span className="muted"> · 第 {roles.indexOf(id) + 1} 张</span>}
             </label>
           ))}
+          {roles
+            .filter((id) => uploads[id])
+            .map((id) => (
+              <div key={id} className="inline-field">
+                <span className="custom-reference-file" title={uploads[id]}>
+                  第 {roles.indexOf(id) + 1} 张 · {uploads[id]}
+                </span>
+                <button type="button" aria-label={'移除 ' + uploads[id]} disabled={busy || importing} onClick={() => toggleRole(id, false)}>
+                  移除
+                </button>
+              </div>
+            ))}
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".png,.jpg,.jpeg,.webp"
+            aria-label="选择外部参考图"
+            hidden
+            multiple
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = '';
+              void importImages(files);
+            }}
+          />
+          <button type="button" disabled={busy || importing} onClick={() => fileInput.current?.click()}>
+            {importing ? '正在导入…' : '添加外部参考图'}
+          </button>
         </fieldset>
-        <p className="muted">按勾选顺序附上参考图。返回对话确认报价后，才会提交生成。</p>
+        <p className="muted">按添加顺序附图。外部参考图支持 PNG、JPG、WebP，每张最多 8 MB。确认报价后才会提交生成。</p>
         {error && (
           <p className="inline-message error" role="alert">
             {error}
           </p>
         )}
         <div className="inline-field">
-          <button className="primary" disabled={busy || !chosenResolution || !title.trim()}>
+          <button className="primary" disabled={busy || importing || !chosenResolution || !title.trim()}>
             报价并返回对话
           </button>
-          <button type="button" disabled={busy} onClick={onClose}>
+          <button type="button" disabled={busy || importing} onClick={onClose}>
             取消
           </button>
         </div>

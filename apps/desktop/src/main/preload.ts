@@ -62,6 +62,7 @@ const allowed = [
   'videoReviewRecord',
   'videoPublishAccounts',
   'videoSaveAccounts',
+  'videoImportReference',
   'videoCanvasQuote',
   'videoCanvasResults',
   'backgroundSettings',

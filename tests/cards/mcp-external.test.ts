@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { FakeVideoPlatforms } from '../fakes/video-platforms.js';
@@ -49,7 +49,21 @@ test('external sessions read materials, require user confirmation and share a tr
     expect(material).toMatchObject({ id: 'tool-replace', contentKind: 'reference-data' });
     expect(material.text.length).toBeGreaterThan(1000);
 
-    const [quote, budgetQuote] = await Promise.all([session('lumi_quote_create', quoteArgs), session('lumi_quote_create', quoteArgs)]);
+    const imageBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1sAAAAASUVORK5CYII=';
+    expect(guide.referenceFolder).toBe(path.join(dir, '自定义参考图'));
+    mkdirSync(guide.referenceFolder);
+    const name = '机械火龙.png';
+    const file = path.join(guide.referenceFolder, name);
+    writeFileSync(file, Buffer.from(imageBase64, 'base64'));
+    await expect(session('lumi_reference_import', { fileName: '../无关图片.png' })).rejects.toThrow('VIDEO_REFERENCE_INVALID_FILE');
+    const uploaded = await session('lumi_reference_import', { fileName: name });
+    expect(uploaded).toMatchObject({ name, id: expect.stringMatching(/^custom-[a-f0-9]{64}$/) });
+    const argsWithImage = { ...quoteArgs, items: [{ ...quoteArgs.items[0], roles: ['guga', 'muscle-dog', uploaded.id] }] };
+    const [quote, budgetQuote] = await Promise.all([
+      session('lumi_quote_create', argsWithImage),
+      session('lumi_quote_create', argsWithImage),
+    ]);
+    writeFileSync(file, Buffer.from('change source image after quote'));
     expect(quote).toMatchObject({ quoteId: expect.stringMatching(/^Q-/), total: '¥4.50' });
     expect((await workflow.call('overview')).chats.filter((chat: { title: string }) => chat.title === 'Codex · 外部 AI')).toHaveLength(1);
     expect(platforms.creates).toHaveLength(0);
@@ -82,6 +96,8 @@ test('external sessions read materials, require user confirmation and share a tr
       )
       .toEqual(['SAVED']);
     expect(platforms.creates).toHaveLength(1);
+    expect(platforms.creates[0]!.body.input.media).toHaveLength(3);
+    expect(platforms.creates[0]!.body.input.media[2].url).toBe('data:image/png;base64,' + imageBase64);
     const { chats } = await workflow.call('overview');
     const external = chats.find((chat: { title: string }) => chat.title === 'Codex · 外部 AI');
     const chat = await workflow.call('getChat', { projectId: external.projectId, id: external.id });

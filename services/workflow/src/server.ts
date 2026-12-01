@@ -272,6 +272,7 @@ async function execute(method: string, input: any) {
             return '其他';
           }
         },
+        referenceInbox: typeof input.referenceInbox === 'string' ? input.referenceInbox : undefined,
         videoKey: (channel) => videoKeys.get(channel),
       });
       // Submits approved jobs, follows accepted tasks and saves finished videos. Restart-safe:
@@ -378,6 +379,13 @@ async function execute(method: string, input: any) {
       mkdirSync(backupDir, { recursive: true });
       const backup = path.join(backupDir, 'ledger-' + Date.now() + '-' + randomUUID() + '.sqlite');
       return ledger.call('video.updateBackup', { file: backup });
+    }
+    case 'videoImportReference': {
+      const { projectId, chatId, name, base64 } = z
+        .strictObject({ projectId: WorkspaceId, chatId: WorkspaceId, name: z.string(), base64: z.string() })
+        .parse(input);
+      await ledger.call('workspace.getChat', { projectId, id: chatId });
+      return production.customReferences.importUpload(projectId, name, base64);
     }
     case 'videoCanvasQuote': {
       const { projectId, chatId, canvasNodeId, ...args } = CanvasVideoQuote.parse(input);

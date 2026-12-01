@@ -350,12 +350,7 @@
       "properties": {
         "modelId": {
           "type": "string",
-          "enum": [
-            "seedance-2.0",
-            "seedance-2.5",
-            "seedance-2.5-flash",
-            "wan-3.0"
-          ]
+          "enum": ["seedance-2.0", "seedance-2.5", "seedance-2.5-flash", "wan-3.0"]
         },
         "resolution": {
           "type": "string",
@@ -400,10 +395,15 @@
                 "type": "array",
                 "maxItems": 8,
                 "items": {
-                  "type": "string",
-                  "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views"]
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views"]
+                    },
+                    { "type": "string", "pattern": "^custom-[a-f0-9]{64}$" }
+                  ]
                 },
-                "description": "要作为参考图的角色，顺序即参考图 1、2"
+                "description": "按顺序填写内置角色 ID 或本次导入的自定义参考图 ID"
               }
             }
           }
