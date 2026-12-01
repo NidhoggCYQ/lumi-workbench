@@ -68,10 +68,13 @@ export function LibraryPanel({
                   {content.kind === 'image' ? '角色参考图' : content.kind === 'story' ? '剧情配置' : '基础规则'}
                 </span>
                 <h2>{content.title}</h2>
-                <p>内容指纹 {content.version} · 已核对文件 · 尚未绑定制作通道</p>
+                <p>
+                  {projects.find((project) => project.id === projectId)?.name} · 内容指纹 {content.version}
+                </p>
               </div>
               <span className="tag">只读查看</span>
             </header>
+            {content.usageNote && <p className="inline-notice">{content.usageNote}</p>}
             <div className="card document-card">
               {content.kind === 'image' ? (
                 <div className="reference-preview">
@@ -162,10 +165,6 @@ export function LibraryPanel({
               </div>
             </button>
           ))}
-      </div>
-      <div className="inline-notice">
-        <Icon name="info" />
-        四份旧规范的全文分发尚未确认。本页基础规则不会冒充旧规范全文。
       </div>
     </div>
   );

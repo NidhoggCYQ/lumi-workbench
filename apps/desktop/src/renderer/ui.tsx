@@ -18,6 +18,7 @@ export type Overview = {
 };
 export type Material = {
   preview?: string;
+  usageNote?: string;
   id: string;
   title: string;
   kind: string;

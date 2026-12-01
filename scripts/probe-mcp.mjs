@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { _electron as electron, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchElectronTest } from '../tests/electron-test.ts';
 import { FakeVideoPlatforms } from '../tests/fakes/video-platforms.ts';
 import { buildRoot, cacheRoot, devEnv, evidenceRoot, root } from './paths.mjs';
 
@@ -118,9 +119,9 @@ try {
   expect((await request('tools/list')).error.message).toContain('请先打开工作台');
   checks.push('MCP 握手、标准错误和工作台关闭时的提示');
 
-  app = await electron.launch({
+  app = await launchElectronTest({
     executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-    args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
+    args: [path.join(buildRoot, 'main.cjs')],
     env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
     timeout: 30000,
   });

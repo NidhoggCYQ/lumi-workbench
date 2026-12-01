@@ -1,7 +1,8 @@
 // Hidden-window probe of the real-generation UI against a scripted fake model and fake video
 // platform (both loopback). Keys are entered through the settings UI (encrypted store path),
 // the quote is confirmed by tapping a quick reply, and the saved file is checked on disk.
-import { _electron as electron, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchElectronTest } from '../tests/electron-test.ts';
 import { cacheRoot, buildRoot, root, evidenceRoot, devEnv } from './paths.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -47,9 +48,9 @@ const model = await new ScriptedModel(modelKey, ({ lastUser, toolResults, histor
 }).start();
 const platforms = await new FakeVideoPlatforms(videoKey, video).start();
 
-const app = await electron.launch({
+const app = await launchElectronTest({
   executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-  args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
+  args: [path.join(buildRoot, 'main.cjs')],
   env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
   timeout: 30000,
 });

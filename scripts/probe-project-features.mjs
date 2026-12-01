@@ -1,14 +1,15 @@
-import { _electron as electron, expect } from '@playwright/test';
-import { mkdtempSync, existsSync, readdirSync } from 'node:fs';
+import { expect } from '@playwright/test';
+import { launchElectronTest } from '../tests/electron-test.ts';
+import { mkdtempSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import * as XLSX from 'xlsx';
 import { buildRoot, cacheRoot, devEnv, evidenceRoot, root } from './paths.mjs';
 
 const profile = mkdtempSync(path.join(cacheRoot, 'profiles/project-features-'));
 const packaged = Boolean(process.env.LUMI_PROJECT_EXE);
-const app = await electron.launch({
+const app = await launchElectronTest({
   executablePath: process.env.LUMI_PROJECT_EXE ?? path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-  args: ['--noerrdialogs', ...(packaged ? [] : [path.join(buildRoot, 'main.cjs')])],
+  args: packaged ? [] : [path.join(buildRoot, 'main.cjs')],
   env: { ...devEnv(), ...(packaged ? {} : { LUMI_SOURCE_ROOT: root }), LUMI_BACKGROUND_TEST: '1', LUMI_TEST_PROFILE: profile },
   timeout: 40000,
 });
@@ -29,7 +30,8 @@ try {
       hidden: BrowserWindow.getAllWindows().every((win) => !win.isVisible()),
     })),
   ).toEqual({ packaged, hidden: true });
-  if (packaged) expect(await app.evaluate(({ app }) => app.getVersion())).toBe('1.0.0-m0.3');
+  const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  if (packaged) expect(await app.evaluate(({ app }) => app.getVersion())).toBe(version);
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   const button = (name) => page.getByRole('button', { name, exact: true });
   const overview = await rpc('overview');

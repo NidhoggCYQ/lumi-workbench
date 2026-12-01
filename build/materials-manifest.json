@@ -125,13 +125,28 @@
     },
     {
       "path": "resources/materials/fanying/制作要求.md",
-      "bytes": 988,
-      "sha256": "1e403302180ea462795892a94b0b8f1fac21ac34843dcc2ac8046404b1aceae6"
+      "bytes": 1033,
+      "sha256": "a88de3e24175ec06bb7a33e0e3e4834637c2fc6b51f3d755fc0c6c022b5de4cc"
     },
     {
       "path": "resources/materials/fanying/基础制作与规则绑定.md",
       "bytes": 475,
       "sha256": "d85f07b9661f068accd17757904f11752a16965e65d96d24e24d1564ddf8856c"
+    },
+    {
+      "path": "resources/materials/guga/制作要求.md",
+      "bytes": 51554,
+      "sha256": "c3fb9d936bdc018a8f46c824187e0a478a1610de56520671a9325e400b3a5389"
+    },
+    {
+      "path": "resources/materials/guga/视频提示词编写规范.md",
+      "bytes": 17437,
+      "sha256": "1517bf83d76f6cf0d2cfa2c463e39a80d48650aadd855d8e1ff651d2b04b627e"
+    },
+    {
+      "path": "resources/materials/fanying/视频提示词编写规范.md",
+      "bytes": 2156,
+      "sha256": "ee7ef38f55246dd8e692d14d6022abb554fc40d7fb9b88e8c5546028f95350fb"
     }
   ]
 }

@@ -1,6 +1,6 @@
 // Captures screenshots of the main pages from a hidden Electron window (never shown on screen).
 // Output: <cache>/evidence/ui/*.png. Uses a fresh throwaway profile and the offline demo model.
-import { _electron as electron } from '@playwright/test';
+import { launchElectronTest } from '../tests/electron-test.ts';
 import { cacheRoot, buildRoot, root, evidenceRoot, devEnv } from './paths.mjs';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import path from 'node:path';
@@ -8,9 +8,9 @@ import path from 'node:path';
 const out = path.join(evidenceRoot, 'ui');
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(path.join(cacheRoot, 'profiles/screenshot-'));
-const app = await electron.launch({
+const app = await launchElectronTest({
   executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-  args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
+  args: [path.join(buildRoot, 'main.cjs')],
   env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
   timeout: 30000,
 });

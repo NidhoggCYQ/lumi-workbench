@@ -1,9 +1,17 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { FANYING_PROJECT_ID, projectRoles, stories } from '../../../packages/contracts/src/project-library.js';
+import { FANYING_PROJECT_ID, GUGA_PROJECT_ID, projectRoles, stories } from '../../../packages/contracts/src/project-library.js';
 
-type Entry = { id: string; title: string; summary: string; file: string; kind: 'story' | 'image' | 'rules'; preview?: string };
+type Entry = {
+  id: string;
+  title: string;
+  summary: string;
+  file: string;
+  kind: 'story' | 'image' | 'rules';
+  preview?: string;
+  usageNote?: string;
+};
 
 const rules = [
   { id: 'baseline-rules', title: '基础制作与规则绑定', file: '基础制作与规则绑定.md', summary: '角色引用、制作分支与验收要求。' },
@@ -13,23 +21,40 @@ const rules = [
   { id: 'rule-analysis', title: '数据分析要求', file: '../rules/数据分析要求.md', summary: '分析资料存放与处理。' },
 ];
 const fanRules = new Set(['baseline-rules', 'rule-workflow', 'rule-production']);
+const promptRule = { id: 'rule-video-prompt', title: '视频提示词编写规范', kind: 'rules' } as const;
+const legacyUsage = '这里保留旧版规则原文。制作时以当前项目、所选剧情和工作台现有通道为准。旧工具命令和页面路径用于查阅。';
 
 export function materialLibrary(sourceRoot: string) {
   const manifest = JSON.parse(readFileSync(path.join(sourceRoot, 'build/materials-manifest.json'), 'utf8')) as {
     files: { path: string; sha256: string; bytes: number }[];
   };
   const entries = new Map(manifest.files.map((entry) => [entry.path, entry]));
-  function catalog(projectId?: string): Entry[] {
+  function catalog(projectId = GUGA_PROJECT_ID): Entry[] {
     const fan = projectId === FANYING_PROJECT_ID;
+    const guga = projectId === GUGA_PROJECT_ID;
     const base = fan ? 'fanying/' : '';
     return [
       ...stories.map((story): Entry => ({ ...story, kind: 'story', file: base + 'stories/' + story.id + '.md' })),
       ...projectRoles(projectId).map((role): Entry => ({ ...role, kind: 'image', summary: '项目角色参考图。' })),
-      ...rules.map((rule): Entry => ({
-        ...rule,
-        kind: 'rules',
-        file: fan && fanRules.has(rule.id) ? base + path.posix.basename(rule.file) : rule.file,
-      })),
+      ...rules.flatMap((rule): Entry[] => {
+        if (rule.id !== 'rule-production') {
+          return [{ ...rule, kind: 'rules', file: fan && fanRules.has(rule.id) ? base + path.posix.basename(rule.file) : rule.file }];
+        }
+        const production: Entry = guga
+          ? { ...rule, kind: 'rules', file: 'guga/制作要求.md', summary: '咕嘎噜咪旧版制作要求原文。', usageNote: legacyUsage }
+          : { ...rule, kind: 'rules', file: fan ? 'fanying/制作要求.md' : rule.file };
+        if (guga)
+          return [
+            { ...promptRule, file: 'guga/视频提示词编写规范.md', summary: '咕嘎噜咪旧版提示词编写规范原文。', usageNote: legacyUsage },
+            production,
+          ];
+        if (fan)
+          return [
+            { ...promptRule, file: 'fanying/视频提示词编写规范.md', summary: '凡应角色引用、连续动作写法与提示词自查。' },
+            production,
+          ];
+        return [production];
+      }),
     ];
   }
   function metadata(item: Entry) {
@@ -42,6 +67,7 @@ export function materialLibrary(sourceRoot: string) {
       kind: item.kind,
       summary: item.summary,
       preview: item.preview,
+      usageNote: item.usageNote,
       bytes: expected.bytes,
       sha256: expected.sha256,
       version: expected.sha256.slice(0, 12),

@@ -1,4 +1,5 @@
-import { _electron as electron, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchElectronTest } from '../tests/electron-test.ts';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { cacheRoot, buildRoot, root, evidenceRoot, devEnv } from './paths.mjs';
@@ -7,9 +8,9 @@ const profile = mkdtempSync(path.join(cacheRoot, 'profiles/production-plan-'));
 let app, page;
 const errors = [];
 async function launch() {
-  app = await electron.launch({
+  app = await launchElectronTest({
     executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-    args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
+    args: [path.join(buildRoot, 'main.cjs')],
     env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
     timeout: 30000,
   });

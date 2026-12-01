@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { _electron as electron, expect as expectUi } from '@playwright/test';
+import { expect as expectUi } from '@playwright/test';
+import { launchElectronTest } from '../electron-test.js';
 import { once } from 'node:events';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -215,9 +216,9 @@ test('saved test footage survives interrupted intake, plays in the desktop, and 
   await writeFile(received, clip);
   let app = await launch();
   async function launch() {
-    return electron.launch({
+    return launchElectronTest({
       executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-      args: ['--noerrdialogs', path.join(cacheRoot, 'build/main.cjs')],
+      args: [path.join(cacheRoot, 'build/main.cjs')],
       env: { ...process.env, LUMI_SOURCE_ROOT: source, LUMI_TEST_PROFILE: f.dir, LUMI_BACKGROUND_TEST: '1' },
       timeout: 20000,
     });

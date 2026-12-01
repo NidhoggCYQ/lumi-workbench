@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { _electron as electron, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchElectronTest } from '../tests/electron-test.ts';
 import { ScriptedModel } from '../tests/fakes/scripted-model.ts';
 import { FakeVideoPlatforms } from '../tests/fakes/video-platforms.ts';
 import { buildRoot, cacheRoot, devEnv, root } from './paths.mjs';
@@ -20,9 +21,9 @@ const model = await new ScriptedModel(modelKey, ({ lastUser, toolResults }) => {
 }).start();
 let app;
 try {
-  app = await electron.launch({
+  app = await launchElectronTest({
     executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-    args: ['--noerrdialogs', path.join(buildRoot, 'main.cjs')],
+    args: [path.join(buildRoot, 'main.cjs')],
     env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
   });
   const page = await app.firstWindow();

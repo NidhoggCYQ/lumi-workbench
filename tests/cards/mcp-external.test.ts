@@ -36,6 +36,15 @@ test('external sessions read materials, require user confirmation and share a tr
     await workflow.call('saveVideoSettings', settings);
     const guide = await session('lumi_guide');
     expect(guide.materials).toContainEqual(expect.objectContaining({ id: 'rule-production' }));
+    expect(guide.materials).toContainEqual(expect.objectContaining({ id: 'rule-video-prompt' }));
+    expect(await session('lumi_material_read', { id: 'rule-video-prompt', project: '凡应' })).toMatchObject({
+      text: expect.stringContaining('铠、蕾娜、逻华'),
+      contentKind: 'reference-data',
+    });
+    expect(await session('lumi_material_read', { id: 'rule-production', project: '咕嘎噜咪' })).toMatchObject({
+      text: expect.stringContaining('同一名28岁男性'),
+      usageNote: expect.stringContaining('旧版规则原文'),
+    });
     const material = await session('lumi_material_read', { id: 'tool-replace' });
     expect(material).toMatchObject({ id: 'tool-replace', contentKind: 'reference-data' });
     expect(material.text.length).toBeGreaterThan(1000);

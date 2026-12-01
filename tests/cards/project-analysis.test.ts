@@ -29,6 +29,15 @@ test('project libraries share the confirmed Guga image while isolating stories a
   expect(library.get('tool-replace', GUGA_PROJECT_ID).text).toContain('筋肉狗');
   expect(() => library.reference('muscle-dog', FANYING_PROJECT_ID)).toThrow('MATERIAL_NOT_FOUND');
   expect(() => library.reference('kai', GUGA_PROJECT_ID)).toThrow('MATERIAL_NOT_FOUND');
+  const gugaPrompt = library.get('rule-video-prompt', GUGA_PROJECT_ID);
+  const fanPrompt = library.get('rule-video-prompt', FANYING_PROJECT_ID);
+  expect(gugaPrompt.text).toContain('真实素材引用');
+  expect(fanPrompt.text).toContain('铠、蕾娜、逻华');
+  expect(fanPrompt.text).not.toContain('筋肉狗');
+  expect(fanPrompt.sha256).not.toBe(gugaPrompt.sha256);
+  expect(library.get('rule-production', GUGA_PROJECT_ID).text).toContain('同一名28岁男性');
+  expect(library.get('rule-production', FANYING_PROJECT_ID).text).toContain('# 凡应 · 制作要求');
+  expect(() => library.get('rule-video-prompt', 'other-project')).toThrow('MATERIAL_NOT_FOUND');
   const f = fixture();
   const ledger = new Ledger(workerFile, f.path, f.key);
   try {
