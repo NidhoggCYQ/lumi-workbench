@@ -333,7 +333,7 @@
   },
   {
     "name": "lumi_video_models",
-    "description": "列出可用的视频生成模型（Seedance / Wan 各版本）、支持的分辨率和时长、官方价目表单价，以及是否已填 Key 可以生成。报价前先调用。",
+    "description": "查看固定规格 Wan 3.0 · 480p、支持时长、单价和生成通道是否就绪。报价前先调用。",
     "parameters": {
       "type": "object",
       "properties": {},
@@ -342,7 +342,7 @@
   },
   {
     "name": "lumi_quote_create",
-    "description": "用户确认剧情、你写完并自查好完整提示词后，调用此工具按官方价目表生成报价（逐条金额和整批合计）。同一视频改稿或重报价时用 replaces 指定原待确认条目，再把新报价发给用户。此工具不会生成视频、不会扣费。",
+    "description": "用户确认剧情、你写完并自查好完整提示词后，调用此工具按 Wan 3.0 · 480p 生成报价（逐条金额和整批合计）。同一视频改稿或重报价时用 replaces 指定原待确认条目，再把新报价发给用户。此工具不会生成视频、不会扣费。",
     "parameters": {
       "type": "object",
       "additionalProperties": false,
@@ -350,11 +350,11 @@
       "properties": {
         "modelId": {
           "type": "string",
-          "enum": ["seedance-2.0", "seedance-2.5", "seedance-2.5-flash", "wan-3.0"]
+          "enum": ["wan-3.0"]
         },
         "resolution": {
           "type": "string",
-          "enum": ["480p", "720p", "1080p"]
+          "enum": ["480p"]
         },
         "items": {
           "type": "array",
@@ -427,7 +427,7 @@
   },
   {
     "name": "lumi_quote_confirm",
-    "description": "只有当用户在本轮消息里明确回复确认报价（例如“费用13.50元我确认，开始生成”“先生成前两个”）时才调用。工具会读取用户本轮的原话核对，不是用户本人确认会被拒绝。可以用 itemNumbers 只确认其中几条；不传则确认这份报价仍待确认的条目。",
+    "description": "只有当用户在本轮消息里明确回复确认报价（例如“费用13.50元我确认，开始生成”“先生成前两个”）时才调用。工具会读取用户本轮的原话核对，不是用户本人确认会被拒绝。可以用 itemNumbers 只确认其中几条；不传则确认这份报价仍待确认的条目。旧规格返回 VIDEO_SPEC_LOCKED，须按 Wan 3.0 · 480p 重新报价并等待确认。",
     "parameters": {
       "type": "object",
       "additionalProperties": false,

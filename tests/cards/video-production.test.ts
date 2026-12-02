@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { clock, fixture, workerFile } from '../helpers.js';
 import { Ledger } from '../../services/workflow/src/db/client.js';
 import { startWorkflow } from '../workflow-process.js';
@@ -62,7 +63,7 @@ async function setup() {
     });
     await workflow.call('setSecrets', { aiKeys: { custom: modelKey }, videoKeys: { wan: videoKey } });
     await workflow.call('saveVideoSettings', {
-      wan: { baseUrl: platforms.origin + '/wan/api/v1' },
+      wan: { baseUrl: platforms.origin + '/wan/api/v1', upstream: { 'wan-3.0': 'legacy-model-override' } },
       videoRoot: path.join(f.dir, 'videos'),
       pollIntervalMs: 0,
     });
@@ -127,6 +128,90 @@ test('a video quote can be confirmed days after it was created', async () => {
       now: clock + 7 * 24 * 60 * 60_000,
     });
     expect(result.jobs).toEqual([expect.objectContaining({ state: 'APPROVED', quoteId: quote.id, amountFen: 450 })]);
+  } finally {
+    await ledger.close();
+  }
+});
+
+test('legacy video specs require a new confirmation and only unsent old jobs are stopped', async () => {
+  const f = fixture();
+  let ledger = new Ledger(workerFile, f.path, f.key);
+  const scope = { projectId: 'fanying', chatId: 'old-spec-test' };
+  const spec = { modelId: 'wan-3.0', channel: 'wan', resolution: '480p' };
+  const items = ['已确认未发出', '平台已受理', '发送中断', '仍待确认', '旧平台模型'].map((title, index) => ({
+    no: index + 1,
+    title,
+    storyId: 'tool-replace',
+    category: '工具替换',
+    prompt: PROMPT,
+    ratio: '9:16',
+    durationSeconds: 15,
+    amountFen: 450,
+    refs: [],
+  }));
+  const create = (values: typeof spec, entries = items) =>
+    ledger.call('video.createQuote', {
+      ...scope,
+      ...values,
+      items: entries,
+      assistantId: randomUUID(),
+      totalFen: entries.length * 450,
+      priceVersion: 'test-prices',
+      now: clock,
+    });
+  const confirm = (quoteId: string, itemNumbers: number[], upstreamModel = 'wan3.0-video') =>
+    ledger.call('video.confirm', {
+      ...scope,
+      quoteId,
+      itemNumbers,
+      upstreamModel,
+      expectedAmountFen: itemNumbers.length * 450,
+      userMessageId: randomUUID(),
+      userText: '我确认，开始生成',
+      source: 'built-in-chat',
+      now: clock,
+    });
+  try {
+    await expect(create({ ...spec, resolution: '720p' })).rejects.toThrow('VIDEO_SPEC_LOCKED');
+    await expect(create({ ...spec, modelId: 'seedance-2.0', channel: 'seedance' })).rejects.toThrow('VIDEO_SPEC_LOCKED');
+    const original = await create(spec);
+    await expect(confirm(original.id, [1], 'legacy-model-override')).rejects.toThrow('VIDEO_SPEC_LOCKED');
+    const { jobs } = await confirm(original.id, [1, 2, 3, 5]);
+    const [unsent, accepted, interrupted, overridden] = jobs;
+    for (const { id } of [accepted, interrupted]) await ledger.call('video.markSending', { jobId: id });
+    await ledger.call('video.markAccepted', { jobId: accepted.id, taskId: 'old-platform-task', nextPollAt: clock });
+    await ledger.close();
+    const legacy = new DatabaseSync(f.path);
+    try {
+      legacy.prepare("UPDATE video_quotes SET resolution = '720p' WHERE id = ?").run(original.id);
+      legacy.prepare("UPDATE video_jobs SET resolution = '720p' WHERE quoteId = ? AND itemNo <> 5").run(original.id);
+      legacy.prepare("UPDATE video_jobs SET upstreamModel = 'legacy-model-override' WHERE id = ?").run(overridden.id);
+    } finally {
+      legacy.close();
+    }
+    ledger = new Ledger(workerFile, f.path, f.key);
+    await expect(confirm(original.id, [4])).rejects.toThrow('VIDEO_SPEC_LOCKED');
+    const migrated = await ledger.call('video.listQuotes', { chatId: scope.chatId });
+    expect(migrated[0]).toMatchObject({
+      resolution: '720p',
+      pendingItemNumbers: [4],
+      confirmations: [expect.objectContaining({ amountFen: 1800 })],
+    });
+    expect(migrated[0].jobs).toEqual([
+      expect.objectContaining({ id: unsent.id, state: 'VOID_NOT_CREATED', errorCode: 'VIDEO_SPEC_LOCKED' }),
+      expect.objectContaining({ id: accepted.id, state: 'ACCEPTED', resolution: '720p', taskId: 'old-platform-task' }),
+      expect.objectContaining({ id: interrupted.id, state: 'UNKNOWN', errorCode: 'PROCESS_INTERRUPTED' }),
+      expect.objectContaining({ id: overridden.id, state: 'VOID_NOT_CREATED', errorCode: 'VIDEO_SPEC_LOCKED' }),
+    ]);
+    await expect(ledger.call('video.markSending', { jobId: unsent.id })).rejects.toThrow('VIDEO_SPEC_LOCKED');
+    await expect(ledger.call('video.observe', { jobId: accepted.id, status: { state: 'running' } })).resolves.toMatchObject({
+      state: 'RUNNING',
+    });
+    await ledger.call('video.saveSettings', { settings: { dailyLimitFen: 1350 } });
+    const revised = await create(spec, [{ ...items[3]!, no: 1 }]);
+    expect(revised.items[0].videoId).toBe(original.items[3].videoId);
+    const fresh = await confirm(revised.id, [1]);
+    await expect(ledger.call('video.markSending', { jobId: fresh.jobs[0].id })).resolves.toMatchObject({ state: 'SENDING' });
   } finally {
     await ledger.close();
   }

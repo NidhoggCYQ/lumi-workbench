@@ -65,8 +65,9 @@ try {
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((w) => !w.isVisible()))).toBe(true);
   await rpc('saveVideoSettings', { prices: { 'wan-3.0': { '480p': 0.3, '720p': null, '1080p': null } } });
   const videoSettings = await rpc('videoSettings');
-  expect(videoSettings.models.map((model) => model.modelId)).toEqual(['seedance-2.0', 'seedance-2.5', 'seedance-2.5-flash', 'wan-3.0']);
-  expect(videoSettings.models.at(-1).prices).toEqual({ '480p': 0.3, '720p': 0.6, '1080p': 1.2 });
+  expect(videoSettings.models.map(({ modelId, resolutions, prices }) => ({ modelId, resolutions, prices }))).toEqual([
+    { modelId: 'wan-3.0', resolutions: ['480p'], prices: { '480p': 0.3 } },
+  ]);
 
   // Settings through the UI: AI key + video key + Wan workspace (endpoint overrides via service for the fake hosts).
   await page.getByRole('button', { name: '设置', exact: true }).click();
@@ -80,8 +81,9 @@ try {
   await expect(page.getByRole('status').filter({ hasText: '已设为当前对话模型' })).toBeVisible();
   await page.getByRole('button', { name: /自定义/ }).click();
   await page.getByRole('button', { name: /阿里云百炼 · 万相 Wan/ }).click();
-  await expect(page.getByLabel('Wan 3.0 720p 单价', { exact: true })).toHaveValue('0.6');
-  await expect(page.getByLabel('Wan 3.0 1080p 单价', { exact: true })).toHaveValue('1.2');
+  await expect(page.getByLabel('Wan 3.0 480p 单价', { exact: true })).toHaveValue('0.3');
+  await expect(page.getByLabel('Wan 3.0 平台模型 ID', { exact: true })).toHaveJSProperty('readOnly', true);
+  await expect(page.getByLabel('Wan 3.0 720p 单价', { exact: true })).toHaveCount(0);
   const workspaceId = page.getByLabel('百炼业务空间 ID');
   const concurrency = page.getByLabel('阿里云百炼 · 万相 Wan 并发上限');
   await workspaceId.fill('ws-probe');
@@ -101,7 +103,7 @@ try {
   expect(settings.concurrency.wan).toBe(3);
   await rpc('saveVideoSettings', {
     ...settings,
-    wan: { ...settings.wan, baseUrl: platforms.origin + '/wan/api/v1' },
+    wan: { ...settings.wan, baseUrl: platforms.origin + '/wan/api/v1', upstream: { 'wan-3.0': 'legacy-model-override' } },
     videoRoot,
     pollIntervalMs: 0,
   });
@@ -128,6 +130,7 @@ try {
   await expect(card).toContainText('已在对话中确认 ¥4.50', { timeout: 30000 });
   await expect(card.getByText('已存盘')).toBeVisible({ timeout: 30000 });
   expect(platforms.creates.length).toBe(1);
+  expect(platforms.creates[0].body).toMatchObject({ model: 'wan3.0-video', parameters: { resolution: '480P' } });
   const jobs = await rpc('videoJobs');
   expect(jobs).toHaveLength(1);
   expect(jobs[0].state).toBe('SAVED');

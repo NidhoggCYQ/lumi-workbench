@@ -150,7 +150,21 @@ try {
     'lumi_video_title_set',
     'lumi_video_cover_set',
   ]);
-  checks.push('关闭时启动的接入脚本在工作台打开后能列出全部工具，管道拒绝错误令牌');
+  const { properties } = list.result.tools.find(({ name }) => name === 'lumi_quote_create').inputSchema;
+  expect(properties.modelId.enum).toEqual(['wan-3.0']);
+  expect(properties.resolution.enum).toEqual(['480p']);
+  const { models } = await tool('lumi_video_models', {});
+  expect(models.map(({ modelId, resolutions }) => ({ modelId, resolutions }))).toEqual([{ modelId: 'wan-3.0', resolutions: ['480p'] }]);
+  const incompatible = await request('tools/call', {
+    name: 'lumi_quote_create',
+    arguments: {
+      modelId: 'seedance-2.0',
+      resolution: '480p',
+      items: [{ title: '验证固定规格', storyId: 'tool-replace', prompt: '测试', durationSeconds: 5, aspectRatio: '9:16', roles: [] }],
+    },
+  });
+  expect(incompatible.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('新视频固定为 Wan 3.0') }] });
+  checks.push('关闭时启动的接入脚本在工作台打开后能列出全部工具，管道拒绝错误令牌，报价仅接受 Wan 3.0 · 480p');
 
   await rpc('setVideoKey', { channel: 'wan', key: fakeKey });
   await rpc('saveVideoSettings', {

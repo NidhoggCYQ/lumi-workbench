@@ -1,4 +1,5 @@
 import React from 'react';
+import { canGenerateVideo, VIDEO_REQUOTE_MESSAGE } from '../../../../packages/contracts/src/video-settings.js';
 import { Icon } from './ui.js';
 import { VideoQuality } from './VideoQuality.js';
 import { VideoPublishing } from './VideoPublishing.js';
@@ -83,6 +84,7 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
   const jobByItem = new Map(quote.jobs.map((job) => [job.itemNo, job]));
   const closed = new Map(quote.closedItems?.map((item) => [item.itemNo, item]));
   const items = quote.items.filter((item) => closed.get(item.no)?.replacementQuoteId !== null);
+  const needsRequote = quote.status === 'OPEN' && !canGenerateVideo(quote.modelId, quote.resolution);
   if (!items.length) return null;
   return (
     <article className="card video-quote" aria-label="报价">
@@ -114,11 +116,17 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
                 )}
                 {job?.state === 'SAVED' && <VideoQuality state={job.qcState} json={job.qcJson} />}
                 {job?.state === 'SAVED' && <VideoPublishing job={job} showFrames />}
-                {job && ['FAILED', 'REJECTED'].includes(job.state) && job.errorMessage && (
+                {job && ['FAILED', 'REJECTED', 'VOID_NOT_CREATED'].includes(job.state) && job.errorMessage && (
                   <small className="vq-error">{job.errorMessage}</small>
                 )}
               </span>
-              {job ? <JobStatus state={job.state} /> : revision && <span className="status idle">已换新报价</span>}
+              {job ? (
+                <JobStatus state={job.state} />
+              ) : revision ? (
+                <span className="status idle">已换新报价</span>
+              ) : (
+                needsRequote && <span className="status idle">需重新报价</span>
+              )}
               <span className="vq-amount mono">{yuan(item.amountFen)}</span>
             </li>
           );
@@ -142,7 +150,9 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
             ? '这份报价已结束'
             : quote.status === 'CONFIRMED'
               ? '全部条目已确认'
-              : '在对话中确认本报价的有效条目后开始生成'}
+              : needsRequote
+                ? VIDEO_REQUOTE_MESSAGE
+                : '在对话中确认本报价的有效条目后开始生成'}
           {' · 按官方价目表计算，生成后按平台实际用量对账'}
         </span>
       </footer>
@@ -153,7 +163,7 @@ export function VideoQuoteCard({ quote }: { quote: VideoQuote }) {
 /** Confirmation shortcuts belong to the latest quote, even if an older quote is still open. */
 export function quickReplies(quotes: VideoQuote[]): string[] {
   const open = quotes.at(-1);
-  if (open?.status !== 'OPEN') return [];
+  if (open?.status !== 'OPEN' || !canGenerateVideo(open.modelId, open.resolution)) return [];
   const unavailable = new Set([...open.jobs.map(({ itemNo }) => itemNo), ...(open.closedItems ?? []).map(({ itemNo }) => itemNo)]);
   const remaining = open.items.filter((item) => !unavailable.has(item.no));
   if (!remaining.length) return [];

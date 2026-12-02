@@ -19,9 +19,14 @@ import type { Ledger } from '../db/client.js';
 import { nextVideoName, videoStoryTitle } from './naming.js';
 import { VideoJobId, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
 import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
-import { VIDEO_CONCURRENCY } from '../../../../packages/contracts/src/video-settings.js';
 import {
-  VIDEO_MODELS,
+  canGenerateVideo,
+  VIDEO_CONCURRENCY,
+  VIDEO_GENERATION,
+  VIDEO_REQUOTE_MESSAGE,
+  VIDEO_SPEC_LOCKED,
+} from '../../../../packages/contracts/src/video-settings.js';
+import {
   VIDEO_PRICE_TABLE_VERSION,
   VIDEO_PRICE_TABLE_CHECKED_AT,
   DEFAULT_VIDEO_PRICES,
@@ -85,8 +90,8 @@ import { customReferences, CUSTOM_REFERENCE_ID } from './custom-references.js';
 type FrozenReference = { id: string; sha256: string };
 
 export const QuoteArgs = z.strictObject({
-  modelId: z.string().min(1).max(60),
-  resolution: z.enum(['480p', '720p', '1080p']),
+  modelId: z.literal(VIDEO_GENERATION.modelId, { error: VIDEO_REQUOTE_MESSAGE }),
+  resolution: z.literal(VIDEO_GENERATION.resolution, { error: VIDEO_REQUOTE_MESSAGE }),
   items: z
     .array(
       z.strictObject({
@@ -157,22 +162,10 @@ export function productionService(deps: ProductionDeps) {
   async function settings(): Promise<VideoSettings> {
     return VideoSettings.parse(await deps.ledger.call('video.getSettings'));
   }
+  const model = videoModel(VIDEO_GENERATION.modelId);
+  const { resolution } = VIDEO_GENERATION;
   function prices(s: VideoSettings) {
-    const table: Record<string, Partial<Record<Resolution, number | null>>> = {};
-    for (const model of VIDEO_MODELS) table[model.id] = { ...DEFAULT_VIDEO_PRICES[model.id], ...(s.prices?.[model.id] ?? {}) };
-    // Previous settings saved the then-unpriced Wan cells as null. Use the published
-    // defaults for those cells while keeping any explicit numeric overrides.
-    const wan = table['wan-3.0']!;
-    const defaults = DEFAULT_VIDEO_PRICES['wan-3.0']!;
-    for (const resolution of ['720p', '1080p'] as const) {
-      const published = defaults[resolution];
-      if (published != null) wan[resolution] ??= published;
-    }
-    return table;
-  }
-  function upstreamOf(s: VideoSettings, modelId: string) {
-    const model = videoModel(modelId);
-    return (model.channel === 'seedance' ? s.seedance?.upstream : s.wan?.upstream)?.[modelId] ?? model.upstreamModel;
+    return { [model.id]: { [resolution]: { ...DEFAULT_VIDEO_PRICES[model.id], ...s.prices?.[model.id] }[resolution] ?? null } };
   }
   /** Endpoint + key, or a reason the channel cannot submit yet. */
   function endpointOf(s: VideoSettings, channel: VideoChannelId): { endpoint?: ChannelEndpoint; missing?: string } {
@@ -203,26 +196,27 @@ export function productionService(deps: ProductionDeps) {
 
   async function models() {
     const s = await settings();
-    const table = prices(s);
-    return VIDEO_MODELS.map((model) => ({
-      modelId: model.id,
-      label: model.label,
-      channel: model.channel,
-      resolutions: model.resolutions,
-      durationSeconds: [model.minSeconds, model.maxSeconds],
-      prices: table[model.id],
-      priceUnit: model.channel === 'seedance' ? '元/百万 token（按官方公式估算 token）' : '元/秒',
-      ready: !endpointOf(s, model.channel).missing,
-      notReadyReason: endpointOf(s, model.channel).missing ?? null,
-      upstreamModel: upstreamOf(s, model.id),
-      upstreamUnverified: model.upstreamUnverified === true,
-    }));
+    const { missing } = endpointOf(s, model.channel);
+    return [
+      {
+        modelId: model.id,
+        label: model.label,
+        channel: model.channel,
+        resolutions: [resolution],
+        durationSeconds: [model.minSeconds, model.maxSeconds],
+        prices: prices(s)[model.id],
+        priceUnit: '元/秒',
+        ready: !missing,
+        notReadyReason: missing ?? null,
+        upstreamModel: model.upstreamModel,
+        upstreamUnverified: model.upstreamUnverified === true,
+      },
+    ];
   }
 
   async function quote(scope: Scope, raw: unknown) {
     const args = QuoteArgs.parse(raw);
     const s = await settings();
-    const model = videoModel(args.modelId);
     const table = prices(s);
     for (const item of args.items) {
       if (item.roles.length > model.maxReferenceImages) throw new Error('VIDEO_TOO_MANY_REFERENCES');
@@ -311,6 +305,7 @@ export function productionService(deps: ProductionDeps) {
     const mentionedQuotes = user.text.match(/\bQ-[0-9a-f]{8}\b/gi);
     if (mentionedQuotes && !mentionedQuotes.some((id) => id.toUpperCase() === q.id)) throw new Error('VIDEO_CONFIRM_QUOTE_MISMATCH');
     if (q.chatId !== scope.id || q.projectId !== scope.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
+    if (!canGenerateVideo(q.modelId, q.resolution) || q.channel !== model.channel) throw new Error(VIDEO_SPEC_LOCKED);
     const numbers: number[] = args.itemNumbers ?? q.pendingItemNumbers;
     if (!numbers.length || q.closedItems.some((item: { itemNo: number }) => numbers.includes(item.itemNo))) {
       throw new Error('VIDEO_QUOTE_DRAFT_CLOSED');
@@ -334,7 +329,7 @@ export function productionService(deps: ProductionDeps) {
       userMessageId: user.id,
       userText: user.text.slice(0, 2000),
       source,
-      upstreamModel: upstreamOf(s, q.modelId),
+      upstreamModel: model.upstreamModel,
       now: now(),
     });
     void tick();
@@ -359,8 +354,11 @@ export function productionService(deps: ProductionDeps) {
       .map((q) => ({
         quoteId: q.id,
         status: q.status,
+        ...(q.pendingItemNumbers.length && !canGenerateVideo(q.modelId, q.resolution)
+          ? { confirmationBlocked: VIDEO_REQUOTE_MESSAGE }
+          : {}),
         pendingItems: q.items
-          .filter((item: { no: number }) => q.pendingItemNumbers.includes(item.no))
+          .filter((item: { no: number }) => canGenerateVideo(q.modelId, q.resolution) && q.pendingItemNumbers.includes(item.no))
           .map((item: { no: number; title: string }) => ({ no: item.no, title: item.title })),
         jobs: q.jobs.map((job: any) => ({
           id: job.id,

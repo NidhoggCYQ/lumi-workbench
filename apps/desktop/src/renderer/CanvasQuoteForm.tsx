@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { projectRoles, stories } from '../../../../packages/contracts/src/project-library.js';
-import { MAX_REFERENCE_BYTES } from '../../../../packages/contracts/src/video-settings.js';
+import { MAX_REFERENCE_BYTES, VIDEO_GENERATION } from '../../../../packages/contracts/src/video-settings.js';
 type Model = {
   modelId: string;
-  label: string;
-  resolutions: string[];
   durationSeconds: [number, number];
   prices: Record<string, number | null>;
 };
@@ -33,8 +31,7 @@ export function CanvasQuoteForm({
   onQuote: () => void;
 }) {
   const [models, setModels] = useState<Model[]>([]);
-  const [modelId, setModelId] = useState('wan-3.0');
-  const [resolution, setResolution] = useState('480p');
+  const { modelId, label, resolution } = VIDEO_GENERATION;
   const [storyId, setStoryId] = useState('tool-replace');
   const [ratio, setRatio] = useState(['9:16', '16:9', '1:1'].includes(draft.ratio ?? '') ? draft.ratio! : '9:16');
   const [seconds, setSeconds] = useState(String(Number.parseInt(String(draft.duration ?? ''), 10) || 5));
@@ -60,8 +57,7 @@ export function CanvasQuoteForm({
     };
   }, []);
   const model = models.find((entry) => entry.modelId === modelId);
-  const resolutions = model?.resolutions.filter((item) => model.prices?.[item] != null) ?? [];
-  const chosenResolution = resolutions.includes(resolution) ? resolution : resolutions[0];
+  const canQuote = model?.prices[resolution] != null;
 
   const importImages = async (files: File[]) => {
     if (files.length === 0) return;
@@ -112,16 +108,14 @@ export function CanvasQuoteForm({
         chatId,
         canvasNodeId: draft.canvasNodeId,
         modelId,
-        resolution: chosenResolution,
+        resolution,
         items: [{ title: title.trim(), storyId, prompt: draft.prompt, aspectRatio: ratio, durationSeconds: Number(seconds), roles }],
       });
       onQuote();
     } catch (cause) {
       const message = String(cause);
       setError(
-        message.includes('VIDEO_TOO_MANY_REFERENCES')
-          ? '该模型的参考图数量已达上限，请移除部分图片。'
-          : '报价未完成，请检查提示词、模型、分辨率和时长。',
+        message.includes('VIDEO_TOO_MANY_REFERENCES') ? '该模型的参考图数量已达上限，请移除部分图片。' : '报价未完成，请检查提示词和时长。',
       );
     } finally {
       setBusy(false);
@@ -133,7 +127,7 @@ export function CanvasQuoteForm({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && !importing && chosenResolution && title.trim()) void submit();
+          if (!busy && !importing && canQuote && title.trim()) void submit();
         }}
       >
         <label>
@@ -150,24 +144,9 @@ export function CanvasQuoteForm({
             ))}
           </select>
         </label>
-        <label>
-          视频模型
-          <select value={modelId} onChange={(event) => setModelId(event.target.value)}>
-            {models.map((item) => (
-              <option key={item.modelId} value={item.modelId}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          分辨率
-          <select value={chosenResolution ?? ''} onChange={(event) => setResolution(event.target.value)}>
-            {resolutions.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
+        <p className="muted">
+          视频规格 {label} · {resolution.toUpperCase()}
+        </p>
         <label>
           画幅
           <select value={ratio} onChange={(event) => setRatio(event.target.value)}>
@@ -237,7 +216,7 @@ export function CanvasQuoteForm({
           </p>
         )}
         <div className="inline-field">
-          <button className="primary" disabled={busy || importing || !chosenResolution || !title.trim()}>
+          <button className="primary" disabled={busy || importing || !canQuote || !title.trim()}>
             报价并返回对话
           </button>
           <button type="button" disabled={busy || importing} onClick={onClose}>

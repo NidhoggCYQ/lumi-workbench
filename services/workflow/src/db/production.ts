@@ -4,6 +4,13 @@ import path from 'node:path';
 import { videoNameParts } from '../production/naming.js';
 import type { DailyKey, DailyProgress } from '../../../../packages/contracts/src/daily.js';
 import { GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
+import {
+  canGenerateVideo,
+  VIDEO_GENERATION,
+  VIDEO_REQUOTE_MESSAGE,
+  VIDEO_SPEC_LOCKED,
+} from '../../../../packages/contracts/src/video-settings.js';
+import { videoModel } from '../../../../packages/providers/src/video/catalog.js';
 
 type Params = Record<string, any>;
 
@@ -133,6 +140,14 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(
     Date.now(),
   );
+
+  const { modelId, channel, resolution } = VIDEO_GENERATION;
+  const { upstreamModel } = videoModel(modelId);
+  // APPROVED jobs have never been sent. Leave SENDING (now UNKNOWN) and platform tasks untouched.
+  db.prepare(
+    "UPDATE video_jobs SET state = 'VOID_NOT_CREATED', errorCode = ?, errorMessage = ?, nextPollAt = 0, updatedAt = ? " +
+      "WHERE state = 'APPROVED' AND (modelId <> ? OR channel <> ? OR resolution <> ? OR upstreamModel <> ?)",
+  ).run(VIDEO_SPEC_LOCKED, VIDEO_REQUOTE_MESSAGE, Date.now(), modelId, channel, resolution, upstreamModel);
 
   const job = (id: string) => {
     const row = db.prepare('SELECT * FROM video_jobs WHERE id = ?').get(id) as Params | undefined;
@@ -295,6 +310,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return p.settings ?? {};
 
       case 'video.createQuote':
+        if (!canGenerateVideo(p.modelId, p.resolution) || p.channel !== channel) throw new Error(VIDEO_SPEC_LOCKED);
         return db
           .transaction(() => {
             const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
@@ -399,6 +415,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
             const q = quote(String(p.quoteId));
             if (q.chatId !== p.chatId || q.projectId !== p.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
+            if (!canGenerateVideo(q.modelId, q.resolution) || q.channel !== channel || p.upstreamModel !== upstreamModel) {
+              throw new Error(VIDEO_SPEC_LOCKED);
+            }
             const numbers: number[] = p.itemNumbers;
             if (!numbers.length || q.closedItems.some((item: ClosedDraft) => numbers.includes(item.itemNo))) {
               throw new Error('VIDEO_QUOTE_DRAFT_CLOSED');
@@ -878,9 +897,18 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
           })
           .immediate();
 
-      case 'video.markSending':
+      case 'video.markSending': {
         if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
+        const pending = job(p.jobId);
+        if (
+          !canGenerateVideo(pending.modelId, pending.resolution) ||
+          pending.channel !== channel ||
+          pending.upstreamModel !== upstreamModel
+        ) {
+          throw new Error(VIDEO_SPEC_LOCKED);
+        }
         return transition(p.jobId, ['APPROVED'], { state: 'SENDING' });
+      }
       case 'video.markAccepted':
         return transition(p.jobId, ['SENDING'], {
           state: 'ACCEPTED',

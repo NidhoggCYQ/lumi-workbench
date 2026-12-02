@@ -1,17 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { VIDEO_CONCURRENCY } from '../../../../packages/contracts/src/video-settings.js';
+import { VIDEO_CONCURRENCY, VIDEO_GENERATION } from '../../../../packages/contracts/src/video-settings.js';
 import { Icon } from './ui.js';
 
 type Channel = 'seedance' | 'wan';
 type Resolution = '480p' | '720p' | '1080p';
-type CatalogModel = {
-  id: string;
-  channel: Channel;
-  label: string;
-  upstreamModel: string;
-  upstreamUnverified?: true;
-  resolutions: Resolution[];
-};
 type View = {
   settings: {
     seedance?: { baseUrl?: string; upstream?: Record<string, string> };
@@ -22,19 +14,17 @@ type View = {
     pollIntervalMs?: number;
     dailyLimitFen?: number;
   };
-  catalog: CatalogModel[];
-  models: { modelId: string; prices: Partial<Record<Resolution, number | null>> }[];
+  models: { modelId: string; upstreamModel: string; prices: Partial<Record<Resolution, number | null>> }[];
   priceCheckedAt: string;
   keys: { channel: Channel; stored: boolean; masked: string | null }[];
 };
 
-const CHANNELS: { id: Channel; name: string; logo: string; color: string; unit: string; console: string }[] = [
+const CHANNELS: { id: Channel; name: string; logo: string; color: string; console: string }[] = [
   {
     id: 'seedance',
     name: '火山方舟 · Seedance',
     logo: '火',
     color: '#2F6BFF',
-    unit: '元/百万 token',
     console: '火山方舟控制台 → API Key 管理',
   },
   {
@@ -42,7 +32,6 @@ const CHANNELS: { id: Channel; name: string; logo: string; color: string; unit: 
     name: '阿里云百炼 · 万相 Wan',
     logo: '阿',
     color: '#FF6A00',
-    unit: '元/秒',
     console: '阿里云百炼控制台（北京地域）→ API Key',
   },
 ];
@@ -55,13 +44,13 @@ export function VideoChannels() {
   const [open, setOpen] = useState<Channel | null>(null);
   const [keyText, setKeyText] = useState('');
   const [workspaceId, setWorkspaceId] = useState('');
-  const [prices, setPrices] = useState<Record<string, Partial<Record<Resolution, string>>>>({});
-  const [upstream, setUpstream] = useState<Record<string, string>>({});
+  const [price, setPrice] = useState('');
   const [concurrency, setConcurrency] = useState('');
   const [videoRoot, setVideoRoot] = useState('');
   const [dailyLimit, setDailyLimit] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { modelId, label, resolution } = VIDEO_GENERATION;
 
   const load = async () => {
     const next = (await window.lumi.call('videoSettings')) as View;
@@ -69,17 +58,8 @@ export function VideoChannels() {
     setWorkspaceId(next.settings.wan?.workspaceId ?? '');
     setVideoRoot(next.settings.videoRoot ?? '');
     setDailyLimit(next.settings.dailyLimitFen === undefined ? '' : (next.settings.dailyLimitFen / 100).toFixed(2));
-    const p: Record<string, Partial<Record<Resolution, string>>> = {};
-    const pricesByModel = new Map(next.models.map((model) => [model.modelId, model.prices]));
-    for (const model of next.catalog) {
-      p[model.id] = {};
-      for (const res of model.resolutions) {
-        const value = pricesByModel.get(model.id)?.[res];
-        p[model.id]![res] = value === null || value === undefined ? '' : String(value);
-      }
-    }
-    setPrices(p);
-    setUpstream({ ...(next.settings.seedance?.upstream ?? {}), ...(next.settings.wan?.upstream ?? {}) });
+    const value = next.models.find((model) => model.modelId === modelId)?.prices[resolution];
+    setPrice(value == null ? '' : String(value));
   };
   useEffect(() => {
     void load().catch((e) => setMessage({ tone: 'error', text: clean(e) }));
@@ -103,33 +83,19 @@ export function VideoChannels() {
       const concurrencyValue = concurrencyText ? Number(concurrencyText) : undefined;
       if (
         concurrencyValue !== undefined &&
-        (!/^\d+$/.test(concurrencyText) ||
-          concurrencyValue < VIDEO_CONCURRENCY.min ||
-          concurrencyValue > VIDEO_CONCURRENCY.max)
+        (!/^\d+$/.test(concurrencyText) || concurrencyValue < VIDEO_CONCURRENCY.min || concurrencyValue > VIDEO_CONCURRENCY.max)
       ) {
         throw new Error(`同时生成上限须填写 ${VIDEO_CONCURRENCY.min} 到 ${VIDEO_CONCURRENCY.max} 之间的整数。`);
       }
       const s = view.settings;
-      const pricesOut: Record<string, Partial<Record<Resolution, number | null>>> = { ...(s.prices ?? {}) };
-      const upstreamOut: Record<string, string> = {};
-      for (const model of view.catalog.filter((m) => m.channel === channel)) {
-        pricesOut[model.id] = {};
-        for (const res of model.resolutions) {
-          const text = prices[model.id]?.[res]?.trim() ?? '';
-          if (text && !(Number(text) >= 0)) throw new Error(model.label + ' ' + res + ' 的价格不是数字');
-          pricesOut[model.id]![res] = text ? Number(text) : null;
-        }
-        const id = upstream[model.id]?.trim();
-        if (id && id !== model.upstreamModel) upstreamOut[model.id] = id;
+      const next = { ...s };
+      if (channel === 'wan') {
+        const text = price.trim();
+        if (text && !(Number(text) >= 0)) throw new Error(label + ' ' + resolution + ' 的价格不是数字');
+        next.prices = { ...s.prices, [modelId]: { ...s.prices?.[modelId], [resolution]: text ? Number(text) : null } };
+        if (workspaceId.trim()) next.wan = { ...s.wan, workspaceId: workspaceId.trim() };
       }
-      const next = {
-        ...s,
-        prices: pricesOut,
-        ...(channel === 'seedance'
-          ? { seedance: { ...(s.seedance ?? {}), upstream: upstreamOut } }
-          : { wan: { ...(s.wan ?? {}), ...(workspaceId.trim() ? { workspaceId: workspaceId.trim() } : {}), upstream: upstreamOut } }),
-        ...(concurrencyValue === undefined ? {} : { concurrency: { ...(s.concurrency ?? {}), [channel]: concurrencyValue } }),
-      };
+      if (concurrencyValue !== undefined) next.concurrency = { ...s.concurrency, [channel]: concurrencyValue };
       await window.lumi.call('saveVideoSettings', next);
       await load();
       return '已保存。';
@@ -167,14 +133,18 @@ export function VideoChannels() {
   return (
     <div className="sgroup">
       <h5>
-        视频生成<span>按厂商填一个 Key，即可任选该厂商的模型版本 · 价目表核对于 {view.priceCheckedAt}</span>
+        视频生成
+        <span>
+          固定规格 {label} · {resolution.toUpperCase()}（价目表核对日期 {view.priceCheckedAt}）
+        </span>
       </h5>
       <div className="prov">
         {CHANNELS.map((channel) => {
           const key = view.keys.find((k) => k.channel === channel.id);
           const ready = key?.stored && (channel.id === 'seedance' || view.settings.wan?.workspaceId || view.settings.wan?.baseUrl);
           const isOpen = open === channel.id;
-          const models = view.catalog.filter((m) => m.channel === channel.id);
+          const isCurrent = channel.id === VIDEO_GENERATION.channel;
+          const model = view.models.find((entry) => entry.modelId === modelId);
           return (
             <div key={channel.id} className={'pv-wrap ' + (isOpen ? 'open' : '')}>
               <button
@@ -192,11 +162,11 @@ export function VideoChannels() {
                 </span>
                 <span className="pv-text">
                   <span className="nm">{channel.name}</span>
-                  <span className="ds">{models.map((m) => m.label).join(' · ')}</span>
+                  <span className="ds">{isCurrent ? label + ' · ' + resolution.toUpperCase() : '用于跟进历史任务'}</span>
                 </span>
                 {key?.masked && <span className="key">{key.masked}</span>}
                 {ready ? (
-                  <span className="status ok">可以生成</span>
+                  <span className="status ok">{isCurrent ? '可以生成' : '可查询历史任务'}</span>
                 ) : key?.stored ? (
                   <span className="status warn">缺业务空间 ID</span>
                 ) : (
@@ -252,51 +222,23 @@ export function VideoChannels() {
                       />
                     </label>
                   </div>
-                  <table className="price-table">
-                    <thead>
-                      <tr>
-                        <th>模型</th>
-                        {(['480p', '720p', '1080p'] as const).map((r) => (
-                          <th key={r}>
-                            {r.toUpperCase()}（{channel.unit}）
-                          </th>
-                        ))}
-                        <th>平台模型 ID</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {models.map((model) => (
-                        <tr key={model.id}>
-                          <td>{model.label}</td>
-                          {(['480p', '720p', '1080p'] as const).map((res) => (
-                            <td key={res}>
-                              {model.resolutions.includes(res) ? (
-                                <input
-                                  aria-label={model.label + ' ' + res + ' 单价'}
-                                  inputMode="decimal"
-                                  value={prices[model.id]?.[res] ?? ''}
-                                  placeholder="未公布，需填写"
-                                  onChange={(e) =>
-                                    setPrices((prev) => ({ ...prev, [model.id]: { ...prev[model.id], [res]: e.target.value } }))
-                                  }
-                                />
-                              ) : (
-                                <span className="muted">—</span>
-                              )}
-                            </td>
-                          ))}
-                          <td>
-                            <input
-                              aria-label={model.label + ' 平台模型 ID'}
-                              value={upstream[model.id] ?? model.upstreamModel}
-                              onChange={(e) => setUpstream((prev) => ({ ...prev, [model.id]: e.target.value }))}
-                            />
-                            {model.upstreamUnverified && <small className="warn-text">官方页未确认，请核对</small>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {isCurrent && (
+                    <div className="field-grid">
+                      <label>
+                        <span>{resolution.toUpperCase()} 单价（元/秒）</span>
+                        <input
+                          aria-label={label + ' ' + resolution + ' 单价'}
+                          inputMode="decimal"
+                          value={price}
+                          onChange={(event) => setPrice(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        <span>平台模型 ID</span>
+                        <input aria-label={label + ' 平台模型 ID'} value={model?.upstreamModel ?? ''} readOnly />
+                      </label>
+                    </div>
+                  )}
                   {message && (
                     <p className={'inline-message ' + message.tone} role="status">
                       {message.text}
@@ -309,9 +251,7 @@ export function VideoChannels() {
                   </div>
                   <p className="help-text">
                     Key 在「{channel.console}」申请。
-                    {channel.id === 'seedance'
-                      ? '价格留空的分辨率不能报价。Seedance 按官方公式估算 token，实际以平台返回用量为准。'
-                      : 'Wan 3.0 使用百炼北京地域公开原价。720P 和 1080P 留空时沿用默认价。'}
+                    {isCurrent && 'Wan 3.0 使用百炼北京地域公开原价。'}
                   </p>
                 </div>
               )}

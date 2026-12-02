@@ -60,7 +60,7 @@ try {
     chatId: chat.id,
     canvasNodeId: 'project-probe',
     modelId: 'wan-3.0',
-    resolution: '720p',
+    resolution: '480p',
     items: [
       {
         title: '凡应清扫演示',
@@ -72,14 +72,24 @@ try {
       },
     ],
   });
-  expect(quote.total).toBe('¥3.00');
+  expect(quote.total).toBe('¥1.50');
+  await expect(
+    rpc('videoCanvasQuote', {
+      projectId,
+      chatId: chat.id,
+      canvasNodeId: 'unsupported-spec',
+      modelId: 'wan-3.0',
+      resolution: '720p',
+      items: [{ title: '验证固定规格', storyId: 'tool-replace', prompt: '测试', durationSeconds: 5, aspectRatio: '9:16', roles: [] }],
+    }),
+  ).rejects.toThrow('新视频固定为 Wan 3.0');
   await expect(
     rpc('videoCanvasQuote', {
       projectId,
       chatId: chat.id,
       canvasNodeId: 'wrong-reference',
       modelId: 'wan-3.0',
-      resolution: '720p',
+      resolution: '480p',
       items: [
         { title: '验证项目隔离', storyId: 'tool-replace', prompt: '测试', durationSeconds: 5, aspectRatio: '9:16', roles: ['muscle-dog'] },
       ],
