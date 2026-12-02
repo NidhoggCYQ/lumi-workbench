@@ -52,7 +52,7 @@
 5. **业务账本是唯一真源**：任务、费用、批准、云端任务 ID 只以账本为准；画布、聊天只保存自己的内容。
 6. **“继续”先找原批次，但新做永远可以直接新建**：已受理的查原任务，已成功的收原片；用户要新做的内容不要求关联旧任务。防重保护只针对“同一次提交”，不能挡住正常的新工作（旧版教训见复盘文档）。
 7. **及时收片**：生成成功立即下载、校验 SHA；先写文件后登记；同名不同内容不覆盖。
-8. **后台独立于窗口**：关窗不停任务；更新前先安全排空在途任务并备份。
+8. **关闭窗口时正常退出**：主窗口右上角关闭会退出桌面应用和本机服务。任务状态保存在账本，下次启动沿原任务继续；更新前先安全排空在途任务并备份。
 9. **分开记录**：生成、收片、AI 检查、人工审核、归档各自记录；没真正看/听过不能标“通过”。
 10. **Key 安全**：两类 Key（AI 对话 Key、视频生成 Key）只在本机加密保存，不进数据库明文、聊天、日志、AI 上下文、git 仓库。
 
@@ -84,7 +84,7 @@ $node = (Get-Content -Raw .local/dev-paths.json | ConvertFrom-Json).node
 & $node scripts/probe-mcp.mjs              # 外部 AI 接入：本机管道、报价确认、界面和收片（假视频平台）
 & $node scripts/probe-mcp.mjs --qc-cut     # 使用离屏录制的黑白切镜样片验证自动质检
 & $node scripts/probe-canvas-quote.mjs     # 画布发起报价、对话确认和已存盘视频节点
-& $node scripts/probe-mcp.mjs --background # 关闭主窗口后继续查询和收片
+& $node scripts/probe-mcp.mjs --close-recovery # 主窗口关闭后退出，重开后继续查询和收片
 & $node scripts/screenshot-ui.mjs          # 隐藏窗口截取主要页面到缓存 evidence/ui/
 & $node scripts/test.mjs --card M0-05      # 只跑某张任务卡的测试
 ```

@@ -880,7 +880,7 @@ function App() {
               生成中 {overview.counters.cloudActive ?? 0} · 待核对 {overview.counters.unknownReservations ?? 0} ·{' '}
               {overview.counters.dispatcher === 'RUNNING' ? '派发中' : '派发器已停止'}
             </div>
-            <div className="svc-row muted">开发版 · 关闭窗口后继续跟进</div>
+            <div className="svc-row muted">关闭窗口退出 · 下次打开继续跟进</div>
           </div>
         </div>
       </aside>

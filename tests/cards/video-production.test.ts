@@ -222,6 +222,25 @@ test('requoting a draft preserves its video identity and makes the old prices un
   }
 });
 
+test('successful remakes keep one sequence and receive v2 and v3 output names', async () => {
+  const { workflow, say, platforms, model } = await setup();
+  try {
+    for (let count = 1; count <= 3; count += 1) {
+      await say('按工具替换做两条，用 Wan 3.0，480P，帮我报价');
+      await say('先生成第一条，4.50元我确认');
+      const jobs = await drain(workflow, (rows) => rows.length === count && rows.every((job) => job.state === 'SAVED'));
+      const files = jobs.map((job) => path.basename(job.filePath)).sort();
+      expect(files).toEqual(Array.from({ length: count }, (_, index) => '1-满院落叶清扫-v' + (index + 1) + '.mp4'));
+      expect(jobs.every((job) => job.sequenceNo === 1 && job.plannedFilePath === null)).toBe(true);
+    }
+    expect(platforms.creates).toHaveLength(3);
+  } finally {
+    await workflow.close();
+    await platforms.close();
+    await model.close();
+  }
+});
+
 test('a missing platform receipt can be associated with the original task without another submission', async () => {
   const { workflow, say, platforms, model } = await setup();
   try {

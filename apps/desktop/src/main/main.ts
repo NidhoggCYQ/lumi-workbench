@@ -53,6 +53,7 @@ let stopVideoQuality: (() => void) | undefined;
 let tray: Tray | undefined;
 let trayTimer: ReturnType<typeof setInterval> | undefined;
 let quitRequested = false;
+let shutdownRequest: Promise<void> | undefined;
 let workflow: WorkflowChannel | undefined;
 
 function showWindow() {
@@ -62,11 +63,11 @@ function showWindow() {
   }
 }
 
-function setupBackground() {
+function setupTray() {
   win.on('close', (event) => {
     if (closing) return;
     event.preventDefault();
-    win.hide();
+    app.quit();
   });
   if (backgroundTest) return;
   tray = new Tray(appIcon);
@@ -90,33 +91,35 @@ function setupBackground() {
 }
 
 const loginOptions = { path: process.execPath, args: packaged ? [] : [path.join(build, 'main.cjs'), '--lumi-source', source] };
-async function confirmQuit() {
-  if (backgroundTest) return true;
-  const count = (await call('videoActiveCount').catch(() => 0)) as number;
-  if (!count) return true;
-  const choice = await dialog.showMessageBox({
-    type: 'warning',
-    title: '退出噜咪工作台',
-    message: `还有 ${count} 条生成任务需要跟进`,
-    detail: '退出后会保留任务记录，下次打开工作台会继续跟进。',
-    buttons: ['继续在后台运行', '退出工作台'],
-    defaultId: 0,
-    cancelId: 0,
-  });
-  return choice.response === 1;
-}
 function call(method: string, params: unknown = {}): Promise<any> {
   return workflow?.call(method, params) ?? Promise.reject(new Error('WORKFLOW_PROCESS_UNAVAILABLE'));
 }
 
-async function shutdown() {
-  closing = true;
-  if (trayTimer) clearInterval(trayTimer);
-  tray?.destroy();
-  tray = undefined;
-  mcpPipe?.close();
-  stopVideoQuality?.();
-  await call('shutdown').catch(() => undefined);
+function shutdown() {
+  shutdownRequest ??= (async () => {
+    if (trayTimer) clearInterval(trayTimer);
+    tray?.destroy();
+    tray = undefined;
+    mcpPipe?.close();
+    stopVideoQuality?.();
+    if (worker && worker.exitCode === null && worker.signalCode === null) {
+      let fallback: ReturnType<typeof setTimeout> | undefined;
+      const exited = new Promise<void>((resolve) => worker.once('exit', () => resolve()));
+      const timeout = new Promise<void>((resolve) => {
+        fallback = setTimeout(() => {
+          worker.kill();
+          resolve();
+        }, 8000);
+      });
+      void call('shutdown').catch(() => {
+        if (worker.connected) worker.disconnect();
+      });
+      await Promise.race([exited, timeout]);
+      clearTimeout(fallback);
+    }
+    closing = true;
+  })();
+  return shutdownRequest;
 }
 
 // ---- Conversation-model API keys --------------------------------------------------------
@@ -256,7 +259,7 @@ async function start() {
       webSecurity: true,
     },
   });
-  setupBackground();
+  setupTray();
   const indexURL = pathToFileURL(path.join(build, 'renderer/index.html')).href;
   session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) => {
     done(
@@ -445,16 +448,7 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   if (quitRequested) return;
   quitRequested = true;
-  void confirmQuit()
-    .then(async (confirmed) => {
-      if (!confirmed) return;
-      await shutdown();
-      app.quit();
-    })
-    .catch(() => undefined)
-    .finally(() => {
-      quitRequested = false;
-    });
+  void shutdown().then(() => app.quit());
 });
 app.on('window-all-closed', () => app.quit());
 start().catch((e) => {

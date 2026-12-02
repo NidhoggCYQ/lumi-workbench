@@ -369,7 +369,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 40,
-                "description": "简短剧情名，会用于文件名，如“满院落叶清扫”"
+                "description": "只写剧情本名，如“满院落叶清扫”。工作台在文件末尾添加版本"
               },
               "storyId": {
                 "type": "string",

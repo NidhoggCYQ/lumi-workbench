@@ -1,5 +1,7 @@
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { videoNameParts } from '../production/naming.js';
 import type { DailyKey, DailyProgress } from '../../../../packages/contracts/src/daily.js';
 import { GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 
@@ -124,6 +126,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   if (!columns.has('reviewStatus')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewStatus TEXT');
   if (!columns.has('reviewAccount')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewAccount TEXT');
   if (!columns.has('reviewBasePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewBasePath TEXT');
+  if (!columns.has('plannedFilePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN plannedFilePath TEXT');
   const quoteColumns = db.prepare('PRAGMA table_info(video_quotes)').all() as { name: string }[];
   if (!quoteColumns.some(({ name }) => name === 'canvasNodeId')) db.exec('ALTER TABLE video_quotes ADD COLUMN canvasNodeId TEXT');
   // A previous process may have died between committing SENDING and recording the outcome.
@@ -736,6 +739,29 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             ) {
               throw new Error('VIDEO_REVIEW_STATE_CHANGED');
             }
+            if (p.move.action === 'relabel') {
+              const from = videoNameParts(path.basename(current.filePath));
+              const to = videoNameParts(path.basename(p.move.video.to));
+              const derivatives = db.prepare('SELECT 1 FROM video_daily_derivatives WHERE jobId=?').get(current.id);
+              if (
+                !from ||
+                !to ||
+                from.title !== to.title ||
+                from.version !== to.version ||
+                to.version < 2 ||
+                to.sequence !== p.move.sequenceNo ||
+                p.move.video.hash !== current.sha256 ||
+                path.dirname(p.move.video.to) !== path.dirname(current.filePath) ||
+                path.extname(p.move.video.to) !== path.extname(current.filePath) ||
+                p.move.video.from !== current.filePath ||
+                p.move.basePath !== p.move.video.to ||
+                p.move.daily ||
+                current.reviewBasePath ||
+                current.coverPath ||
+                derivatives
+              )
+                throw new Error('VIDEO_RENAME_SCOPE_MISMATCH');
+            }
             if (p.move.daily && (controls(current.quoteId, current.itemNo)?.revision ?? 0) !== p.move.daily.revision) {
               throw new Error('DAILY_ROW_CHANGED');
             }
@@ -756,19 +782,23 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             const data = db.prepare("SELECT data FROM video_review_moves WHERE jobId = ? AND phase = 'PREPARED'").pluck().get(p.jobId);
             if (typeof data !== 'string') throw new Error('VIDEO_REVIEW_STATE_CHANGED');
             const move = JSON.parse(data);
+            const current = job(p.jobId);
+            const relabel = move.action === 'relabel';
             const updated = transition(p.jobId, ['SAVED'], {
               filePath: move.video.to,
               coverPath: move.cover?.to ?? null,
               reviewBasePath: move.basePath,
-              reviewStatus:
-                move.action === 'discard'
+              ...(relabel ? { sequenceNo: move.sequenceNo } : {}),
+              reviewStatus: relabel
+                ? current.reviewStatus
+                : move.action === 'discard'
                   ? 'DISCARDED'
                   : move.daily
                     ? job(p.jobId).reviewStatus === 'DISCARDED'
                       ? null
                       : job(p.jobId).reviewStatus
                     : 'APPROVED',
-              reviewAccount: move.account,
+              reviewAccount: relabel ? current.reviewAccount : move.account,
             });
             if (move.daily) {
               db.prepare('DELETE FROM video_daily_derivatives WHERE jobId=?').run(p.jobId);
@@ -782,14 +812,24 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               }
             }
             db.prepare("UPDATE video_review_moves SET phase = 'COMMITTED' WHERE jobId = ?").run(p.jobId);
-            recordAction(p.jobId, move.daily ? 'DAILY_SYNC' : move.action === 'approve' ? 'REVIEW_APPROVE' : 'REVIEW_DISCARD', {
-              from: move.video.from,
-              to: move.video.to,
-              cover: move.cover ?? null,
-              account: move.account,
-              watched: move.watched,
-              heard: move.heard,
-            });
+            recordAction(
+              p.jobId,
+              relabel
+                ? 'VIDEO_NAME_CORRECTED'
+                : move.daily
+                  ? 'DAILY_SYNC'
+                  : move.action === 'approve'
+                    ? 'REVIEW_APPROVE'
+                    : 'REVIEW_DISCARD',
+              {
+                from: move.video.from,
+                to: move.video.to,
+                cover: move.cover ?? null,
+                account: move.account,
+                watched: move.watched,
+                heard: move.heard,
+              },
+            );
             return updated;
           })
           .immediate();
@@ -853,19 +893,34 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return transition(p.jobId, ['SENDING'], { state: 'UNKNOWN', errorCode: p.code });
       case 'video.observe':
         return observe(p.jobId, p.status, Number(p.pollDelayMs ?? 15000));
-      case 'video.nextSequence': {
-        const row = db.prepare('SELECT MAX(sequenceNo) AS n FROM video_jobs WHERE groupKey = ?').get(p.groupKey) as { n: number | null };
-        return Math.max(row.n ?? 0, Number(p.minimum ?? 0)) + 1;
+      case 'video.outputNames': {
+        const current = job(p.jobId);
+        return db
+          .prepare(
+            'SELECT COALESCE(reviewBasePath,filePath,plannedFilePath) AS basePath, sequenceNo FROM video_jobs ' +
+              "WHERE projectId=? AND groupKey=? AND id<>? AND (state='SAVED' OR plannedFilePath IS NOT NULL)",
+          )
+          .all(current.projectId, p.groupKey, current.id);
       }
-      case 'video.markSaved':
+      case 'video.reserveOutput':
         return transition(p.jobId, ['SUCCEEDED'], {
-          state: 'SAVED',
-          filePath: p.filePath,
+          plannedFilePath: p.filePath,
           sha256: p.sha256,
           bytes: p.bytes,
           groupKey: p.groupKey,
           sequenceNo: p.sequenceNo,
         });
+      case 'video.markSaved': {
+        const current = job(p.jobId);
+        if (!current.plannedFilePath || !current.sha256 || !current.bytes) throw new Error('VIDEO_OUTPUT_NOT_RESERVED');
+        return transition(p.jobId, ['SUCCEEDED'], {
+          state: 'SAVED',
+          filePath: current.plannedFilePath,
+          plannedFilePath: null,
+          errorCode: null,
+          errorMessage: null,
+        });
+      }
       case 'video.markSaveError':
         return transition(p.jobId, ['SUCCEEDED'], { errorCode: p.code, errorMessage: p.message, nextPollAt: Date.now() + 60_000 });
       default:

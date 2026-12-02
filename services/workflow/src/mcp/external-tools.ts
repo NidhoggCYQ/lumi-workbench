@@ -17,7 +17,7 @@ const item = {
   additionalProperties: false,
   required: ['title', 'storyId', 'prompt', 'durationSeconds', 'aspectRatio', 'roles'],
   properties: {
-    title: { type: 'string', minLength: 1, maxLength: 40, description: '简短剧情名，会用于文件名' },
+    title: { type: 'string', minLength: 1, maxLength: 40, description: '只写剧情本名。版本由工作台在文件末尾生成，例如 -v2。' },
     storyId: { type: 'string', enum: ['tool-replace', 'door-reveal', 'milk-tea-prank', 'mischief', 'giant-chase'] },
     prompt: { type: 'string', minLength: 1, maxLength: 12000, description: '已自查、修正、复查的完整纯提示词' },
     replaces: {

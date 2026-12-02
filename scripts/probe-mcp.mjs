@@ -13,7 +13,7 @@ const profile = mkdtempSync(path.join(cacheRoot, 'profiles/mcp-'));
 const connectionFile = path.join(profile, 'mcp', 'connection.json');
 const bridge = path.join(root, 'integrations/mcp/lumi-mcp.mjs');
 const withCut = process.argv.includes('--qc-cut');
-const closeToBackground = process.argv.includes('--background');
+const closeAndRecover = process.argv.includes('--close-recovery') || process.argv.includes('--background');
 let video = readFileSync(path.join(root, 'vendor/beatdesign/tests/fixtures/tiny-black.mp4'));
 const fakeKey = 'wan-' + randomUUID();
 let platforms;
@@ -119,16 +119,18 @@ try {
   expect((await request('tools/list')).error.message).toContain('请先打开工作台');
   checks.push('MCP 握手、标准错误和工作台关闭时的提示');
 
-  app = await launchElectronTest({
-    executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
-    args: [path.join(buildRoot, 'main.cjs')],
-    env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
-    timeout: 30000,
-  });
-  const page = await app.firstWindow();
+  const launch = () =>
+    launchElectronTest({
+      executablePath: path.join(cacheRoot, 'runtimes/electron-45.4.1/electron.exe'),
+      args: [path.join(buildRoot, 'main.cjs')],
+      env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
+      timeout: 30000,
+    });
+  app = await launch();
+  let page = await app.firstWindow();
   if (withCut) video = await recordCutFixture(page);
   platforms = await new FakeVideoPlatforms(fakeKey, video).start();
-  if (closeToBackground) platforms.succeedAfterPolls = 4;
+  if (closeAndRecover) platforms.succeedAfterPolls = Number.POSITIVE_INFINITY;
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((window) => !window.isVisible()))).toBe(true);
   await expect.poll(() => existsSync(connectionFile)).toBe(true);
@@ -139,6 +141,7 @@ try {
     'lumi_guide',
     'lumi_projects',
     'lumi_material_read',
+    'lumi_reference_import',
     'lumi_video_models',
     'lumi_quote_create',
     'lumi_quote_confirm',
@@ -186,7 +189,7 @@ try {
   });
   expect(platforms.creates).toHaveLength(0);
   await page.getByRole('button', { name: 'Codex · 外部 AI', exact: true }).click();
-  const card = page.getByRole('article', { name: '报价' });
+  let card = page.getByRole('article', { name: '报价' });
   await expect(card).toContainText('¥4.50');
   await expect(card).toContainText('外部 AI 测试片');
   const refusal = await request('tools/call', { name: 'lumi_quote_confirm', arguments: { quoteId: quote.quoteId } });
@@ -197,12 +200,29 @@ try {
   expect(platforms.creates).toHaveLength(0);
   const result = await tool('lumi_quote_confirm', { quoteId: quote.quoteId, userConfirmation: '费用4.50元我确认，开始生成' });
   expect(result).toMatchObject({ confirmed: true, amount: '¥4.50' });
-  if (closeToBackground) {
+  if (closeAndRecover) {
+    await expect
+      .poll(
+        async () => {
+          const response = await tool('lumi_video_status', { quoteId: quote.quoteId });
+          return ['ACCEPTED', 'RUNNING'].includes(response.quotes[0].jobs[0].state);
+        },
+        { timeout: 20000 },
+      )
+      .toBe(true);
+    const process = app.process();
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows().find((item) => item.getTitle().includes('噜咪工作台'));
-      window.close();
-      if (window.isDestroyed() || window.isVisible()) throw new Error('BACKGROUND_WINDOW_DID_NOT_HIDE');
+      const main = BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('噜咪工作台'));
+      if (!main) throw new Error('MAIN_WINDOW_MISSING');
+      setTimeout(() => main.close(), 50);
     });
+    await expect.poll(() => process.exitCode, { timeout: 15000 }).toBe(0);
+    await expect.poll(() => existsSync(connectionFile)).toBe(false);
+    platforms.succeedAfterPolls = 0;
+    app = await launch();
+    page = await app.firstWindow();
+    await page.getByRole('button', { name: 'Codex · 外部 AI', exact: true }).click();
+    card = page.getByRole('article', { name: '报价' });
   }
   await expect(card.getByText('已存盘')).toBeVisible({ timeout: 30000 });
   expect(platforms.creates).toHaveLength(1);
@@ -210,7 +230,7 @@ try {
   const job = status.quotes[0].jobs[0];
   expect(job.state).toBe('SAVED');
   expect(readFileSync(job.file).equals(video)).toBe(true);
-  if (closeToBackground) checks.push('关闭主窗口后原任务继续查询并在后台收片');
+  if (closeAndRecover) checks.push('关闭主窗口使工作台和本机连接退出，重开后查询原任务并收片');
   await expect.poll(async () => (await tool('lumi_video_qc', { jobId: job.id })).state, { timeout: 20000 }).toBe('DONE');
   const qc = await tool('lumi_video_qc', { jobId: job.id });
   if (withCut) {

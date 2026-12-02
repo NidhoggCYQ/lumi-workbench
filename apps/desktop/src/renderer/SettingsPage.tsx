@@ -403,7 +403,7 @@ function BackgroundSettings() {
   return (
     <div className="sgroup">
       <h5>
-        后台运行<span>关闭窗口后，可从系统托盘重新打开工作台</span>
+        启动与退出<span>关闭主窗口会退出工作台，下次打开继续跟进未完成任务</span>
       </h5>
       <div className="prov settings-card">
         <label className="setting-row">

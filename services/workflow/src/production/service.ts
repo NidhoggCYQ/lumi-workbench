@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
@@ -15,6 +16,7 @@ import { Readable, Transform } from 'node:stream';
 import path from 'node:path';
 import { z } from 'zod';
 import type { Ledger } from '../db/client.js';
+import { nextVideoName, videoStoryTitle } from './naming.js';
 import { VideoJobId, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
 import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
 import { VIDEO_CONCURRENCY } from '../../../../packages/contracts/src/video-settings.js';
@@ -232,7 +234,7 @@ export function productionService(deps: ProductionDeps) {
         no: index + 1,
         replaces: item.replaces,
         newVideo: item.newVideo,
-        title: safeSegment(item.title, '未命名'),
+        title: videoStoryTitle(safeSegment(item.title, '未命名')),
         category: safeSegment(deps.storyTitle(item.storyId, scope.projectId), '其他'),
         storyId: item.storyId,
         prompt: item.prompt,
@@ -463,16 +465,26 @@ export function productionService(deps: ProductionDeps) {
     const tempDir = path.join(deps.home, 'downloads');
     try {
       for (const dir of [folder, path.join(folder, '原片'), path.join(folder, '废片'), tempDir]) mkdirSync(dir, { recursive: true });
-      // Next sequence number: after both the ledger and any numbered files already in the group.
-      let existingMax = 0;
-      for (const dir of [folder, path.join(folder, '原片'), path.join(folder, '废片')]) {
-        for (const name of readdirSync(dir)) {
-          const match = /^(\d+)-/.exec(name);
-          if (match) existingMax = Math.max(existingMax, Number(match[1]));
-        }
-      }
-      let sequenceNo = await deps.ledger.call<number>('video.nextSequence', { groupKey, minimum: existingMax });
       const temp = path.join(tempDir, job.id + '.part');
+      const digest = async (file: string) => {
+        const hash = createHash('sha256');
+        for await (const chunk of createReadStream(file)) hash.update(chunk);
+        return hash.digest('hex');
+      };
+      if (
+        job.plannedFilePath &&
+        existsSync(job.plannedFilePath) &&
+        statSync(job.plannedFilePath).size === job.bytes &&
+        (await digest(job.plannedFilePath)) === job.sha256
+      ) {
+        await deps.ledger.call('video.markSaved', { jobId: job.id });
+        try {
+          unlinkSync(temp);
+        } catch {
+          /* A leftover download does not affect the saved output. */
+        }
+        return;
+      }
       const response = await (deps.fetchImpl ?? fetch)(job.videoUrl, { signal: AbortSignal.timeout(10 * 60 * 1000) });
       if (!response.ok || !response.body) throw new Error('VIDEO_DOWNLOAD_HTTP_' + response.status);
       const hash = createHash('sha256');
@@ -488,18 +500,47 @@ export function productionService(deps: ProductionDeps) {
       await pipeline(Readable.fromWeb(response.body as any), meter, createWriteStream(temp));
       if (bytes === 0 || statSync(temp).size !== bytes) throw new Error('VIDEO_DOWNLOAD_INCOMPLETE');
       const sha256 = hash.digest('hex');
-      // Never overwrite: if the name is taken, move to the next free sequence number.
-      let target = '';
-      for (;;) {
-        target = path.join(folder, `${sequenceNo}-${job.title}-v1.mp4`);
-        if (!existsSync(target)) break;
-        sequenceNo += 1;
+      let target: string = job.plannedFilePath;
+      if (target && sha256 !== job.sha256) throw new Error('VIDEO_DOWNLOAD_CHANGED');
+      if (!target || existsSync(target)) {
+        const history = await deps.ledger.call<{ basePath: string; sequenceNo: number }[]>('video.outputNames', {
+          jobId: job.id,
+          groupKey,
+        });
+        const disk = [folder, path.join(folder, '原片'), path.join(folder, '废片')].flatMap((dir) =>
+          readdirSync(dir, { withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .map(({ name }) => name),
+        );
+        const maximum = Math.max(
+          0,
+          ...history.map(({ sequenceNo }) => sequenceNo),
+          ...disk.map((name) => Number(/^(\d+)-/.exec(name)?.[1] ?? 0)),
+        );
+        const name = nextVideoName(
+          job.title,
+          history.map(({ basePath }) => path.basename(basePath)),
+          disk,
+          maximum,
+        );
+        target = path.join(folder, `${name.sequenceNo}-${name.title}-v${name.version}.mp4`);
+        await deps.ledger.call('video.reserveOutput', {
+          jobId: job.id,
+          filePath: target,
+          sha256,
+          bytes,
+          groupKey,
+          sequenceNo: name.sequenceNo,
+        });
       }
       copyFileSync(temp, target, constants.COPYFILE_EXCL);
-      const check = createHash('sha256').update(readFileSync(target)).digest('hex');
-      if (check !== sha256) throw new Error('VIDEO_SAVE_VERIFY_FAILED');
-      unlinkSync(temp);
-      await deps.ledger.call('video.markSaved', { jobId: job.id, filePath: target, sha256, bytes, groupKey, sequenceNo });
+      if (statSync(target).size !== bytes || (await digest(target)) !== sha256) throw new Error('VIDEO_SAVE_VERIFY_FAILED');
+      await deps.ledger.call('video.markSaved', { jobId: job.id });
+      try {
+        unlinkSync(temp);
+      } catch {
+        /* A leftover download does not affect the saved output. */
+      }
     } catch (error) {
       await deps.ledger.call('video.markSaveError', {
         jobId: job.id,
