@@ -32,6 +32,7 @@ try {
   ).toEqual({ packaged, hidden: true });
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (packaged) expect(await app.evaluate(({ app }) => app.getVersion())).toBe(version);
+  await expect(page.locator('.sidebar .brand .version')).toHaveText(version);
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   const button = (name) => page.getByRole('button', { name, exact: true });
   const overview = await rpc('overview');

@@ -27,6 +27,7 @@
 .shell-v1 .sidebar > .brand .version {
   margin-left: auto;
   font: 11px var(--font-mono);
+  white-space: nowrap;
   color: rgb(var(--dsw-text-3));
   border: 0;
   background: none;

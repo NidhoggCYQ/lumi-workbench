@@ -172,7 +172,7 @@ function App() {
   const [reviewExpanded, setReviewExpanded] = useState(false);
   const [materialState, setMaterials] = useState<{ projectId: string; items: Material[] } | null>(null);
   const materials = materialState?.projectId === projectId ? materialState.items : [];
-  const [paths, setPaths] = useState<{ source: string; cache: string; profile: string } | null>(null);
+  const [paths, setPaths] = useState<{ source: string; cache: string; profile: string; version: string } | null>(null);
   const [theme, setTheme] = useState(localStorage.getItem('theme') ?? 'system');
   const [glass, setGlass] = useState(localStorage.getItem('glass') !== 'off');
   const [highContrast, setHighContrast] = useState(localStorage.getItem('contrast') === 'high');
@@ -314,9 +314,7 @@ function App() {
     const preferred = localStorage.getItem('active-project');
     const pid = next.projects.find((p) => p.id === preferred)?.id ?? next.projects[0]?.id;
     if (pid) await activateProject(pid, next);
-    const [locations, ai] = await Promise.all([window.lumi.call('paths'), window.lumi.call('aiSettings')]);
-    setPaths(locations);
-    setAiView(ai);
+    setAiView(await window.lumi.call('aiSettings'));
     setLoading(false);
     booted.current = true;
   };
@@ -336,6 +334,7 @@ function App() {
     };
   }, [projectId]);
   useEffect(() => {
+    void window.lumi.call('paths').then(setPaths).catch(report);
     void boot().catch((e) => {
       report(e);
       setConnected(false);
@@ -701,7 +700,7 @@ function App() {
         <div className="brand">
           <img className="brand-mark" src="branding/lumi-app.png" alt="" width={34} height={34} />
           <strong>噜咪工作台</strong>
-          <span className="version">1.0</span>
+          {paths?.version && <span className="version">{paths.version}</span>}
           {narrow && (
             <button className="icon-button" aria-label="关闭项目侧栏" onClick={() => setSideDrawer(false)}>
               <Icon name="close" />

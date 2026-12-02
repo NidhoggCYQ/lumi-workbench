@@ -1,9 +1,10 @@
 import { expect } from '@playwright/test';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { cacheRoot, buildRoot, root, evidenceRoot, devEnv } from './paths.mjs';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const profile = mkdtempSync(path.join(cacheRoot, 'profiles/desktop-design-'));
+const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const checks = [],
   errors = [];
 const launch = () =>
@@ -37,6 +38,9 @@ try {
   await expect(page.getByRole('heading', { name: '这次，想做什么作品？' })).toBeVisible();
   const brandMark = page.locator('.sidebar .brand-mark');
   await expect(brandMark).toBeVisible();
+  const sidebarVersion = page.locator('.sidebar .brand .version');
+  await expect(sidebarVersion).toHaveText(version);
+  await expect(sidebarVersion).toBeInViewport();
   await expect.poll(() => brandMark.evaluate((img) => img.naturalWidth)).toBeGreaterThanOrEqual(256);
   await expect(page.locator('.welcome .brand-mark, .welcome .assistant-symbol')).toHaveCount(0);
   expect(
@@ -199,6 +203,8 @@ try {
   await noOverflow();
   await page.getByRole('button', { name: '打开项目侧栏' }).click();
   await expect(page.getByRole('textbox', { name: '搜索项目或会话' })).toBeVisible();
+  await expect(sidebarVersion).toHaveText(version);
+  await expect(sidebarVersion).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-narrow.png') });
   checks.push(

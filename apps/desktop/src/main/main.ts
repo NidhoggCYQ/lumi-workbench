@@ -21,6 +21,9 @@ const source = packaged
   ? path.join(process.resourcesPath, 'lumi')
   : (process.env.LUMI_SOURCE_ROOT ?? (sourceArg >= 0 ? process.argv[sourceArg + 1] : undefined));
 if (!source) throw new Error('EXPLICIT_DEVELOPMENT_SOURCE_REQUIRED');
+const version = packaged
+  ? app.getVersion()
+  : (JSON.parse(readFileSync(path.join(source, 'package.json'), 'utf8')) as { version: string }).version;
 const backgroundTest = process.env.LUMI_BACKGROUND_TEST === '1';
 if (packaged) {
   const userData = path.join(app.getPath('appData'), applicationId);
@@ -354,7 +357,7 @@ async function start() {
       throw new Error('UNTRUSTED_IPC_ORIGIN');
     if (!methods.has(method) || Buffer.byteLength(JSON.stringify(p), 'utf8') > (method === 'mediaSave' ? 2 * 1024 * 1024 : 16000))
       throw new Error('IPC_COMMAND_INVALID');
-    if (method === 'paths') return { source, cache: cfg.cacheRoot, profile, production: packaged };
+    if (method === 'paths') return { source, cache: cfg.cacheRoot, profile, production: packaged, version };
     if (method === 'setAiKey') return setAiKey(p);
     if (method === 'setVideoKey') return setVideoKey(p);
     if (method === 'backgroundSettings' || method === 'saveBackgroundSettings') {
