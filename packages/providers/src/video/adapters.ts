@@ -131,6 +131,7 @@ export function arkAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
 }
 
 const WAN_RESOLUTION: Record<Resolution, string> = { '480p': '480P', '720p': '720P', '1080p': '1080P' };
+export const WAN_DEFAULT_NEGATIVE_PROMPT = '画面文字、字幕、水印、品牌标志、真人脸入画、多余手指、角色分身、肢体畸变、画面闪烁、切镜跳机位';
 
 /** Alibaba Cloud Model Studio — Wan 3.0. Base: https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1 */
 export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
@@ -140,6 +141,7 @@ export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
         model: request.upstreamModel,
         input: {
           prompt: request.prompt,
+          negative_prompt: WAN_DEFAULT_NEGATIVE_PROMPT,
           ...(request.referenceImages.length
             ? { media: request.referenceImages.map((image) => ({ type: 'reference_image', url: dataUri(image) })) }
             : {}),

@@ -24,7 +24,14 @@ import {
   DemoDraftInput,
 } from '../../../packages/contracts/src/workspace.js';
 import { readBridge } from './tools/read-bridge.js';
-import { materialLibrary } from './materials.js';
+import { materialLibrary, type MaterialOverrideRow } from './materials.js';
+import {
+  MaterialRevisionsInput,
+  ResetMaterialInput,
+  SaveMaterialInput,
+  SaveWorkflowGraphInput,
+  WorkflowProjectScope,
+} from '../../../packages/contracts/src/workflow-graph.js';
 import { completeChat, listModels, type RoutedRequest } from './ai/openai-compatible.js';
 import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
@@ -260,6 +267,8 @@ async function execute(method: string, input: any) {
       analysis = analyticsService(ledger, typeof input.desktopDir === 'string' ? input.desktopDir : null);
       await reviewing.recover();
       library = materialLibrary(config.source);
+      const savedOverrides = await ledger.call<MaterialOverrideRow[]>('custom.listMaterialOverrides', {});
+      library.hydrateOverrides(savedOverrides);
       production = productionService({
         ledger,
         source: config.source,
@@ -490,6 +499,73 @@ async function execute(method: string, input: any) {
       const projectId = input?.projectId === undefined ? undefined : WorkspaceId.parse(input.projectId);
       if (projectId) await ledger.call('workspace.project', { projectId });
       return method === 'materials' ? library.list(projectId) : library.get(input.id, projectId);
+    }
+    case 'saveMaterial': {
+      const p = SaveMaterialInput.parse(input);
+      await ledger.call('workspace.project', { projectId: p.projectId });
+      const normalized = p.text.replace(/\r\n/g, '\n');
+      const previous = library.get(p.id, p.projectId);
+      if (!previous.editable) throw new Error('MATERIAL_NOT_EDITABLE');
+      const saved = await ledger.call<{ updatedAt: number }>('custom.saveMaterialOverride', {
+        projectId: p.projectId,
+        materialId: p.id,
+        text: normalized,
+        previousText: previous.text ?? '',
+        note: p.note,
+        now: Date.now(),
+      });
+      library.setOverride(p.projectId, p.id, normalized, saved.updatedAt);
+      return {
+        material: library.get(p.id, p.projectId),
+        revisions: await ledger.call('custom.listMaterialRevisions', { projectId: p.projectId, materialId: p.id }),
+      };
+    }
+    case 'resetMaterial': {
+      const p = ResetMaterialInput.parse(input);
+      await ledger.call('workspace.project', { projectId: p.projectId });
+      const current = library.get(p.id, p.projectId);
+      if (!current.editable) throw new Error('MATERIAL_NOT_EDITABLE');
+      if (p.revisionId !== undefined) {
+        const restored = await ledger.call<{ text: string; updatedAt: number }>('custom.restoreMaterialRevision', {
+          projectId: p.projectId,
+          materialId: p.id,
+          revisionId: p.revisionId,
+          now: Date.now(),
+        });
+        library.setOverride(p.projectId, p.id, restored.text, restored.updatedAt);
+      } else {
+        await ledger.call('custom.resetMaterialOverride', {
+          projectId: p.projectId,
+          materialId: p.id,
+          now: Date.now(),
+        });
+        library.setOverride(p.projectId, p.id, null);
+      }
+      return {
+        material: library.get(p.id, p.projectId),
+        revisions: await ledger.call('custom.listMaterialRevisions', { projectId: p.projectId, materialId: p.id }),
+      };
+    }
+    case 'materialRevisions': {
+      const p = MaterialRevisionsInput.parse(input);
+      await ledger.call('workspace.project', { projectId: p.projectId });
+      library.get(p.id, p.projectId);
+      return ledger.call('custom.listMaterialRevisions', { projectId: p.projectId, materialId: p.id });
+    }
+    case 'workflowGraph': {
+      const p = WorkflowProjectScope.parse(input);
+      await ledger.call('workspace.project', { projectId: p.projectId });
+      return ledger.call('custom.getWorkflow', { projectId: p.projectId });
+    }
+    case 'saveWorkflowGraph': {
+      const p = SaveWorkflowGraphInput.parse(input);
+      await ledger.call('workspace.project', { projectId: p.projectId });
+      return ledger.call('custom.saveWorkflow', { projectId: p.projectId, graph: p.graph, now: Date.now() });
+    }
+    case 'resetWorkflowGraph': {
+      const p = WorkflowProjectScope.parse(input);
+      await ledger.call('workspace.project', { projectId: p.projectId });
+      return ledger.call('custom.resetWorkflow', { projectId: p.projectId });
     }
     case 'chat': {
       const p = ChatInput.parse(input);

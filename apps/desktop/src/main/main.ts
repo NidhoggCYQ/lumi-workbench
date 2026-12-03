@@ -299,6 +299,12 @@ async function start() {
     'chat',
     'materials',
     'material',
+    'saveMaterial',
+    'resetMaterial',
+    'materialRevisions',
+    'workflowGraph',
+    'saveWorkflowGraph',
+    'resetWorkflowGraph',
     'inspectBatch',
     'confirmProductionPlan',
     'renewSimulationQuote',
@@ -358,8 +364,9 @@ async function start() {
   ipcMain.handle('lumi:command', async (event, method: string, p: any) => {
     if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== indexURL)
       throw new Error('UNTRUSTED_IPC_ORIGIN');
-    if (!methods.has(method) || Buffer.byteLength(JSON.stringify(p), 'utf8') > (method === 'mediaSave' ? 2 * 1024 * 1024 : 16000))
-      throw new Error('IPC_COMMAND_INVALID');
+    const maxPayloadBytes =
+      method === 'mediaSave' ? 2 * 1024 * 1024 : method === 'saveMaterial' || method === 'saveWorkflowGraph' ? 512 * 1024 : 16000;
+    if (!methods.has(method) || Buffer.byteLength(JSON.stringify(p), 'utf8') > maxPayloadBytes) throw new Error('IPC_COMMAND_INVALID');
     if (method === 'paths') return { source, cache: cfg.cacheRoot, profile, production: packaged, version };
     if (method === 'setAiKey') return setAiKey(p);
     if (method === 'setVideoKey') return setVideoKey(p);

@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Icon, type Material, type Overview } from './ui.js';
+import { dateTime, Icon, type Material, type Overview } from './ui.js';
+
+type MaterialRevision = {
+  id: number;
+  note: string;
+  bytes: number;
+  version: string;
+  createdAt: number;
+  preview: string;
+};
+
 function Document({ text }: { text: string }) {
   // Render supplied text as React text nodes. Embedded HTML/commands never run.
   return (
@@ -14,38 +24,126 @@ function Document({ text }: { text: string }) {
     </div>
   );
 }
+
 export function LibraryPanel({
   materials,
   projectId,
   projects,
   onProject,
+  initialMaterialId,
+  onClearInitial,
+  onChanged,
 }: {
   materials: Material[];
   projectId: string;
   projects: Overview['projects'];
   onProject: (id: string) => void;
+  initialMaterialId?: string | null;
+  onClearInitial?: () => void;
+  onChanged?: () => void;
 }) {
   const [kind, setKind] = useState('all');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialMaterialId ?? null);
   const [content, setContent] = useState<Material | null>(null);
+  const [revisions, setRevisions] = useState<MaterialRevision[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('edit');
+  const [draft, setDraft] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (initialMaterialId) {
+      setSelected(initialMaterialId);
+      onClearInitial?.();
+    }
+  }, [initialMaterialId, onClearInitial]);
+
   useEffect(() => {
     let current = true;
     setContent(null);
+    setRevisions([]);
+    setEditing(false);
+    setEditorMode('edit');
+    setNotice('');
     setError('');
-    if (selected)
+    if (selected) {
       void window.lumi
         .call('material', { id: selected, projectId })
-        .then((value) => {
-          if (current) setContent(value);
+        .then(async (value: Material) => {
+          if (!current) return;
+          setContent(value);
+          setDraft(value.text ?? '');
+          if (value.kind !== 'image') {
+            try {
+              const history = (await window.lumi.call('materialRevisions', { id: selected, projectId })) as MaterialRevision[];
+              if (current) setRevisions(history);
+            } catch {
+              // History lookup failure does not block viewing the document.
+            }
+          }
         })
         .catch((e) => {
           if (current) setError(e.message);
         });
+    }
     return () => {
       current = false;
     };
   }, [selected, projectId]);
+
+  const saveEdit = async () => {
+    if (!selected || !draft.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = (await window.lumi.call('saveMaterial', {
+        projectId,
+        id: selected,
+        text: draft,
+        note: note.trim() || undefined,
+      })) as { material: Material; revisions: MaterialRevision[] };
+      setContent(result.material);
+      setDraft(result.material.text ?? '');
+      setRevisions(result.revisions);
+      setEditing(false);
+      setNote('');
+      setNotice('已保存修改。内置 AI、外部 MCP 与工作台界面均已实时生效。');
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetEdit = async (revisionId?: number) => {
+    if (!selected || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = (await window.lumi.call('resetMaterial', {
+        projectId,
+        id: selected,
+        ...(revisionId !== undefined ? { revisionId } : {}),
+      })) as { material: Material; revisions: MaterialRevision[] };
+      setContent(result.material);
+      setDraft(result.material.text ?? '');
+      setRevisions(result.revisions);
+      setEditing(false);
+      setNotice(revisionId !== undefined ? `已回滚到历史版本 #${revisionId}。` : '已恢复为内置默认版本（原修改已自动备份到历史记录）。');
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (selected)
     return (
       <div className="library-reader">
@@ -54,9 +152,10 @@ export function LibraryPanel({
         </button>
         {error ? (
           <div role="alert" className="error-banner">
-            读取失败：{error}。未显示未经核对的版本。
+            操作未完成：{error}
           </div>
-        ) : !content ? (
+        ) : null}
+        {!content ? (
           <div className="loading-panel" role="status">
             正在核对文件与版本…
           </div>
@@ -70,10 +169,55 @@ export function LibraryPanel({
                 <h2>{content.title}</h2>
                 <p>
                   {projects.find((project) => project.id === projectId)?.name} · 内容指纹 {content.version}
+                  {content.customized && content.updatedAt ? ' · 自定义于 ' + dateTime(content.updatedAt) : ''}
                 </p>
               </div>
-              <span className="tag">只读查看</span>
+              <div className="library-reader-actions">
+                {content.kind === 'image' ? (
+                  <span className="tag">只读参考图</span>
+                ) : editing ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraft(content.text ?? '');
+                        setEditing(false);
+                        setError('');
+                      }}
+                      disabled={busy}
+                    >
+                      取消
+                    </button>
+                    <button type="button" className="primary" onClick={() => void saveEdit()} disabled={busy || !draft.trim()}>
+                      {busy ? '保存中…' : '保存修改'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {content.customized && <span className="status ok">已自定义</span>}
+                    {content.customized && (
+                      <button type="button" onClick={() => void resetEdit()} disabled={busy}>
+                        恢复默认
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        setDraft(content.text ?? '');
+                        setEditorMode('edit');
+                        setEditing(true);
+                        setNotice('');
+                      }}
+                    >
+                      <Icon name="edit" size={14} />
+                      编辑内容
+                    </button>
+                  </>
+                )}
+              </div>
             </header>
+            {notice && <p className="feature-notice">{notice}</p>}
             {content.usageNote && <p className="inline-notice">{content.usageNote}</p>}
             <div className="card document-card">
               {content.kind === 'image' ? (
@@ -81,31 +225,89 @@ export function LibraryPanel({
                   <img src={'materials/' + content.preview} alt={content.title + '正式参考图'} />
                   <p>正式制作前仍需核对所选通道与这份文件的真实绑定。</p>
                 </div>
+              ) : editing ? (
+                <div className="material-editor">
+                  <div className="material-editor-bar">
+                    <div className="segments" aria-label="编辑模式">
+                      <button type="button" className={editorMode === 'edit' ? 'active' : ''} onClick={() => setEditorMode('edit')}>
+                        编辑原文
+                      </button>
+                      <button type="button" className={editorMode === 'preview' ? 'active' : ''} onClick={() => setEditorMode('preview')}>
+                        预览排版
+                      </button>
+                    </div>
+                    <input
+                      className="material-note-input"
+                      maxLength={120}
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="本次修改备注（可选，例如：锁定 2D 画风与一镜到底）"
+                    />
+                    <span className="material-counter">{draft.length.toLocaleString('zh-CN')} 字</span>
+                  </div>
+                  {editorMode === 'edit' ? (
+                    <textarea
+                      className="material-textarea"
+                      aria-label="编辑资料正文"
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      spellCheck={false}
+                    />
+                  ) : (
+                    <Document text={draft} />
+                  )}
+                </div>
               ) : (
                 <Document text={content.text ?? ''} />
               )}
             </div>
+            {content.kind !== 'image' && revisions.length > 0 && (
+              <details className="evidence-details">
+                <summary>修改历史与回滚（最近 {revisions.length} 版）</summary>
+                <div className="material-revisions">
+                  {revisions.map((rev) => (
+                    <div key={rev.id} className="material-revision-row">
+                      <div>
+                        <strong>
+                          #{rev.id} · {rev.note}
+                        </strong>
+                        <small>
+                          {dateTime(rev.createdAt)} · 指纹 {rev.version} · {rev.bytes.toLocaleString('zh-CN')} 字节
+                        </small>
+                        <p>{rev.preview}</p>
+                      </div>
+                      <button type="button" disabled={busy} onClick={() => void resetEdit(rev.id)}>
+                        回滚到此版
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
             <details className="evidence-details">
               <summary>文件完整性与采用范围</summary>
               <dl className="metadata">
+                <dt>来源状态</dt>
+                <dd>{content.customized ? '本机自定义覆盖版本（随时可一键恢复随包内置原版）' : '随包内置原版'}</dd>
                 <dt>SHA-256</dt>
                 <dd className="mono wrap">{content.sha256}</dd>
                 <dt>文件大小</dt>
                 <dd>{content.bytes.toLocaleString('zh-CN')} 字节</dd>
                 <dt>通道绑定</dt>
-                <dd>尚未绑定；查看资料不会自动上传或建立制作任务。</dd>
+                <dd>尚未绑定；查看或修改资料不会自动上传或建立制作任务。</dd>
               </dl>
             </details>
           </>
         )}
       </div>
     );
+
   return (
     <div className="library-page">
       <header className="page-heading">
         <div>
           <h2>剧情与资料</h2>
-          <p>保留全文、版本和来源。看过资料，不等于已经批准制作。</p>
+          <p>保留全文、版本与修改历史；点击任意剧情配置或规则即可查看并手动编辑。</p>
         </div>
         <span className="tag">
           {materials.filter((item) => item.kind === 'story').length} 套剧情 · {materials.filter((item) => item.kind === 'image').length}{' '}
@@ -160,7 +362,7 @@ export function LibraryPanel({
                 <p>{item.summary}</p>
                 <footer>
                   <code>{item.version}</code>
-                  <span>查看{item.kind === 'image' ? '参考图' : '全文'}</span>
+                  <span>{item.customized ? '已自定义 · 编辑' : item.kind === 'image' ? '查看参考图' : '查看 / 编辑'}</span>
                 </footer>
               </div>
             </button>

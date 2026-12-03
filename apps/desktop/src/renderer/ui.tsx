@@ -28,6 +28,9 @@ export type Material = {
   bytes: number;
   channelBound: false;
   text?: string | null;
+  editable?: boolean;
+  customized?: boolean;
+  updatedAt?: number | null;
 };
 export type BatchDetail = {
   plan?: ProductionPlan | null;
@@ -89,6 +92,7 @@ const iconPaths = {
   pause: ['M8 5v14M16 5v14'],
   wallet: ['M20 7H5a2 2 0 0 1 0-4h12v4', 'M3 5v14a2 2 0 0 0 2 2h15V7', 'M16 14h.01'],
   film: ['M3 3h18v18H3Z', 'M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4'],
+  workflow: ['M3 5h6v5H3ZM15 4h6v5h-6ZM15 15h6v5h-6ZM9 7.5h6M6 10v7.5h9'],
 } as const;
 export type IconName = keyof typeof iconPaths;
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

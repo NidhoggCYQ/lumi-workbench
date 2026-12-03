@@ -6,6 +6,7 @@ import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
 import { planSources } from '../../../../packages/contracts/src/project-library.js';
+import { summarizeWorkflowForAi, type WorkflowGraph } from '../../../../packages/contracts/src/workflow-graph.js';
 import { QuoteArgs, ConfirmArgs, StatusArgs, type ProductionService } from '../production/service.js';
 import { VideoJobId } from '../../../../packages/contracts/src/video-qc.js';
 import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
@@ -92,6 +93,9 @@ export function readBridge(
         sourceSha256: string | null = null;
       if (request.tool === 'lumi_project_read') {
         const project = await ledger.call('workspace.project', { projectId: scope.projectId });
+        const workflow = await ledger.call<{ graph: WorkflowGraph; customized: boolean }>('custom.getWorkflow', {
+          projectId: scope.projectId,
+        });
         data = {
           project: { id: project.id, name: project.name },
           chatId: scope.id,
@@ -101,6 +105,8 @@ export function readBridge(
           confirmedSettings: null,
           confirmedSettingsStatus: 'NOT_IMPLEMENTED',
           ruleRefs: library.list(scope.projectId).filter((item) => item.kind !== 'image'),
+          workflowCustomized: workflow.customized,
+          workflowSteps: summarizeWorkflowForAi(workflow.graph),
           production: false,
         };
         label = '已读取当前项目与 5 套剧情版本';

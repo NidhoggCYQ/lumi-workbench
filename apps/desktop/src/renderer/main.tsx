@@ -34,6 +34,8 @@ import { VideoJobsPanel } from './VideoJobsPanel.js';
 import { ChatContextMenu, ChatDeleteDialog, type ChatTarget } from './ChatActions.js';
 import { DailyPanel } from './DailyPanel.js';
 import { AnalysisPanel } from './AnalysisPanel.js';
+import { WorkflowPanel } from './WorkflowPanel.js';
+import type { WorkflowTargetPage } from '../../../../packages/contracts/src/workflow-graph.js';
 import './features.css';
 
 declare global {
@@ -146,8 +148,10 @@ function App() {
   const [projectId, setProjectId] = useState('');
   const [chat, setChat] = useState<WorkspaceChat | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
-  type Page = 'workspace' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
+  type Page = 'workspace' | 'workflow' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
   const [page, setPage] = useState<Page>('workspace');
+  const [libraryTarget, setLibraryTarget] = useState<string | null>(null);
+  const [materialsTick, setMaterialsTick] = useState(0);
   // Any non-workspace page hides the chat composer, tabs and status panel.
   const settings = page !== 'workspace';
   const setSettings = (open: boolean) => setPage(open ? 'settings' : 'workspace');
@@ -332,7 +336,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [projectId]);
+  }, [projectId, materialsTick]);
   useEffect(() => {
     void window.lumi.call('paths').then(setPaths).catch(report);
     void boot().catch((e) => {
@@ -767,7 +771,7 @@ function App() {
                   onClick={() =>
                     void perform(async () => {
                       await activateProject(p.id);
-                      setPage(page === 'library' || page === 'daily' || page === 'analytics' ? page : 'workspace');
+                      setPage(page === 'workflow' || page === 'library' || page === 'daily' || page === 'analytics' ? page : 'workspace');
                     })
                   }
                 >
@@ -829,6 +833,15 @@ function App() {
           {search && !filteredProjects.length && <p className="sidebar-empty">没有匹配的项目或会话。</p>}
         </nav>
         <div className="sidebar-footer">
+          <button
+            className={'nav-item ' + (page === 'workflow' ? 'active' : '')}
+            aria-current={page === 'workflow' ? 'page' : undefined}
+            onClick={() => openPage('workflow')}
+            disabled={!projectId}
+          >
+            <Icon name="workflow" size={16} />
+            工作流
+          </button>
           <button
             className={'nav-item ' + (page === 'daily' ? 'active' : '')}
             aria-current={page === 'daily' ? 'page' : undefined}
@@ -996,6 +1009,35 @@ function App() {
             />
           </section>
         )}
+        {page === 'workflow' && (
+          <section className="workspace-content page-content workflow-content">
+            <WorkflowPanel
+              key={projectId}
+              projectId={projectId}
+              projects={overview.projects}
+              materials={materials}
+              onProject={(id) => {
+                if (id !== projectId)
+                  void perform(async () => {
+                    await activateProject(id);
+                    setPage('workflow');
+                  });
+              }}
+              onNavigate={(target: WorkflowTargetPage) => {
+                if (!target) return;
+                if (target === 'chat' || target === 'canvas' || target === 'tasks' || target === 'review') {
+                  setWorkspaceTab(target);
+                } else {
+                  openPage(target);
+                }
+              }}
+              onOpenMaterial={(materialId) => {
+                setLibraryTarget(materialId);
+                openPage('library');
+              }}
+            />
+          </section>
+        )}
         {page === 'library' && (
           <section className="workspace-content page-content">
             <LibraryPanel
@@ -1003,6 +1045,9 @@ function App() {
               materials={materials}
               projectId={projectId}
               projects={overview.projects}
+              initialMaterialId={libraryTarget}
+              onClearInitial={() => setLibraryTarget(null)}
+              onChanged={() => setMaterialsTick((v) => v + 1)}
               onProject={(id) => {
                 if (id !== projectId)
                   void perform(async () => {

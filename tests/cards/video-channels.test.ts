@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { priceVideo, formatFen, VIDEO_MODELS } from '../../packages/providers/src/video/catalog.js';
-import { arkAdapter, wanAdapter, VideoSubmitRejected, type VideoTaskRequest } from '../../packages/providers/src/video/adapters.js';
+import {
+  arkAdapter,
+  wanAdapter,
+  WAN_DEFAULT_NEGATIVE_PROMPT,
+  VideoSubmitRejected,
+  type VideoTaskRequest,
+} from '../../packages/providers/src/video/adapters.js';
 import { FakeVideoPlatforms } from '../fakes/video-platforms.js';
 
 const key = 'video-key-' + randomUUID();
@@ -25,12 +31,16 @@ const request: VideoTaskRequest = {
 test('price table reproduces the official Ark example and Beijing Wan rates', () => {
   // Ark docs: Seedance 2.0, 720p, 5 s, no input video ≈ ¥4.97.
   expect(formatFen(priceVideo({ modelId: 'seedance-2.0', resolution: '720p', durationSeconds: 5 }).amountFen)).toBe('¥4.97');
-  for (const [resolution, amount] of [['480p', 450], ['720p', 900], ['1080p', 1800]] as const) {
+  for (const [resolution, amount] of [
+    ['480p', 450],
+    ['720p', 900],
+    ['1080p', 1800],
+  ] as const) {
     expect(priceVideo({ modelId: 'wan-3.0', resolution, durationSeconds: 15 }).amountFen).toBe(amount);
   }
-  expect(() =>
-    priceVideo({ modelId: 'wan-3.0', resolution: '480p', durationSeconds: 15 }, { 'wan-3.0': { '480p': null } }),
-  ).toThrow('VIDEO_PRICE_MISSING');
+  expect(() => priceVideo({ modelId: 'wan-3.0', resolution: '480p', durationSeconds: 15 }, { 'wan-3.0': { '480p': null } })).toThrow(
+    'VIDEO_PRICE_MISSING',
+  );
   expect(() => priceVideo({ modelId: 'seedance-2.5-flash', resolution: '1080p', durationSeconds: 5 })).toThrow(
     'VIDEO_RESOLUTION_UNSUPPORTED',
   );
@@ -76,9 +86,14 @@ test('Wan adapter uses async header, uppercase resolution, exact prompt, and rep
   expect(sent.headers['x-dashscope-async']).toBe('enable');
   expect(sent.body).toEqual({
     model: 'wan3.0-video',
-    input: { prompt: '咕嘎和筋肉狗清扫落叶', media: [{ type: 'reference_image', url: 'data:image/png;base64,aGVsbG8=' }] },
+    input: {
+      prompt: '咕嘎和筋肉狗清扫落叶',
+      negative_prompt: WAN_DEFAULT_NEGATIVE_PROMPT,
+      media: [{ type: 'reference_image', url: 'data:image/png;base64,aGVsbG8=' }],
+    },
     parameters: { resolution: '480P', ratio: '9:16', duration: 15, audio: true, prompt_extend: false, watermark: false },
   });
+  expect(WAN_DEFAULT_NEGATIVE_PROMPT).not.toContain('2D');
   expect((await wan.query(endpoint, taskId)).state).toBe('running');
   const done = await wan.query(endpoint, taskId);
   expect(done).toMatchObject({ state: 'succeeded', usage: { seconds: 15, servedModel: 'wan3.0-video' } });

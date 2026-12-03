@@ -13,6 +13,13 @@ type Entry = {
   usageNote?: string;
 };
 
+export type MaterialOverrideRow = {
+  projectId: string;
+  materialId: string;
+  text: string;
+  updatedAt: number;
+};
+
 const rules = [
   { id: 'baseline-rules', title: '基础制作与规则绑定', file: '基础制作与规则绑定.md', summary: '角色引用、制作分支与验收要求。' },
   { id: 'rule-workflow', title: 'AI制作工作流', file: '../rules/AI制作工作流.md', summary: '从需求确认到交付。' },
@@ -29,6 +36,10 @@ export function materialLibrary(sourceRoot: string) {
     files: { path: string; sha256: string; bytes: number }[];
   };
   const entries = new Map(manifest.files.map((entry) => [entry.path, entry]));
+  const overrides = new Map<string, { text: string; updatedAt: number }>();
+
+  const overrideKey = (projectId: string, id: string) => projectId + ':' + id;
+
   function catalog(projectId = GUGA_PROJECT_ID): Entry[] {
     const fan = projectId === FANYING_PROJECT_ID;
     const guga = projectId === GUGA_PROJECT_ID;
@@ -71,7 +82,10 @@ export function materialLibrary(sourceRoot: string) {
       bytes: expected.bytes,
       sha256: expected.sha256,
       version: expected.sha256.slice(0, 12),
-      channelBound: false,
+      channelBound: false as const,
+      editable: item.kind !== 'image',
+      customized: false,
+      updatedAt: null as number | null,
     };
   }
   function find(id: unknown, projectId?: string) {
@@ -79,22 +93,59 @@ export function materialLibrary(sourceRoot: string) {
     if (!item) throw new Error('MATERIAL_NOT_FOUND');
     return item;
   }
-  function read(item: Entry) {
+  function readBuiltin(item: Entry) {
     const summary = metadata(item);
     const bytes = readFileSync(path.join(sourceRoot, 'resources/materials', item.file));
     if (summary.sha256 !== createHash('sha256').update(bytes).digest('hex')) throw new Error('MATERIAL_INTEGRITY_MISMATCH');
     return { summary, bytes };
   }
+  function read(item: Entry, projectId = GUGA_PROJECT_ID) {
+    const builtin = readBuiltin(item);
+    if (item.kind === 'image') return builtin;
+    const custom = overrides.get(overrideKey(projectId, item.id));
+    if (!custom) return builtin;
+    const bytes = Buffer.from(custom.text, 'utf8');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    return {
+      summary: {
+        ...builtin.summary,
+        bytes: bytes.length,
+        sha256,
+        version: sha256.slice(0, 12),
+        customized: true,
+        updatedAt: custom.updatedAt,
+      },
+      bytes,
+    };
+  }
   return {
-    list: (projectId?: string) => catalog(projectId).map((item) => read(item).summary),
-    get: (id: unknown, projectId?: string) => {
-      const { summary, bytes } = read(find(id, projectId));
+    hydrateOverrides(rows: MaterialOverrideRow[]) {
+      overrides.clear();
+      for (const row of rows) {
+        overrides.set(overrideKey(row.projectId, row.materialId), { text: row.text, updatedAt: row.updatedAt });
+      }
+    },
+    setOverride(projectId: string, id: string, text: string | null, updatedAt = Date.now()) {
+      const item = find(id, projectId);
+      if (item.kind === 'image') throw new Error('MATERIAL_NOT_EDITABLE');
+      const key = overrideKey(projectId, item.id);
+      if (text === null) overrides.delete(key);
+      else overrides.set(key, { text, updatedAt });
+    },
+    getDefaultText(id: unknown, projectId = GUGA_PROJECT_ID) {
+      const item = find(id, projectId);
+      if (item.kind === 'image') throw new Error('MATERIAL_NOT_EDITABLE');
+      return readBuiltin(item).bytes.toString('utf8');
+    },
+    list: (projectId = GUGA_PROJECT_ID) => catalog(projectId).map((item) => read(item, projectId).summary),
+    get: (id: unknown, projectId = GUGA_PROJECT_ID) => {
+      const { summary, bytes } = read(find(id, projectId), projectId);
       return { ...summary, text: summary.kind === 'image' ? null : bytes.toString('utf8') };
     },
     reference: (id: unknown, projectId: string) => {
       const item = find(id, projectId);
       if (item.kind !== 'image') throw new Error('MATERIAL_NOT_FOUND');
-      const { summary, bytes } = read(item);
+      const { summary, bytes } = readBuiltin(item);
       const mime = item.file.endsWith('.png') ? ('image/png' as const) : ('image/jpeg' as const);
       return { mime, bytes, sha256: summary.sha256 };
     },

@@ -145,7 +145,8 @@ try {
   checks.push('1000 virtual rows with stable selection; presentation samples never enter ledger');
 
   await page.getByRole('button', { name: '剧情与资料', exact: true }).click();
-  await expect(page.locator('.material-card')).toHaveCount(12);
+  const expectedMaterials = (await rpc('materials')).length;
+  await expect(page.locator('.material-card')).toHaveCount(expectedMaterials);
   await page.screenshot({ animations: 'disabled', path: path.join(evidenceRoot, 'workbench-design-library.png') });
   await page
     .locator('.material-card')

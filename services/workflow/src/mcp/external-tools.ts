@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { roleAssets } from '../../../../packages/contracts/src/project-library.js';
 import { VIDEO_GENERATION, VIDEO_SPEC_LOCKED } from '../../../../packages/contracts/src/video-settings.js';
+import { summarizeWorkflowForAi, type WorkflowGraph } from '../../../../packages/contracts/src/workflow-graph.js';
 import type { Ledger } from '../db/client.js';
 import type { materialLibrary } from '../materials.js';
 import type { ProductionService } from '../production/service.js';
@@ -201,11 +202,23 @@ export function externalTools(deps: { ledger: Ledger; library: ReturnType<typeof
     switch (tool) {
       case 'lumi_guide': {
         const project = await materialProject(sessionKey, args.project);
+        const workflow = await deps.ledger.call<{ graph: WorkflowGraph; customized: boolean }>('custom.getWorkflow', {
+          projectId: project.id,
+        });
         return {
           guide: GUIDE,
+          workflowCustomized: workflow.customized,
+          workflowSteps: summarizeWorkflowForAi(workflow.graph),
           referenceFolder: deps.production().customReferences.inbox,
           project,
-          materials: deps.library.list(project.id).map(({ id, title, kind, summary, version }) => ({ id, title, kind, summary, version })),
+          materials: deps.library.list(project.id).map(({ id, title, kind, summary, version, customized }) => ({
+            id,
+            title,
+            kind,
+            summary,
+            version,
+            customized,
+          })),
         };
       }
       case 'lumi_projects': {
