@@ -131,7 +131,8 @@ export function arkAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
 }
 
 const WAN_RESOLUTION: Record<Resolution, string> = { '480p': '480P', '720p': '720P', '1080p': '1080P' };
-export const WAN_DEFAULT_NEGATIVE_PROMPT = '画面文字、字幕、水印、品牌标志、真人脸入画、多余手指、角色分身、肢体畸变、画面闪烁、切镜跳机位';
+export const WAN_DEFAULT_NEGATIVE_PROMPT =
+  '画面文字、字幕、水印、品牌标志、真人脸入画、多余手指、双左手、双右手、动漫手、塑料手、动漫风场景、插画风背景、卡通机械、角色分身、肢体畸变、画面闪现、切镜跳机位';
 
 /** Alibaba Cloud Model Studio — Wan 3.0. Base: https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1 */
 export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {

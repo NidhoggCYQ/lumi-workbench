@@ -6,7 +6,7 @@ export const stories = [
   { id: 'door-reveal', title: '开门出现东西', summary: '开门后的意外发现，动作与空间保持连续。' },
   { id: 'milk-tea-prank', title: '奶茶整蛊', summary: '围绕奶茶的恶作剧与角色反应。' },
   { id: 'mischief', title: '咕嘎捣乱', summary: '选择本条捣乱分支，保持角色与道具关系。' },
-  { id: 'giant-chase', title: '大型物体通道', summary: '大型物体与通道的空间反差。' },
+  { id: 'giant-chase', title: '大型物体追', summary: '超大型巨物追逐压扁角色、击飞巨物与救援反差。' },
 ] as const;
 
 export const roleAssets = [
