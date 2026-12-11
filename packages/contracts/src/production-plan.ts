@@ -3,7 +3,7 @@ import { sha } from './command.js';
 import { ChatScope } from './workspace.js';
 
 export const ProductionPlanInput = z.strictObject({
-  storyId: z.enum(['tool-replace', 'door-reveal', 'milk-tea-prank', 'mischief', 'giant-chase']),
+  storyId: z.enum(['tool-replace', 'door-reveal', 'milk-tea-prank', 'mischief', 'giant-chase', 'guga-singing']),
   title: z.string().trim().min(1).max(80),
   branch: z.string().trim().min(1).max(600),
   prompt: z.string().trim().min(1).max(12000),

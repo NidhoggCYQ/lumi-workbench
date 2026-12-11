@@ -134,28 +134,46 @@ const WAN_RESOLUTION: Record<Resolution, string> = { '480p': '480P', '720p': '72
 export const WAN_DEFAULT_NEGATIVE_PROMPT =
   '画面文字、字幕、水印、品牌标志、真人脸入画、多余手指、双左手、双右手、动漫手、塑料手、动漫风场景、插画风背景、卡通机械、角色分身、肢体畸变、画面闪现、切镜跳机位';
 
-/** Alibaba Cloud Model Studio — Wan 3.0. Base: https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1 */
+/** Alibaba Cloud Model Studio — Wan 3.0 & HappyWan. Base: https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1 */
 export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
   return {
     async create(endpoint, request) {
-      const body: Record<string, unknown> = {
-        model: request.upstreamModel,
-        input: {
-          prompt: request.prompt,
-          negative_prompt: WAN_DEFAULT_NEGATIVE_PROMPT,
-          ...(request.referenceImages.length
-            ? { media: request.referenceImages.map((image) => ({ type: 'reference_image', url: dataUri(image) })) }
-            : {}),
-        },
-        parameters: {
-          resolution: WAN_RESOLUTION[request.resolution],
-          ratio: request.ratio,
-          duration: request.durationSeconds,
-          audio: true,
-          prompt_extend: false,
-          watermark: false,
-        },
-      };
+      const isHappyWan = request.upstreamModel.startsWith('happywan');
+      const mediaField = request.referenceImages.length
+        ? { media: request.referenceImages.map((image) => ({ type: 'reference_image', url: dataUri(image) })) }
+        : {};
+      const body: Record<string, unknown> = isHappyWan
+        ? {
+            model: request.upstreamModel,
+            input: {
+              prompt: request.prompt,
+              ...mediaField,
+            },
+            parameters: {
+              reference_task_type: 'auto',
+              resolution: WAN_RESOLUTION[request.resolution],
+              ratio: request.ratio,
+              duration: request.durationSeconds,
+              audio: true,
+              watermark: false,
+            },
+          }
+        : {
+            model: request.upstreamModel,
+            input: {
+              prompt: request.prompt,
+              negative_prompt: WAN_DEFAULT_NEGATIVE_PROMPT,
+              ...mediaField,
+            },
+            parameters: {
+              resolution: WAN_RESOLUTION[request.resolution],
+              ratio: request.ratio,
+              duration: request.durationSeconds,
+              audio: true,
+              prompt_extend: false,
+              watermark: false,
+            },
+          };
       const response = await fetchImpl(join(endpoint.baseUrl, '/services/aigc/video-generation/video-synthesis'), {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + endpoint.apiKey, 'X-DashScope-Async': 'enable' },
@@ -194,7 +212,7 @@ export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
       if (output.video_url) status.videoUrl = String(output.video_url);
       if (json.usage) {
         status.usage = {
-          seconds: Number(json.usage.output_video_duration ?? json.usage.duration ?? 0),
+          seconds: Number(json.usage.output_video_duration ?? json.usage.video_duration ?? json.usage.duration ?? 0),
           ...(json.usage.served_model ? { servedModel: String(json.usage.served_model) } : {}),
         };
       }

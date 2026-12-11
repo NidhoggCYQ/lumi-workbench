@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { FANYING_PROJECT_ID, GUGA_PROJECT_ID, projectRoles, stories } from '../../../packages/contracts/src/project-library.js';
+import { FANYING_PROJECT_ID, GUGA_PROJECT_ID, projectRoles, projectStories } from '../../../packages/contracts/src/project-library.js';
 
 type Entry = {
   id: string;
@@ -11,6 +11,7 @@ type Entry = {
   kind: 'story' | 'image' | 'rules';
   preview?: string;
   usageNote?: string;
+  defaultRequirements?: string;
 };
 
 export type MaterialOverrideRow = {
@@ -31,6 +32,15 @@ const fanRules = new Set(['baseline-rules', 'rule-workflow', 'rule-production'])
 const promptRule = { id: 'rule-video-prompt', title: '视频提示词编写规范', kind: 'rules' } as const;
 const legacyUsage = '这里保留旧版规则原文。制作时以当前项目、所选剧情和工作台现有通道为准。旧工具命令和页面路径用于查阅。';
 
+function summarizeRequirements(text: string, fallback: string) {
+  const firstLine = text
+    .split('\n')
+    .map((line) => line.replace(/^#+\s*/, '').replace(/^[-*]\s*/, '').replace(/\*\*/g, '').trim())
+    .find((line) => line.length > 0 && !line.endsWith('角色要求') && !line.endsWith('视图要求'));
+  if (!firstLine) return fallback;
+  return firstLine.length > 56 ? firstLine.slice(0, 56) + '…' : firstLine;
+}
+
 export function materialLibrary(sourceRoot: string) {
   const manifest = JSON.parse(readFileSync(path.join(sourceRoot, 'build/materials-manifest.json'), 'utf8')) as {
     files: { path: string; sha256: string; bytes: number }[];
@@ -45,8 +55,18 @@ export function materialLibrary(sourceRoot: string) {
     const guga = projectId === GUGA_PROJECT_ID;
     const base = fan ? 'fanying/' : '';
     return [
-      ...stories.map((story): Entry => ({ ...story, kind: 'story', file: base + 'stories/' + story.id + '.md' })),
-      ...projectRoles(projectId).map((role): Entry => ({ ...role, kind: 'image', summary: '项目角色参考图。' })),
+      ...projectStories(projectId).map((story): Entry => ({ ...story, kind: 'story', file: base + 'stories/' + story.id + '.md' })),
+      ...projectRoles(projectId).map(
+        (role): Entry => ({
+          id: role.id,
+          title: role.title,
+          file: role.file,
+          preview: role.preview,
+          kind: 'image',
+          summary: role.summary,
+          defaultRequirements: role.defaultRequirements,
+        }),
+      ),
       ...rules.flatMap((rule): Entry[] => {
         if (rule.id !== 'rule-production') {
           return [{ ...rule, kind: 'rules', file: fan && fanRules.has(rule.id) ? base + path.posix.basename(rule.file) : rule.file }];
@@ -83,7 +103,7 @@ export function materialLibrary(sourceRoot: string) {
       sha256: expected.sha256,
       version: expected.sha256.slice(0, 12),
       channelBound: false as const,
-      editable: item.kind !== 'image',
+      editable: true,
       customized: false,
       updatedAt: null as number | null,
     };
@@ -101,9 +121,21 @@ export function materialLibrary(sourceRoot: string) {
   }
   function read(item: Entry, projectId = GUGA_PROJECT_ID) {
     const builtin = readBuiltin(item);
-    if (item.kind === 'image') return builtin;
     const custom = overrides.get(overrideKey(projectId, item.id));
-    if (!custom) return builtin;
+    if (item.kind === 'image') {
+      const text = custom ? custom.text : (item.defaultRequirements ?? '');
+      return {
+        summary: {
+          ...builtin.summary,
+          summary: custom ? summarizeRequirements(custom.text, builtin.summary.summary) : builtin.summary.summary,
+          customized: Boolean(custom),
+          updatedAt: custom ? custom.updatedAt : null,
+        },
+        bytes: builtin.bytes,
+        text,
+      };
+    }
+    if (!custom) return { ...builtin, text: builtin.bytes.toString('utf8') };
     const bytes = Buffer.from(custom.text, 'utf8');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     return {
@@ -116,6 +148,7 @@ export function materialLibrary(sourceRoot: string) {
         updatedAt: custom.updatedAt,
       },
       bytes,
+      text: custom.text,
     };
   }
   return {
@@ -127,20 +160,19 @@ export function materialLibrary(sourceRoot: string) {
     },
     setOverride(projectId: string, id: string, text: string | null, updatedAt = Date.now()) {
       const item = find(id, projectId);
-      if (item.kind === 'image') throw new Error('MATERIAL_NOT_EDITABLE');
       const key = overrideKey(projectId, item.id);
       if (text === null) overrides.delete(key);
       else overrides.set(key, { text, updatedAt });
     },
     getDefaultText(id: unknown, projectId = GUGA_PROJECT_ID) {
       const item = find(id, projectId);
-      if (item.kind === 'image') throw new Error('MATERIAL_NOT_EDITABLE');
+      if (item.kind === 'image') return item.defaultRequirements ?? '';
       return readBuiltin(item).bytes.toString('utf8');
     },
     list: (projectId = GUGA_PROJECT_ID) => catalog(projectId).map((item) => read(item, projectId).summary),
     get: (id: unknown, projectId = GUGA_PROJECT_ID) => {
-      const { summary, bytes } = read(find(id, projectId), projectId);
-      return { ...summary, text: summary.kind === 'image' ? null : bytes.toString('utf8') };
+      const { summary, text } = read(find(id, projectId), projectId);
+      return { ...summary, text };
     },
     reference: (id: unknown, projectId: string) => {
       const item = find(id, projectId);

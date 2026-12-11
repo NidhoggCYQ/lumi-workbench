@@ -44,6 +44,7 @@ const allowed = [
   'saveVideoSettings',
   'setVideoKey',
   'videoJobs',
+  'videoBilling',
   'revealVideo',
   'externalAccess',
   'videoAttachTask',

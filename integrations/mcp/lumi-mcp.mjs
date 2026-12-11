@@ -116,7 +116,7 @@ function explain(error) {
     MCP_PIPE_INTERRUPTED: '连接中断。请先在工作台核对报价或任务状态。',
     MCP_REQUEST_TIMEOUT: '工作台响应超时。请先核对报价或任务状态。',
     MCP_INVALID_ARGUMENTS: '工具参数不完整或格式不正确。',
-    VIDEO_SPEC_LOCKED: '新视频固定为 Wan 3.0 · 480p，请重新报价并确认。',
+    VIDEO_SPEC_LOCKED: '新视频固定为阿里云百炼 480p（Wan 3.0 / HappyWan），请重新报价并确认。',
     VIDEO_CONFIRM_NOT_EXPLICIT: '请等用户在对话里明确回复确认，再转交用户原话。',
     VIDEO_CONFIRM_AMOUNT_MISMATCH: '用户确认的金额与报价不一致。',
     VIDEO_DAILY_LIMIT_EXCEEDED: '这次确认会超过每日生成上限。',

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { VIDEO_CONCURRENCY, VIDEO_GENERATION } from '../../../../packages/contracts/src/video-settings.js';
+import { VIDEO_CONCURRENCY, VIDEO_GENERATION, VIDEO_GENERATION_MODELS } from '../../../../packages/contracts/src/video-settings.js';
 import { Icon } from './ui.js';
 
 type Channel = 'seedance' | 'wan';
@@ -44,13 +44,14 @@ export function VideoChannels() {
   const [open, setOpen] = useState<Channel | null>(null);
   const [keyText, setKeyText] = useState('');
   const [workspaceId, setWorkspaceId] = useState('');
-  const [price, setPrice] = useState('');
+  const [pricesByModel, setPricesByModel] = useState<Record<string, string>>({});
   const [concurrency, setConcurrency] = useState('');
   const [videoRoot, setVideoRoot] = useState('');
   const [dailyLimit, setDailyLimit] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const { modelId, label, resolution } = VIDEO_GENERATION;
+  const { resolution } = VIDEO_GENERATION;
+  const activeModelsLabel = VIDEO_GENERATION_MODELS.map((entry) => entry.label).join(' / ');
 
   const load = async () => {
     const next = (await window.lumi.call('videoSettings')) as View;
@@ -58,8 +59,12 @@ export function VideoChannels() {
     setWorkspaceId(next.settings.wan?.workspaceId ?? '');
     setVideoRoot(next.settings.videoRoot ?? '');
     setDailyLimit(next.settings.dailyLimitFen === undefined ? '' : (next.settings.dailyLimitFen / 100).toFixed(2));
-    const value = next.models.find((model) => model.modelId === modelId)?.prices[resolution];
-    setPrice(value == null ? '' : String(value));
+    const nextPrices: Record<string, string> = {};
+    for (const entry of VIDEO_GENERATION_MODELS) {
+      const value = next.models.find((model) => model.modelId === entry.modelId)?.prices[entry.resolution];
+      nextPrices[entry.modelId] = value == null ? '' : String(value);
+    }
+    setPricesByModel(nextPrices);
   };
   useEffect(() => {
     void load().catch((e) => setMessage({ tone: 'error', text: clean(e) }));
@@ -90,9 +95,14 @@ export function VideoChannels() {
       const s = view.settings;
       const next = { ...s };
       if (channel === 'wan') {
-        const text = price.trim();
-        if (text && !(Number(text) >= 0)) throw new Error(label + ' ' + resolution + ' 的价格不是数字');
-        next.prices = { ...s.prices, [modelId]: { ...s.prices?.[modelId], [resolution]: text ? Number(text) : null } };
+        const nextPrices = { ...s.prices };
+        for (const entry of VIDEO_GENERATION_MODELS) {
+          if (entry.channel !== 'wan') continue;
+          const text = (pricesByModel[entry.modelId] ?? '').trim();
+          if (text && !(Number(text) >= 0)) throw new Error(entry.label + ' ' + entry.resolution + ' 的价格不是数字');
+          nextPrices[entry.modelId] = { ...s.prices?.[entry.modelId], [entry.resolution]: text ? Number(text) : null };
+        }
+        next.prices = nextPrices;
         if (workspaceId.trim()) next.wan = { ...s.wan, workspaceId: workspaceId.trim() };
       }
       if (concurrencyValue !== undefined) next.concurrency = { ...s.concurrency, [channel]: concurrencyValue };
@@ -135,7 +145,7 @@ export function VideoChannels() {
       <h5>
         视频生成
         <span>
-          固定规格 {label} · {resolution.toUpperCase()}（价目表核对日期 {view.priceCheckedAt}）
+          可用规格 {activeModelsLabel} · {resolution.toUpperCase()}（价目表核对日期 {view.priceCheckedAt}）
         </span>
       </h5>
       <div className="prov">
@@ -144,7 +154,6 @@ export function VideoChannels() {
           const ready = key?.stored && (channel.id === 'seedance' || view.settings.wan?.workspaceId || view.settings.wan?.baseUrl);
           const isOpen = open === channel.id;
           const isCurrent = channel.id === VIDEO_GENERATION.channel;
-          const model = view.models.find((entry) => entry.modelId === modelId);
           return (
             <div key={channel.id} className={'pv-wrap ' + (isOpen ? 'open' : '')}>
               <button
@@ -162,7 +171,7 @@ export function VideoChannels() {
                 </span>
                 <span className="pv-text">
                   <span className="nm">{channel.name}</span>
-                  <span className="ds">{isCurrent ? label + ' · ' + resolution.toUpperCase() : '用于跟进历史任务'}</span>
+                  <span className="ds">{isCurrent ? activeModelsLabel + ' · ' + resolution.toUpperCase() : '用于跟进历史任务'}</span>
                 </span>
                 {key?.masked && <span className="key">{key.masked}</span>}
                 {ready ? (
@@ -222,23 +231,31 @@ export function VideoChannels() {
                       />
                     </label>
                   </div>
-                  {isCurrent && (
-                    <div className="field-grid">
-                      <label>
-                        <span>{resolution.toUpperCase()} 单价（元/秒）</span>
-                        <input
-                          aria-label={label + ' ' + resolution + ' 单价'}
-                          inputMode="decimal"
-                          value={price}
-                          onChange={(event) => setPrice(event.target.value)}
-                        />
-                      </label>
-                      <label>
-                        <span>平台模型 ID</span>
-                        <input aria-label={label + ' 平台模型 ID'} value={model?.upstreamModel ?? ''} readOnly />
-                      </label>
-                    </div>
-                  )}
+                  {isCurrent &&
+                    VIDEO_GENERATION_MODELS.filter((entry) => entry.channel === channel.id).map((entry) => {
+                      const model = view.models.find((item) => item.modelId === entry.modelId);
+                      return (
+                        <div className="field-grid" key={entry.modelId}>
+                          <label>
+                            <span>
+                              {entry.label} · {entry.resolution.toUpperCase()} 单价（元/秒）
+                            </span>
+                            <input
+                              aria-label={entry.label + ' ' + entry.resolution + ' 单价'}
+                              inputMode="decimal"
+                              value={pricesByModel[entry.modelId] ?? ''}
+                              onChange={(event) =>
+                                setPricesByModel((prev) => ({ ...prev, [entry.modelId]: event.target.value }))
+                              }
+                            />
+                          </label>
+                          <label>
+                            <span>{entry.label} 平台模型 ID</span>
+                            <input aria-label={entry.label + ' 平台模型 ID'} value={model?.upstreamModel ?? ''} readOnly />
+                          </label>
+                        </div>
+                      );
+                    })}
                   {message && (
                     <p className={'inline-message ' + message.tone} role="status">
                       {message.text}
@@ -251,7 +268,7 @@ export function VideoChannels() {
                   </div>
                   <p className="help-text">
                     Key 在「{channel.console}」申请。
-                    {isCurrent && 'Wan 3.0 使用百炼北京地域公开原价。'}
+                    {isCurrent && '同地域同业务空间的百炼 Key 共用于 Wan 3.0 与 HappyWan 系列（北京地域公开原价）。'}
                   </p>
                 </div>
               )}

@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron';
-import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,8 +7,16 @@ import { VideoCutScan, type VideoTechnical } from '../../../../packages/contract
 
 const RECEIVE = 'lumi:qc-result';
 type PendingQuality = { id: string; technical: VideoTechnical } | null;
-type PendingCover = { id: string; filePath: string; second: number } | null;
+type PendingCover = { id: string; filePath: string; sequenceNo?: number | null; second: number } | null;
 type Call = (method: string, params?: unknown) => Promise<any>;
+
+function coverStem(filePath: string, sequenceNo?: number | null) {
+  const seq =
+    typeof sequenceNo === 'number' && Number.isSafeInteger(sequenceNo) && sequenceNo >= 1
+      ? sequenceNo
+      : Number(/^(\d+)-/.exec(path.basename(filePath))?.[1] ?? 0);
+  return seq >= 1 ? `${seq}-封面` : path.parse(filePath).name;
+}
 
 export function runVideoQuality(build: string, profile: string, call: Call) {
   const target = path.join(build, 'qc/index.html');
@@ -75,11 +83,11 @@ export function runVideoQuality(build: string, profile: string, call: Call) {
       if (stopped) return;
       const mime = 'data:image/jpeg;base64,';
       if (typeof raw !== 'string' || !raw.startsWith(mime) || raw.length > 16_000_000) throw new Error('VIDEO_COVER_INVALID_FRAME');
-      const file = path.join(path.dirname(job.filePath), path.parse(job.filePath).name + '.jpg');
+      const file = path.join(path.dirname(job.filePath), coverStem(job.filePath, job.sequenceNo) + '.jpg');
       const temp = path.join(path.dirname(file), '.cover-' + randomUUID());
       try {
         await writeFile(temp, Buffer.from(raw.slice(mime.length), 'base64'), { flag: 'wx' });
-        await link(temp, file);
+        await rename(temp, file);
       } finally {
         await rm(temp, { force: true });
       }

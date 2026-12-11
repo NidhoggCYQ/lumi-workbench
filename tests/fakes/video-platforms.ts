@@ -86,12 +86,14 @@ export class FakeVideoPlatforms {
                 : { id: match[1], status: 'running' },
             );
           }
+          const servedModel = String((task.body as any)?.model ?? 'wan3.0-video');
+          const duration = Number((task.body as any)?.parameters?.duration ?? 15);
           return send(
             200,
             done
               ? {
                   output: { task_id: match[1], task_status: 'SUCCEEDED', video_url: videoUrl },
-                  usage: { served_model: 'wan3.0-video', duration: 15, output_video_duration: 15 },
+                  usage: { served_model: servedModel, duration, output_video_duration: duration },
                 }
               : { output: { task_id: match[1], task_status: 'RUNNING' } },
           );

@@ -108,15 +108,15 @@ function autoLayoutGraph(graph: WorkflowGraph): WorkflowGraph {
   for (const node of graph.nodes) {
     if (!seen.has(node.id)) ordered.push(node);
   }
-  const perRow = 5;
+  const perRow = 4;
   const gapX = 320;
-  const gapY = 270;
+  const gapY = 260;
   const positioned = new Map<string, { x: number; y: number }>();
   ordered.forEach((node, index) => {
     const row = Math.floor(index / perRow);
     const colInRow = index % perRow;
     const col = row % 2 === 0 ? colInRow : perRow - 1 - colInRow;
-    positioned.set(node.id, { x: 60 + col * gapX, y: 80 + row * gapY });
+    positioned.set(node.id, { x: 60 + col * gapX, y: 60 + row * gapY });
   });
   return {
     ...graph,
@@ -164,7 +164,7 @@ export function WorkflowPanel({
   const dragNodeRef = useRef<{ id: string; startX: number; startY: number; originX: number; originY: number } | null>(null);
   const connectRef = useRef<ConnectDraft | null>(null);
 
-  const editableMaterials = useMemo(() => materials.filter((item) => item.kind !== 'image'), [materials]);
+  const editableMaterials = useMemo(() => materials, [materials]);
   const materialMap = useMemo(() => new Map(materials.map((item) => [item.id, item])), [materials]);
   const nodeMap = useMemo(() => new Map(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
   const selectedNode = selectedNodeId ? (nodeMap.get(selectedNodeId) ?? null) : null;
@@ -647,7 +647,7 @@ export function WorkflowPanel({
                       <div className="wf-node-footer">
                         <div className="wf-node-chips">
                           {badge && <span className="wf-metric-chip">{badge}</span>}
-                          {node.materialIds.length > 0 && <span className="wf-ref-chip">{node.materialIds.length} 份规则</span>}
+                          {node.materialIds.length > 0 && <span className="wf-ref-chip">{node.materialIds.length} 份资料</span>}
                           {!node.enabled && <span className="wf-ref-chip">已跳过</span>}
                         </div>
                         {node.targetPage && (
@@ -797,10 +797,11 @@ export function WorkflowPanel({
               </div>
 
               <div className="wf-field-group">
-                <span className="wf-field-title">关联剧情与规则（勾选后绑定本节点）</span>
+                <span className="wf-field-title">关联剧情、角色要求与规则（勾选后绑定本节点）</span>
                 <div className="wf-material-list">
                   {editableMaterials.map((item) => {
                     const checked = selectedNode.materialIds.includes(item.id);
+                    const kindLabel = item.kind === 'story' ? '剧情' : item.kind === 'image' ? '角色' : '规则';
                     return (
                       <div key={item.id} className="wf-material-row">
                         <label>
@@ -814,6 +815,7 @@ export function WorkflowPanel({
                               updateNode(selectedNode.id, { materialIds: next });
                             }}
                           />
+                          <span className={'wf-kind-pill kind-' + item.kind}>{kindLabel}</span>
                           <span>{item.title}</span>
                           {item.customized && <em className="wf-custom-dot">已改</em>}
                         </label>

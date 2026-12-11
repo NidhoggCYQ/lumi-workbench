@@ -81,7 +81,9 @@ CREATE INDEX IF NOT EXISTS idx_material_revisions_lookup
         // Ignore malformed historical rows.
       }
     }
-    const activeJobs = jobs.filter((job) => ['APPROVED', 'SENDING', 'QUEUED', 'RUNNING'].includes(job.state)).length;
+    const activeJobs = jobs.filter((job) =>
+      ['APPROVED', 'SENDING', 'ACCEPTED', 'QUEUED', 'RUNNING', 'SUCCEEDED'].includes(job.state),
+    ).length;
     const unknownJobs = jobs.filter((job) => job.state === 'UNKNOWN').length;
     const savedJobs = jobs.filter((job) => job.state === 'SAVED').length;
     const reviewedJobs = jobs.filter((job) => job.state === 'SAVED' && Boolean(job.reviewStatus)).length;

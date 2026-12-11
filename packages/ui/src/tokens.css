@@ -16,16 +16,34 @@
   --dsw-accent: 245 184 61;
   --dsw-ok: 28 118 76;
   --dsw-ok-soft: 232 245 238;
+  --dsw-info: 24 94 168;
+  --dsw-info-soft: 231 242 254;
   --dsw-run: 79 59 176;
   --dsw-run-soft: 241 238 252;
   --dsw-warn: 134 86 18;
-  --dsw-warn-soft: 251 243 228;
+  --dsw-warn-soft: 254 247 218;
   --dsw-err: 176 50 48;
   --dsw-err-soft: 251 234 234;
   --dsw-unknown: 145 70 20;
   --dsw-unknown-soft: 252 239 224;
   --dsw-idle: 78 84 98;
   --dsw-idle-soft: 240 240 237;
+  --dsw-acct-pink: 168 38 96;
+  --dsw-acct-pink-soft: 253 236 244;
+  --dsw-acct-blue: 24 94 168;
+  --dsw-acct-blue-soft: 231 242 254;
+  --dsw-acct-purple: 102 58 178;
+  --dsw-acct-purple-soft: 242 236 254;
+  --dsw-acct-orange: 158 72 16;
+  --dsw-acct-orange-soft: 254 240 226;
+  --dsw-acct-teal: 18 112 114;
+  --dsw-acct-teal-soft: 226 246 246;
+  --dsw-acct-green: 28 118 76;
+  --dsw-acct-green-soft: 232 245 238;
+  --dsw-acct-yellow: 134 86 18;
+  --dsw-acct-yellow-soft: 254 247 218;
+  --dsw-acct-gray: 78 84 98;
+  --dsw-acct-gray-soft: 240 240 237;
   --radius-sm: 7px;
   --radius: 9px;
   --radius-lg: 12px;
@@ -49,16 +67,34 @@
   --dsw-brand-soft: 44 38 78;
   --dsw-ok: 102 214 156;
   --dsw-ok-soft: 22 48 36;
+  --dsw-info: 128 190 252;
+  --dsw-info-soft: 22 44 68;
   --dsw-run: 176 160 250;
   --dsw-run-soft: 44 38 78;
-  --dsw-warn: 240 192 90;
-  --dsw-warn-soft: 58 44 16;
+  --dsw-warn: 244 202 104;
+  --dsw-warn-soft: 60 46 16;
   --dsw-err: 250 140 140;
   --dsw-err-soft: 66 24 28;
   --dsw-unknown: 246 164 96;
   --dsw-unknown-soft: 62 36 16;
   --dsw-idle: 166 172 188;
   --dsw-idle-soft: 38 40 46;
+  --dsw-acct-pink: 250 148 196;
+  --dsw-acct-pink-soft: 68 24 46;
+  --dsw-acct-blue: 128 190 252;
+  --dsw-acct-blue-soft: 22 44 68;
+  --dsw-acct-purple: 196 164 252;
+  --dsw-acct-purple-soft: 48 32 76;
+  --dsw-acct-orange: 250 174 106;
+  --dsw-acct-orange-soft: 66 36 16;
+  --dsw-acct-teal: 102 214 214;
+  --dsw-acct-teal-soft: 18 52 54;
+  --dsw-acct-green: 102 214 156;
+  --dsw-acct-green-soft: 22 48 36;
+  --dsw-acct-yellow: 244 202 104;
+  --dsw-acct-yellow-soft: 60 46 16;
+  --dsw-acct-gray: 166 172 188;
+  --dsw-acct-gray-soft: 38 40 46;
 }
 
 * {
@@ -128,6 +164,10 @@ button:hover:not(:disabled) {
 .status.ok {
   color: rgb(var(--dsw-ok));
   background: rgb(var(--dsw-ok-soft));
+}
+.status.info {
+  color: rgb(var(--dsw-info));
+  background: rgb(var(--dsw-info-soft));
 }
 .status.unknown {
   color: rgb(var(--dsw-unknown));

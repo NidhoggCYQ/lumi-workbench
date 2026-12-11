@@ -72,12 +72,15 @@ test('external sessions read materials, require user confirmation and share a tr
     const confirm = (args: object) => session('lumi_quote_confirm', { quoteId: quote.quoteId, ...args });
     await expect(confirm({})).rejects.toThrow('userConfirmation');
     await expect(confirm({ userConfirmation: '这个怎么样' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
+    await expect(confirm({ userConfirmation: '不要开始制作' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
     await expect(confirm({ userConfirmation: '确认报价 ' + budgetQuote.quoteId + '，费用4.50元，开始生成' })).rejects.toThrow(
       'VIDEO_CONFIRM_QUOTE_MISMATCH',
     );
     await expect(confirm({ userConfirmation: '费用9.99元我确认，开始生成' })).rejects.toThrow('VIDEO_CONFIRM_AMOUNT_MISMATCH');
     expect(await workflow.call('videoJobs')).toHaveLength(0);
     await workflow.call('saveVideoSettings', { ...settings, dailyLimitFen: 449 });
+    await expect(confirm({ userConfirmation: '开始制作' })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
+    await expect(confirm({ userConfirmation: '开始制作吧' })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
     const original = '费用4.50元我确认，开始生成';
     await expect(confirm({ userConfirmation: original })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
     expect(platforms.creates).toHaveLength(0);
@@ -116,6 +119,40 @@ test('external sessions read materials, require user confirmation and share a tr
     const other = await session('lumi_video_status', {}, otherSession);
     expect(other.quotes).toEqual([]);
     expect((await workflow.call('overview')).chats.filter((entry: { title: string }) => entry.title === 'Codex · 外部 AI')).toHaveLength(2);
+
+    const fanSession = randomUUID();
+    const giantQuote = await session(
+      'lumi_quote_create',
+      {
+        project: '凡应',
+        modelId: 'wan-3.0',
+        resolution: '480p',
+        items: [
+          {
+            title: '巨型铁球追逐',
+            storyId: 'giant-chase',
+            prompt: '13秒，竖屏9:16。咕嘎与逻华在乡村公路被超巨型黑铁球追逐。',
+            durationSeconds: 13,
+            aspectRatio: '9:16',
+            roles: ['guga', 'luohua'],
+            newVideo: true,
+          },
+          {
+            title: '咕嘎喇叭扰民唱歌',
+            storyId: 'guga-singing',
+            prompt: '15秒，竖屏9:16。咕嘎拿大喇叭唱歌打扰铠写作业。',
+            durationSeconds: 15,
+            aspectRatio: '9:16',
+            roles: ['guga', 'kai'],
+            newVideo: true,
+          },
+        ],
+      },
+      fanSession,
+    );
+    const fanDaily = (await workflow.call('dailyRows', { projectId: 'fanying' })) as { rows: { quoteId: string; itemNo: number; category: string }[] };
+    expect(fanDaily.rows.find((row) => row.quoteId === giantQuote.quoteId && row.itemNo === 1)?.category).toBe('大型物体追');
+    expect(fanDaily.rows.find((row) => row.quoteId === giantQuote.quoteId && row.itemNo === 2)?.category).toBe('咕嘎唱歌');
   } finally {
     await workflow.close();
     await platforms.close();

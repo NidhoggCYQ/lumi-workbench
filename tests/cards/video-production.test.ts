@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { clock, fixture, workerFile } from '../helpers.js';
@@ -469,6 +469,7 @@ test("quote in chat → only the user's real reply confirms → one submission p
     expect(readFileSync(published).toString()).toBe('edited evidence');
     expect(readFileSync(archived)).toEqual(video);
     expect((await workflow.call('dailyRows', { projectId: project.id })).rows[0]).toMatchObject({
+      sequenceNo: 1,
       progress: 'published',
       cloudState: 'SAVED',
       filePath: archived,
@@ -527,6 +528,187 @@ test('lost reply stays UNKNOWN across restart and is never resent; a definite 40
     expect(platforms.tasks.size).toBe(1);
   } finally {
     platforms.mode = 'ok';
+    await workflow.close();
+    await platforms.close();
+    await model.close();
+  }
+});
+
+test('same-day multi-batch folder rules support batchDate auto-increment (-2/-3), newBatch, explicit batchNo, and DailyPanel grouping', async () => {
+  const { f, model, platforms, workflow } = await setup();
+  const sessionKey = randomUUID();
+  const mcp = (tool: string, args: object) => workflow.call('mcpCall', { sessionKey, client: 'codex', tool, args });
+  try {
+    // Simulate an existing batch 1 folder on disk for 2026-12-03 under fanying video root.
+    const fanyingRoot = path.join(f.dir, 'videos', '凡应');
+    mkdirSync(path.join(fanyingRoot, '12月3日-Wan3.0', '工具替换'), { recursive: true });
+
+    // 1. Quoting with batchDate='2026-12-03' detects existing batch 1 on disk and auto-assigns batchNo=2 (12月3日-Wan3.0-2).
+    const quote2 = await mcp('lumi_quote_create', {
+      project: 'fanying',
+      modelId: 'wan-3.0',
+      resolution: '480p',
+      batchDate: '2026-12-03',
+      items: [
+        {
+          title: '压路机压碎石',
+          publishTitle: '双钢轮压路机一趟压平院子！',
+          storyId: 'tool-replace',
+          prompt: PROMPT,
+          durationSeconds: 13,
+          aspectRatio: '9:16',
+          roles: ['guga', 'leina'],
+        },
+        {
+          title: '旋耕机翻硬地',
+          publishTitle: '旋耕拖拉机一趟翻透硬菜地！',
+          storyId: 'tool-replace',
+          prompt: PROMPT,
+          durationSeconds: 13,
+          aspectRatio: '9:16',
+          roles: ['guga', 'leina'],
+        },
+      ],
+    });
+    expect(quote2).toMatchObject({
+      batchDate: '2026-12-03',
+      batchNo: 2,
+      batchFolder: '12月3日-Wan3.0-2',
+    });
+
+    // Confirm item 1 first, then item 2 separately — both share 12月3日-Wan3.0-2 and number sequentially from 1-.
+    const confirmed1 = await mcp('lumi_quote_confirm', {
+      quoteId: quote2.quoteId,
+      itemNumbers: [1],
+      userConfirmation: '第1条我确认，开始生成',
+    });
+    expect(confirmed1).toMatchObject({ batchDate: '2026-12-03', batchNo: 2, batchFolder: '12月3日-Wan3.0-2' });
+    const batch2Folder = path.join(fanyingRoot, '12月3日-Wan3.0-2', '工具替换');
+    expect(existsSync(path.join(batch2Folder, '原片'))).toBe(true);
+    expect(existsSync(path.join(batch2Folder, '废片'))).toBe(true);
+
+    await drain(workflow, (jobs) => jobs.length === 1 && jobs.every((j) => j.state === 'SAVED'));
+    await mcp('lumi_quote_confirm', {
+      quoteId: quote2.quoteId,
+      itemNumbers: [2],
+      userConfirmation: '第2条我也确认，开始生成',
+    });
+    const batch2Jobs = await drain(workflow, (jobs) => jobs.length === 2 && jobs.every((j) => j.state === 'SAVED'));
+    expect(batch2Jobs.map((j: any) => j.filePath).sort()).toEqual([
+      path.join(batch2Folder, '1-压路机压碎石-v1.mp4'),
+      path.join(batch2Folder, '2-旋耕机翻硬地-v1.mp4'),
+    ]);
+
+    // Daily rows expose batchDate='2026-12-03' and batchNo=2 so DailyPanel groups them under 2026-12-03 with a 第2批 badge.
+    const daily = (await workflow.call('dailyRows', { projectId: 'fanying' })).rows;
+    expect(daily).toHaveLength(2);
+    expect(daily.every((row: any) => row.batchDate === '2026-12-03' && row.batchNo === 2)).toBe(true);
+
+    // 2. Explicit remake in batch 2 (batchDate + batchNo: 2) stays in 12月3日-Wan3.0-2 and receives -v2.
+    const remake = await mcp('lumi_quote_create', {
+      project: 'fanying',
+      modelId: 'wan-3.0',
+      resolution: '480p',
+      batchDate: '2026-12-03',
+      batchNo: 2,
+      items: [
+        {
+          title: '压路机压碎石',
+          storyId: 'tool-replace',
+          prompt: PROMPT,
+          durationSeconds: 13,
+          aspectRatio: '9:16',
+          roles: ['guga', 'leina'],
+        },
+      ],
+    });
+    expect(remake).toMatchObject({ batchDate: '2026-12-03', batchNo: 2, batchFolder: '12月3日-Wan3.0-2' });
+    await mcp('lumi_quote_confirm', { quoteId: remake.quoteId, userConfirmation: '确认重做，开始生成' });
+    const afterRemake = await drain(workflow, (jobs) => jobs.length === 3 && jobs.every((j) => j.state === 'SAVED'));
+    expect(afterRemake.map((j: any) => j.filePath)).toContain(path.join(batch2Folder, '1-压路机压碎石-v2.mp4'));
+
+    // 3. Another new batch on the same date (newBatch: true) automatically allocates batch 3 (12月3日-Wan3.0-3) starting at 1-.
+    const quote3 = await mcp('lumi_quote_create', {
+      project: 'fanying',
+      modelId: 'wan-3.0',
+      resolution: '480p',
+      batchDate: '2026-12-03',
+      newBatch: true,
+      items: [
+        {
+          title: '压路机压碎石',
+          storyId: 'tool-replace',
+          prompt: PROMPT,
+          durationSeconds: 13,
+          aspectRatio: '9:16',
+          roles: ['guga', 'leina'],
+        },
+      ],
+    });
+    expect(quote3).toMatchObject({ batchDate: '2026-12-03', batchNo: 3, batchFolder: '12月3日-Wan3.0-3' });
+    await mcp('lumi_quote_confirm', { quoteId: quote3.quoteId, userConfirmation: '第3批我确认，开始生成' });
+    const afterBatch3 = await drain(workflow, (jobs) => jobs.length === 4 && jobs.every((j) => j.state === 'SAVED'));
+    const batch3Folder = path.join(fanyingRoot, '12月3日-Wan3.0-3', '工具替换');
+    expect(afterBatch3.map((j: any) => j.filePath)).toContain(path.join(batch3Folder, '1-压路机压碎石-v1.mp4'));
+
+    // 4. Conflicting batchNo + newBatch is rejected.
+    await expect(
+      mcp('lumi_quote_create', {
+        project: 'fanying',
+        modelId: 'wan-3.0',
+        resolution: '480p',
+        batchNo: 2,
+        newBatch: true,
+        items: [
+          {
+            title: '冲突测试',
+            storyId: 'tool-replace',
+            prompt: PROMPT,
+            durationSeconds: 13,
+            aspectRatio: '9:16',
+            roles: ['guga', 'leina'],
+          },
+        ],
+      }),
+    ).rejects.toThrow('VIDEO_BATCH_ARGS_CONFLICT');
+
+    // 5. HappyWan uses the same Alibaba Bailian key/workspace, separates its folder (12月3日-HappyWan),
+    // supports up to 45s, and sends a clean HappyWan payload without legacy prompt_extend/negative_prompt.
+    const hwModels = await mcp('lumi_video_models', {});
+    expect(hwModels.models.map((m: { modelId: string }) => m.modelId)).toEqual(['wan-3.0', 'happywan']);
+    const hwQuote = await mcp('lumi_quote_create', {
+      project: 'fanying',
+      modelId: 'happywan',
+      resolution: '480p',
+      batchDate: '2026-12-03',
+      items: [
+        {
+          title: '雪球机狂喷雪球',
+          storyId: 'tool-replace',
+          prompt: PROMPT,
+          durationSeconds: 45,
+          aspectRatio: '9:16',
+          roles: ['guga', 'luohua'],
+        },
+      ],
+    });
+    expect(hwQuote).toMatchObject({
+      model: 'HappyWan',
+      total: '¥13.50',
+      batchDate: '2026-12-03',
+      batchNo: 1,
+      batchFolder: '12月3日-HappyWan',
+    });
+    await mcp('lumi_quote_confirm', { quoteId: hwQuote.quoteId, userConfirmation: '开始制作' });
+    const afterHw = await drain(workflow, (jobs) => jobs.length === 5 && jobs.every((j) => j.state === 'SAVED'));
+    const hwFolder = path.join(fanyingRoot, '12月3日-HappyWan', '工具替换');
+    expect(afterHw.map((j: any) => j.filePath)).toContain(path.join(hwFolder, '1-雪球机狂喷雪球-v1.mp4'));
+    const hwSent = platforms.creates.at(-1)!.body as any;
+    expect(hwSent.model).toBe('happywan');
+    expect(hwSent.input.negative_prompt).toBeUndefined();
+    expect(hwSent.parameters.prompt_extend).toBeUndefined();
+    expect(hwSent.parameters).toMatchObject({ reference_task_type: 'auto', resolution: '480P', duration: 45, audio: true, watermark: false });
+  } finally {
     await workflow.close();
     await platforms.close();
     await model.close();

@@ -50,11 +50,20 @@ test('actual CSS small-text tokens meet WCAG AA contrast in both themes', () => 
       ['text-2', 'surface'],
       ['text-3', 'surface'],
       ['ok', 'ok-soft'],
+      ['info', 'info-soft'],
       ['run', 'run-soft'],
       ['warn', 'warn-soft'],
       ['err', 'err-soft'],
       ['unknown', 'unknown-soft'],
       ['idle', 'idle-soft'],
+      ['acct-pink', 'acct-pink-soft'],
+      ['acct-blue', 'acct-blue-soft'],
+      ['acct-purple', 'acct-purple-soft'],
+      ['acct-orange', 'acct-orange-soft'],
+      ['acct-teal', 'acct-teal-soft'],
+      ['acct-green', 'acct-green-soft'],
+      ['acct-yellow', 'acct-yellow-soft'],
+      ['acct-gray', 'acct-gray-soft'],
     ]) {
       expect(theme[fg!], name + ' ' + fg).toBeDefined();
       expect(theme[bg!], name + ' ' + bg).toBeDefined();

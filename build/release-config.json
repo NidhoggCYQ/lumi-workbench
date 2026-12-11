@@ -1,6 +1,6 @@
 {
   "provider": "github",
-  "owner": "",
-  "repo": "",
+  "owner": "NidhoggCYQ",
+  "repo": "lumi-workbench",
   "channel": "latest"
 }

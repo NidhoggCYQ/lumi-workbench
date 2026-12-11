@@ -76,13 +76,11 @@ export function LibraryPanel({
           if (!current) return;
           setContent(value);
           setDraft(value.text ?? '');
-          if (value.kind !== 'image') {
-            try {
-              const history = (await window.lumi.call('materialRevisions', { id: selected, projectId })) as MaterialRevision[];
-              if (current) setRevisions(history);
-            } catch {
-              // History lookup failure does not block viewing the document.
-            }
+          try {
+            const history = (await window.lumi.call('materialRevisions', { id: selected, projectId })) as MaterialRevision[];
+            if (current) setRevisions(history);
+          } catch {
+            // History lookup failure does not block viewing the document.
           }
         })
         .catch((e) => {
@@ -144,6 +142,40 @@ export function LibraryPanel({
     }
   };
 
+  const renderCard = (item: Material, index: number) => (
+    <button key={item.id} className={'material-card card ' + item.kind} onClick={() => setSelected(item.id)}>
+      {item.kind === 'image' ? (
+        <div className="material-cover">
+          <img src={'materials/' + item.preview} alt={item.title + '参考图'} />
+        </div>
+      ) : (
+        <div className="material-symbol">
+          <Icon name={item.kind === 'story' ? 'file' : 'review'} size={23} />
+          <span>{item.kind === 'story' ? String(index + 1).padStart(2, '0') : '规则'}</span>
+        </div>
+      )}
+      <div className="material-content">
+        <div className="row-between">
+          <h3>{item.title}</h3>
+          <Icon name="chevron" size={15} />
+        </div>
+        <p>{item.summary}</p>
+        <footer>
+          <code>{item.version}</code>
+          <span>
+            {item.customized
+              ? item.kind === 'image'
+                ? '已自定义 · 编辑要求'
+                : '已自定义 · 编辑'
+              : item.kind === 'image'
+                ? '查看图与要求'
+                : '查看 / 编辑'}
+          </span>
+        </footer>
+      </div>
+    </button>
+  );
+
   if (selected)
     return (
       <div className="library-reader">
@@ -164,7 +196,7 @@ export function LibraryPanel({
             <header className="page-heading">
               <div>
                 <span className="eyebrow">
-                  {content.kind === 'image' ? '角色参考图' : content.kind === 'story' ? '剧情配置' : '基础规则'}
+                  {content.kind === 'image' ? '角色参考图与角色要求' : content.kind === 'story' ? '剧情配置' : '基础规则'}
                 </span>
                 <h2>{content.title}</h2>
                 <p>
@@ -173,9 +205,7 @@ export function LibraryPanel({
                 </p>
               </div>
               <div className="library-reader-actions">
-                {content.kind === 'image' ? (
-                  <span className="tag">只读参考图</span>
-                ) : editing ? (
+                {editing ? (
                   <>
                     <button
                       type="button"
@@ -211,7 +241,7 @@ export function LibraryPanel({
                       }}
                     >
                       <Icon name="edit" size={14} />
-                      编辑内容
+                      {content.kind === 'image' ? '编辑角色要求' : '编辑内容'}
                     </button>
                   </>
                 )}
@@ -221,9 +251,56 @@ export function LibraryPanel({
             {content.usageNote && <p className="inline-notice">{content.usageNote}</p>}
             <div className="card document-card">
               {content.kind === 'image' ? (
-                <div className="reference-preview">
-                  <img src={'materials/' + content.preview} alt={content.title + '正式参考图'} />
-                  <p>正式制作前仍需核对所选通道与这份文件的真实绑定。</p>
+                <div className="reference-detail-layout">
+                  <div className="reference-preview reference-preview-compact">
+                    <img src={'materials/' + content.preview} alt={content.title + '正式参考图'} />
+                    <p>原图在报价与生成时按角色 ID 自动绑定，修改右侧角色要求会即时同步给内置 AI 与外部 MCP。</p>
+                  </div>
+                  <div className="reference-requirements-pane">
+                    <div className="reference-requirements-head">
+                      <h3>角色要求（自动注入 AI 提示词）</h3>
+                      <span className="muted">身高、外观、声线、台词白名单与性格要求</span>
+                    </div>
+                    {editing ? (
+                      <div className="material-editor">
+                        <div className="material-editor-bar">
+                          <div className="segments" aria-label="编辑模式">
+                            <button type="button" className={editorMode === 'edit' ? 'active' : ''} onClick={() => setEditorMode('edit')}>
+                              编辑原文
+                            </button>
+                            <button
+                              type="button"
+                              className={editorMode === 'preview' ? 'active' : ''}
+                              onClick={() => setEditorMode('preview')}
+                            >
+                              预览排版
+                            </button>
+                          </div>
+                          <input
+                            className="material-note-input"
+                            maxLength={120}
+                            value={note}
+                            onChange={(event) => setNote(event.target.value)}
+                            placeholder="本次修改备注（可选，例如：更新台词与声线）"
+                          />
+                          <span className="material-counter">{draft.length.toLocaleString('zh-CN')} 字</span>
+                        </div>
+                        {editorMode === 'edit' ? (
+                          <textarea
+                            className="material-textarea material-textarea-compact"
+                            aria-label="编辑角色要求"
+                            value={draft}
+                            onChange={(event) => setDraft(event.target.value)}
+                            spellCheck={false}
+                          />
+                        ) : (
+                          <Document text={draft} />
+                        )}
+                      </div>
+                    ) : (
+                      <Document text={content.text ?? ''} />
+                    )}
+                  </div>
                 </div>
               ) : editing ? (
                 <div className="material-editor">
@@ -261,7 +338,7 @@ export function LibraryPanel({
                 <Document text={content.text ?? ''} />
               )}
             </div>
-            {content.kind !== 'image' && revisions.length > 0 && (
+            {revisions.length > 0 && (
               <details className="evidence-details">
                 <summary>修改历史与回滚（最近 {revisions.length} 版）</summary>
                 <div className="material-revisions">
@@ -302,72 +379,83 @@ export function LibraryPanel({
       </div>
     );
 
+  const storyItems = materials.filter((item) => item.kind === 'story');
+  const imageItems = materials.filter((item) => item.kind === 'image');
+  const ruleItems = materials.filter((item) => item.kind === 'rules');
+
   return (
     <div className="library-page">
       <header className="page-heading">
         <div>
           <h2>剧情与资料</h2>
-          <p>保留全文、版本与修改历史；点击任意剧情配置或规则即可查看并手动编辑。</p>
+          <p>保留全文、版本与修改历史；点击任意剧情配置、角色参考图或基础规则即可查看并手动编辑。</p>
         </div>
         <span className="tag">
-          {materials.filter((item) => item.kind === 'story').length} 套剧情 · {materials.filter((item) => item.kind === 'image').length}{' '}
-          份角色参考图
+          {storyItems.length} 套剧情 · {imageItems.length} 份角色参考 · {ruleItems.length} 份规则
         </span>
       </header>
-      <div className="segments project-library-switch" aria-label="资料所属项目">
-        {projects.map((project) => (
-          <button
-            key={project.id}
-            className={project.id === projectId ? 'active' : ''}
-            aria-pressed={project.id === projectId}
-            onClick={() => onProject(project.id)}
-          >
-            <Icon name="folder" size={15} />
-            {project.name}
-          </button>
-        ))}
-      </div>
-      <div className="segments" aria-label="资料分类">
-        {[
-          ['all', '全部资料'],
-          ['story', '剧情配置'],
-          ['image', '角色参考'],
-          ['rules', '基础规则'],
-        ].map(([value, label]) => (
-          <button key={value} className={kind === value ? 'active' : ''} aria-pressed={kind === value} onClick={() => setKind(value!)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="material-grid">
-        {materials
-          .filter((item) => kind === 'all' || item.kind === kind)
-          .map((item, index) => (
-            <button key={item.id} className={'material-card card ' + item.kind} onClick={() => setSelected(item.id)}>
-              {item.kind === 'image' ? (
-                <div className="material-cover">
-                  <img src={'materials/' + item.preview} alt={item.title + '参考图'} />
-                </div>
-              ) : (
-                <div className="material-symbol">
-                  <Icon name={item.kind === 'story' ? 'file' : 'review'} size={23} />
-                  <span>{item.kind === 'story' ? String(index + 1).padStart(2, '0') : '规则'}</span>
-                </div>
-              )}
-              <div className="material-content">
-                <div className="row-between">
-                  <h3>{item.title}</h3>
-                  <Icon name="chevron" size={15} />
-                </div>
-                <p>{item.summary}</p>
-                <footer>
-                  <code>{item.version}</code>
-                  <span>{item.customized ? '已自定义 · 编辑' : item.kind === 'image' ? '查看参考图' : '查看 / 编辑'}</span>
-                </footer>
-              </div>
+      <div className="library-toolbar">
+        <div className="segments project-library-switch" aria-label="资料所属项目">
+          {projects.map((project) => (
+            <button
+              key={project.id}
+              className={project.id === projectId ? 'active' : ''}
+              aria-pressed={project.id === projectId}
+              onClick={() => onProject(project.id)}
+            >
+              <Icon name="folder" size={15} />
+              {project.name}
             </button>
           ))}
+        </div>
+        <div className="segments library-kind-switch" aria-label="资料分类">
+          {[
+            ['all', '全部资料'],
+            ['story', '剧情配置'],
+            ['image', '角色参考'],
+            ['rules', '基础规则'],
+          ].map(([value, label]) => (
+            <button key={value} className={kind === value ? 'active' : ''} aria-pressed={kind === value} onClick={() => setKind(value!)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+      {kind === 'all' ? (
+        <div className="library-sections">
+          {storyItems.length > 0 && (
+            <section className="library-section">
+              <header className="library-section-head">
+                <h3>剧情配置</h3>
+                <span className="muted">{storyItems.length} 套</span>
+              </header>
+              <div className="material-grid">{storyItems.map((item, index) => renderCard(item, index))}</div>
+            </section>
+          )}
+          {imageItems.length > 0 && (
+            <section className="library-section">
+              <header className="library-section-head">
+                <h3>角色参考与要求</h3>
+                <span className="muted">{imageItems.length} 份 · 点开可编辑角色声线、台词与外观要求</span>
+              </header>
+              <div className="material-grid">{imageItems.map((item, index) => renderCard(item, index))}</div>
+            </section>
+          )}
+          {ruleItems.length > 0 && (
+            <section className="library-section">
+              <header className="library-section-head">
+                <h3>基础规则</h3>
+                <span className="muted">{ruleItems.length} 份</span>
+              </header>
+              <div className="material-grid">{ruleItems.map((item, index) => renderCard(item, index))}</div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <div className="material-grid">
+          {materials.filter((item) => item.kind === kind).map((item, index) => renderCard(item, index))}
+        </div>
+      )}
     </div>
   );
 }

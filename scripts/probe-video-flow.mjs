@@ -67,6 +67,7 @@ try {
   const videoSettings = await rpc('videoSettings');
   expect(videoSettings.models.map(({ modelId, resolutions, prices }) => ({ modelId, resolutions, prices }))).toEqual([
     { modelId: 'wan-3.0', resolutions: ['480p'], prices: { '480p': 0.3 } },
+    { modelId: 'happywan', resolutions: ['480p'], prices: { '480p': 0.3 } },
   ]);
 
   // Settings through the UI: AI key + video key + Wan workspace (endpoint overrides via service for the fake hosts).

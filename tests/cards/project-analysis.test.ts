@@ -16,7 +16,9 @@ function workbook(rows: unknown[][]) {
 
 test('project libraries share the confirmed Guga image while isolating stories and project roles', async () => {
   const library = materialLibrary(process.cwd());
-  expect(library.list(FANYING_PROJECT_ID).filter((entry) => entry.kind === 'story')).toHaveLength(5);
+  expect(library.list(FANYING_PROJECT_ID).filter((entry) => entry.kind === 'story')).toHaveLength(6);
+  expect(library.get('guga-singing', FANYING_PROJECT_ID).text).toContain('铠、蕾娜、逻华');
+  expect(() => library.get('guga-singing', GUGA_PROJECT_ID)).toThrow('MATERIAL_NOT_FOUND');
   expect(
     library
       .list(FANYING_PROJECT_ID)

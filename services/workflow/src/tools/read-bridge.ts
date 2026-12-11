@@ -96,6 +96,7 @@ export function readBridge(
         const workflow = await ledger.call<{ graph: WorkflowGraph; customized: boolean }>('custom.getWorkflow', {
           projectId: scope.projectId,
         });
+        const allMaterials = library.list(scope.projectId);
         data = {
           project: { id: project.id, name: project.name },
           chatId: scope.id,
@@ -104,25 +105,36 @@ export function readBridge(
           mediaDocument: media ? await media.lookup(scope.projectId) : null,
           confirmedSettings: null,
           confirmedSettingsStatus: 'NOT_IMPLEMENTED',
-          ruleRefs: library.list(scope.projectId).filter((item) => item.kind !== 'image'),
+          ruleRefs: allMaterials.filter((item) => item.kind !== 'image'),
+          roleRefs: allMaterials
+            .filter((item) => item.kind === 'image')
+            .map((item) => ({ ...item, requirements: library.get(item.id, scope.projectId).text })),
           workflowCustomized: workflow.customized,
           workflowSteps: summarizeWorkflowForAi(workflow.graph),
           production: false,
         };
-        label = '已读取当前项目与 5 套剧情版本';
+        label = '已读取当前项目、5 套剧情与角色要求版本';
       } else if (request.tool === 'lumi_context_read') {
         const args = argumentsByTool.lumi_context_read.parse(request.args),
           item = library.get(args.storyId, scope.projectId);
-        if (item.kind === 'image') throw new Error('TEXT_CONTEXT_REQUIRED');
         if (args.expectedSha256 && args.expectedSha256 !== item.sha256) throw new Error('CONTEXT_VERSION_CHANGED');
-        data = { ...item, contentKind: 'reference-data', complete: true, adoptedForProduction: false };
+        data = {
+          ...item,
+          ...(item.kind === 'image' ? { requirements: item.text } : {}),
+          contentKind: 'reference-data',
+          complete: true,
+          adoptedForProduction: false,
+        };
         sourceSha256 = item.sha256;
-        label = '已读取「' + item.title + '」全文';
+        label = '已读取「' + item.title + '」' + (item.kind === 'image' ? '角色要求' : '全文');
       } else if (request.tool === 'lumi_assets_search') {
         const args = argumentsByTool.lumi_assets_search.parse(request.args);
-        const items = library.list(scope.projectId).filter((item) => item.kind === 'image' && (!args.roleId || args.roleId === item.id));
+        const items = library
+          .list(scope.projectId)
+          .filter((item) => item.kind === 'image' && (!args.roleId || args.roleId === item.id))
+          .map((item) => ({ ...item, requirements: library.get(item.id, scope.projectId).text }));
         data = { items, channelBound: false, uploads: 0 };
-        label = '已核对 ' + items.length + ' 份角色参考文件';
+        label = '已核对 ' + items.length + ' 份角色参考文件与最新要求';
       } else if (request.tool === 'lumi_story_draft') {
         const plan = ProductionPlanInput.parse(request.args);
         const sources = planSources(scope.projectId, plan.storyId).map((id) => {

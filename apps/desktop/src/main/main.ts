@@ -325,6 +325,7 @@ async function start() {
     'saveVideoSettings',
     'setVideoKey',
     'videoJobs',
+    'videoBilling',
     'revealVideo',
     'externalAccess',
     'videoAttachTask',
@@ -399,9 +400,12 @@ async function start() {
     if (method === 'revealVideo') {
       // Path comes from the ledger record of a saved job, never from the renderer.
       const job = await call('videoJob', { jobId: String(p?.jobId ?? '') });
-      if (job.state !== 'SAVED' || !job.filePath || !existsSync(job.filePath)) throw new Error('VIDEO_FILE_NOT_AVAILABLE');
-      if (process.env.LUMI_BACKGROUND_TEST !== '1') shell.showItemInFolder(job.filePath);
-      return { revealed: true };
+      if (job.state !== 'SAVED') throw new Error('VIDEO_FILE_NOT_AVAILABLE');
+      const derivatives = Array.isArray(job.derivativePaths) ? (job.derivativePaths as string[]) : [];
+      const target = derivatives.find((file) => typeof file === 'string' && existsSync(file)) ?? job.filePath;
+      if (!target || !existsSync(target)) throw new Error('VIDEO_FILE_NOT_AVAILABLE');
+      if (process.env.LUMI_BACKGROUND_TEST !== '1') shell.showItemInFolder(target);
+      return { revealed: true, path: target };
     }
     if (method === 'saveAiSettings') {
       const result = await call('saveAiSettings', p);

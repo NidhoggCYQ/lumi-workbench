@@ -25,6 +25,7 @@ import {
 } from '../../../packages/contracts/src/workspace.js';
 import { readBridge } from './tools/read-bridge.js';
 import { materialLibrary, type MaterialOverrideRow } from './materials.js';
+import { stories } from '../../../packages/contracts/src/project-library.js';
 import {
   MaterialRevisionsInput,
   ResetMaterialInput,
@@ -275,6 +276,8 @@ async function execute(method: string, input: any) {
         home: config.home,
         desktopDir: typeof input.desktopDir === 'string' ? input.desktopDir : null,
         storyTitle: (storyId, projectId) => {
+          const matched = stories.find((story) => story.id === storyId);
+          if (matched) return matched.title;
           try {
             return library.get(storyId, projectId).title;
           } catch {
@@ -377,6 +380,12 @@ async function execute(method: string, input: any) {
       return production.saveSettings(input);
     case 'videoJobs':
       return ledger.call('video.listJobs', { projectId: typeof input?.projectId === 'string' ? input.projectId : null });
+    case 'videoBilling':
+      return ledger.call('video.billingSummary', {
+        projectId: typeof input?.projectId === 'string' ? input.projectId : null,
+        sinceDay: typeof input?.sinceDay === 'string' ? input.sinceDay : null,
+        todayDay: typeof input?.todayDay === 'string' ? input.todayDay : null,
+      });
     case 'videoActiveCount':
       return ledger.call('video.activeCount');
     case 'softwareUpdateHold':

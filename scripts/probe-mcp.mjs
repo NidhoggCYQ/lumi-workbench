@@ -151,10 +151,13 @@ try {
     'lumi_video_cover_set',
   ]);
   const { properties } = list.result.tools.find(({ name }) => name === 'lumi_quote_create').inputSchema;
-  expect(properties.modelId.enum).toEqual(['wan-3.0']);
+  expect(properties.modelId.enum).toEqual(['wan-3.0', 'happywan']);
   expect(properties.resolution.enum).toEqual(['480p']);
   const { models } = await tool('lumi_video_models', {});
-  expect(models.map(({ modelId, resolutions }) => ({ modelId, resolutions }))).toEqual([{ modelId: 'wan-3.0', resolutions: ['480p'] }]);
+  expect(models.map(({ modelId, resolutions }) => ({ modelId, resolutions }))).toEqual([
+    { modelId: 'wan-3.0', resolutions: ['480p'] },
+    { modelId: 'happywan', resolutions: ['480p'] },
+  ]);
   const incompatible = await request('tools/call', {
     name: 'lumi_quote_create',
     arguments: {
@@ -163,8 +166,8 @@ try {
       items: [{ title: '验证固定规格', storyId: 'tool-replace', prompt: '测试', durationSeconds: 5, aspectRatio: '9:16', roles: [] }],
     },
   });
-  expect(incompatible.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('新视频固定为 Wan 3.0') }] });
-  checks.push('关闭时启动的接入脚本在工作台打开后能列出全部工具，管道拒绝错误令牌，报价仅接受 Wan 3.0 · 480p');
+  expect(incompatible.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('阿里云百炼 480p') }] });
+  checks.push('关闭时启动的接入脚本在工作台打开后能列出全部工具，管道拒绝错误令牌，报价仅接受阿里云百炼 480p 模型');
 
   await rpc('setVideoKey', { channel: 'wan', key: fakeKey });
   await rpc('saveVideoSettings', {
@@ -272,7 +275,7 @@ try {
   });
 
   await tool('lumi_video_cover_set', { jobId: job.id, second: 0 });
-  const coverFile = path.join(path.dirname(job.file), path.parse(job.file).name + '.jpg');
+  const coverFile = path.join(path.dirname(job.file), '1-封面.jpg');
   await expect.poll(() => existsSync(coverFile), { timeout: 20000 }).toBe(true);
   const cover = readFileSync(coverFile);
   expect(cover.subarray(0, 3).toString('hex')).toBe('ffd8ff');
@@ -283,13 +286,15 @@ try {
     content: [{ type: 'text', text: expect.stringContaining('VIDEO_COVER_EXISTS_OR_PENDING') }],
   });
   expect(readFileSync(coverFile).equals(cover)).toBe(true);
-  checks.push('标题保留人工定稿，封面与视频同名并保留首张 JPG');
+  checks.push('标题保留人工定稿，封面按 <序号>-封面.jpg 命名并保留首张 JPG');
 
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '存放与资料' }).click();
+  await expect(page.getByRole('textbox', { name: '账号名称 1' })).toHaveValue('汐奈汐奈奈');
+  await expect(page.getByRole('textbox', { name: '账号名称 6' })).toHaveValue('有逻辑的华华');
   await page.getByRole('button', { name: '添加账号' }).click();
-  await page.getByRole('textbox', { name: '账号名称 1' }).fill('审核测试账号');
-  await page.getByRole('textbox', { name: '文件名后缀 1' }).fill('质检');
+  await page.getByRole('textbox', { name: '账号名称 7' }).fill('审核测试账号');
+  await page.getByRole('textbox', { name: '文件名后缀 7' }).fill('质检');
   await page.getByRole('button', { name: '保存账号' }).click();
   await expect(page.getByRole('status').filter({ hasText: '发布账号已保存' })).toBeVisible();
   await page.getByRole('button', { name: '← 返回工作区' }).click();
@@ -305,7 +310,7 @@ try {
   await approve.click();
   const newStem = path.parse(job.file).name + '-质检';
   const reviewedVideo = path.join(path.dirname(job.file), newStem + '.mp4');
-  const reviewedCover = path.join(path.dirname(job.file), newStem + '.jpg');
+  const reviewedCover = path.join(path.dirname(job.file), '1-封面-质检.jpg');
   await expect(review).toContainText('审核通过，已按账号整理文件。');
   expect(readFileSync(reviewedVideo).equals(video)).toBe(true);
   expect(readFileSync(reviewedCover).equals(cover)).toBe(true);
@@ -315,7 +320,7 @@ try {
   await review.getByRole('button', { name: '确认废弃' }).click();
   await expect(review).toContainText('成片已移入废片目录。');
   expect(readFileSync(path.join(path.dirname(job.file), '废片', newStem + '.mp4')).equals(video)).toBe(true);
-  expect(readFileSync(path.join(path.dirname(job.file), '废片', newStem + '.jpg')).equals(cover)).toBe(true);
+  expect(readFileSync(path.join(path.dirname(job.file), '废片', '1-封面.jpg')).equals(cover)).toBe(true);
   await review.getByText('检查记录', { exact: true }).click();
   await expect(review.getByText(/移入废片.*声音未核/)).toBeVisible();
   checks.push('作品审核可播放成片，人工检查后按账号命名，废片和派生封面一起归档');

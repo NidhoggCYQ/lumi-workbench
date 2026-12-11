@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { projectRoles, stories } from '../../../../packages/contracts/src/project-library.js';
-import { MAX_REFERENCE_BYTES, VIDEO_GENERATION } from '../../../../packages/contracts/src/video-settings.js';
+import {
+  MAX_REFERENCE_BYTES,
+  VIDEO_GENERATION,
+  VIDEO_GENERATION_MODELS,
+  type AllowedVideoModelId,
+} from '../../../../packages/contracts/src/video-settings.js';
 type Model = {
   modelId: string;
   durationSeconds: [number, number];
@@ -31,7 +36,8 @@ export function CanvasQuoteForm({
   onQuote: () => void;
 }) {
   const [models, setModels] = useState<Model[]>([]);
-  const { modelId, label, resolution } = VIDEO_GENERATION;
+  const [modelId, setModelId] = useState<AllowedVideoModelId>(VIDEO_GENERATION.modelId);
+  const { resolution } = VIDEO_GENERATION;
   const [storyId, setStoryId] = useState('tool-replace');
   const [ratio, setRatio] = useState(['9:16', '16:9', '1:1'].includes(draft.ratio ?? '') ? draft.ratio! : '9:16');
   const [seconds, setSeconds] = useState(String(Number.parseInt(String(draft.duration ?? ''), 10) || 5));
@@ -144,9 +150,16 @@ export function CanvasQuoteForm({
             ))}
           </select>
         </label>
-        <p className="muted">
-          视频规格 {label} · {resolution.toUpperCase()}
-        </p>
+        <label>
+          视频模型（{resolution.toUpperCase()}）
+          <select value={modelId} onChange={(event) => setModelId(event.target.value as AllowedVideoModelId)}>
+            {VIDEO_GENERATION_MODELS.map((entry) => (
+              <option value={entry.modelId} key={entry.modelId}>
+                {entry.label} · {entry.resolution.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           画幅
           <select value={ratio} onChange={(event) => setRatio(event.target.value)}>

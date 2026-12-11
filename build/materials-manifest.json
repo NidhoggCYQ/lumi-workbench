@@ -55,8 +55,8 @@
     },
     {
       "path": "resources/rules/存放要求.md",
-      "bytes": 16008,
-      "sha256": "d57304e0f1719f3647312887f552f3d01aadb327db89284ae98318f1a881ec16"
+      "bytes": 16940,
+      "sha256": "d67e728b74ab13dee230a4ce2010228e5734513a848885491dd8311636188747"
     },
     {
       "path": "resources/rules/数据分析要求.md",
@@ -65,8 +65,8 @@
     },
     {
       "path": "resources/materials/fanying/AI制作工作流.md",
-      "bytes": 1988,
-      "sha256": "d84e088529aec5bd13508cff3c41f401a2ccdb78d5c797de0cc2ff040af46a43"
+      "bytes": 4278,
+      "sha256": "03927ba3ef3da87688e2f2d555ca172521392b89412ad5501d90c7cec412be83"
     },
     {
       "path": "resources/materials/fanying/roles/kai-views.jpg",
@@ -100,38 +100,43 @@
     },
     {
       "path": "resources/materials/fanying/stories/door-reveal.md",
-      "bytes": 5010,
-      "sha256": "0da0d25a84c4ede4843d20f9893fe6aa03925d4d2d5acaa4d756168f88cba095"
+      "bytes": 12964,
+      "sha256": "7e30ee705793f5ca45b3bcf32a85b4b69f9bd91cf246df4bc9ed6754707eaa4e"
     },
     {
       "path": "resources/materials/fanying/stories/giant-chase.md",
-      "bytes": 7423,
-      "sha256": "ed700a559cd808ae5e35beff7c683c42fc056d90a832589feaea66da885f2e9f"
+      "bytes": 22689,
+      "sha256": "125b79c8507d3c6bab14be2f1bf9da74add808f914c891828ad5d9e4abad6a92"
+    },
+    {
+      "path": "resources/materials/fanying/stories/guga-singing.md",
+      "bytes": 16681,
+      "sha256": "f1328ceb09799cd67a85d6d46042b47344b85e57f484ae4ee0be70c29a43b348"
     },
     {
       "path": "resources/materials/fanying/stories/milk-tea-prank.md",
-      "bytes": 5363,
-      "sha256": "8e51b7d14f0224906dbaebc82eed4d8038527ee5be9ce441f2fc79cefb68fe97"
+      "bytes": 20851,
+      "sha256": "b55712b8e6814e887309f7875aa22ee4361cb0724ace5ac88f541e09caac08f6"
     },
     {
       "path": "resources/materials/fanying/stories/mischief.md",
-      "bytes": 4930,
-      "sha256": "65623d3ad85eef9f6fbc8ca8df4269a310cf60c48df129addf030859e38c5c60"
+      "bytes": 14360,
+      "sha256": "2df294ef84da03a75a7b58a38b039c60ee45fb763d898d3b3b029f74afb795a9"
     },
     {
       "path": "resources/materials/fanying/stories/tool-replace.md",
-      "bytes": 5909,
-      "sha256": "bc6923f0f7c714c56aa4ff189823524d01643092770b7370fde05eb4bd86e420"
+      "bytes": 14042,
+      "sha256": "78f1b60d48aa51d2f02856955048fc81f822df5a91b55e77e2b69a5d20dc647d"
     },
     {
       "path": "resources/materials/fanying/制作要求.md",
-      "bytes": 3461,
-      "sha256": "bf3d14d5c06b7247209d1bcfcf8d272660056ad4992f206089bc091aa640188b"
+      "bytes": 9397,
+      "sha256": "462daf5f309e8e4dfac30385c6ce2261a9674e0c2875e306e0dba077c05f6d1e"
     },
     {
       "path": "resources/materials/fanying/基础制作与规则绑定.md",
-      "bytes": 1292,
-      "sha256": "7a040762598754e8a1b1def0bc612649ae81cdc4041069a7c23c34a1b57b332d"
+      "bytes": 2002,
+      "sha256": "0d7073c558808aa7bfe6f4f991495f12eec721f82d23458fe85a25fc0158acd4"
     },
     {
       "path": "resources/materials/guga/制作要求.md",
@@ -145,8 +150,8 @@
     },
     {
       "path": "resources/materials/fanying/视频提示词编写规范.md",
-      "bytes": 6490,
-      "sha256": "cb7133ab2aa7c1ac527d57ea9ddd09450d25768af08df80aaa1e6748c4e47319"
+      "bytes": 12337,
+      "sha256": "08cef660e14ecd07783c6a9198d0a39a5e73bb528ce2f280f92ef1d0cfa779c6"
     }
   ]
 }

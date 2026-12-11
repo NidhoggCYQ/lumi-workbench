@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { DailyProgress, DailyRow } from '../../../../packages/contracts/src/daily.js';
+import { accountColorOf, type AccountColor } from '../../../../packages/contracts/src/video-publishing.js';
 import { VIDEO_MODELS } from '../../../../packages/providers/src/video/catalog.js';
+import type { PublishAccount } from './PublishAccounts.js';
 import { Icon } from './ui.js';
 
 const progressLabels: Record<DailyProgress, string> = {
@@ -31,9 +33,17 @@ const issues: Record<string, string> = {
   DAILY_FILENAME_UNVERIFIED: '无法核对文件编号与视频版本。',
 };
 const formatDay = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit' });
+const rowDate = (row: DailyRow) => row.batchDate ?? formatDay.format(row.createdAt);
 const rowKey = (row: { quoteId: string; itemNo: number }) => row.quoteId + ':' + row.itemNo;
-type Account = { name: string; suffix: string };
+const displayTitle = (row: DailyRow) => (row.sequenceNo ? `${row.sequenceNo}-${row.title}` : row.title);
 type SyncResult = Pick<DailyRow, 'quoteId' | 'itemNo'> & { status: 'updated' | 'skipped' | 'error'; code?: string };
+
+function resolveAccountColor(accounts: PublishAccount[], suffix: string | null): AccountColor | null {
+  if (!suffix) return null;
+  const index = accounts.findIndex((item) => item.suffix === suffix);
+  if (index >= 0) return accountColorOf(accounts[index]!, index);
+  return accountColorOf({ suffix }, 0);
+}
 
 function TitleCell({ row, onSave }: { row: DailyRow; onSave: (value: string) => Promise<void> }) {
   const [draft, setDraft] = useState(row.publishTitle ?? '');
@@ -70,37 +80,38 @@ function TitleCell({ row, onSave }: { row: DailyRow; onSave: (value: string) => 
       </form>
     );
   return (
-    <div className="daily-title">
-      {row.publishTitle ? (
+    <div className="daily-title-wrap">
+      <div className="daily-title">
+        {row.publishTitle ? (
+          <button
+            className="text-button daily-publish-copy"
+            title="点击复制发布标题"
+            onClick={() => {
+              void navigator.clipboard
+                .writeText(row.publishTitle!)
+                .then(() => setCopied(true))
+                .catch(() => setError(true));
+            }}
+          >
+            {row.publishTitle}
+          </button>
+        ) : (
+          <span className="muted">待补充发布标题</span>
+        )}
         <button
-          className="text-button"
-          title="复制发布标题"
+          className="text-button daily-edit-btn"
+          aria-label={'编辑发布标题 ' + row.title}
           onClick={() => {
-            void navigator.clipboard
-              .writeText(row.publishTitle!)
-              .then(() => setCopied(true))
-              .catch(() => setError(true));
+            setDraft(row.publishTitle ?? '');
+            setCopied(false);
+            setError(false);
+            setEditing(true);
           }}
         >
-          {row.publishTitle}
+          <Icon name="edit" size={13} />
+          编辑
         </button>
-      ) : (
-        <span className="muted">待补充发布标题</span>
-      )}
-      <button
-        className="text-button"
-        aria-label={'编辑发布标题 ' + row.title}
-        onClick={() => {
-          setDraft(row.publishTitle ?? '');
-          setCopied(false);
-          setError(false);
-          setEditing(true);
-        }}
-      >
-        <Icon name="edit" size={14} />
-        编辑
-      </button>
-      {row.publishTitleSource === 'ai' && <small className="muted">预拟标题</small>}
+      </div>
       {copied && <small role="status">已复制</small>}
       {error && <small role="alert">复制失败</small>}
     </div>
@@ -109,8 +120,9 @@ function TitleCell({ row, onSave }: { row: DailyRow; onSave: (value: string) => 
 
 export function DailyPanel({ projectId, projectName, onSettings }: { projectId: string; projectName: string; onSettings: () => void }) {
   const [rows, setRows] = useState<DailyRow[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accounts, setAccounts] = useState<PublishAccount[]>([]);
   const [date, setDate] = useState<string | null>(null);
+  const [batchNo, setBatchNo] = useState('');
   const [category, setCategory] = useState('');
   const [model, setModel] = useState('');
   const [progress, setProgress] = useState('');
@@ -128,7 +140,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
   const load = async () => {
     const value = (await window.lumi.call('dailyRows', { projectId })) as { rows: DailyRow[] };
     setRows(value.rows);
-    setDate((previous) => previous ?? [...new Set(value.rows.map((row) => formatDay.format(row.createdAt)))].sort().at(-1) ?? '');
+    setDate((previous) => previous ?? [...new Set(value.rows.map(rowDate))].sort().at(-1) ?? '');
     setReady(true);
   };
   useEffect(() => {
@@ -140,17 +152,35 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
       .catch(() => setMessage('暂时无法读取发布账号。'));
   }, [projectId]);
 
-  const dates = [...new Set(rows.map((row) => formatDay.format(row.createdAt)))].sort().reverse();
-  const dayRows = rows.filter((row) => !date || formatDay.format(row.createdAt) === date);
-  const taskRows = dayRows.filter((row) => row.jobId !== null);
+  const dates = [...new Set(rows.map(rowDate))].sort().reverse();
+  const dayRows = rows.filter((row) => !date || rowDate(row) === date);
+  const dayTaskRows = dayRows.filter((row) => row.jobId !== null);
   const showingQuotes = progress === 'quote';
-  const scopeRows = showingQuotes ? dayRows.filter((row) => row.jobId === null) : taskRows;
-  const shown = scopeRows.filter(
-    (row) =>
-      (!category || row.category === category) &&
-      (!model || row.modelId === model) &&
-      (showingQuotes || !progress || row.progress === progress),
-  );
+  const dayScopeRows = showingQuotes ? dayRows.filter((row) => row.jobId === null) : dayTaskRows;
+  const batchNumbers = [...new Set(dayScopeRows.map((row) => row.batchNo))].sort((a, b) => b - a);
+  const activeBatchNo = batchNo && batchNumbers.includes(Number(batchNo)) ? batchNo : '';
+  const batchRows = activeBatchNo ? dayRows.filter((row) => String(row.batchNo) === activeBatchNo) : dayRows;
+  const taskRows = batchRows.filter((row) => row.jobId !== null);
+  const scopeRows = showingQuotes ? batchRows.filter((row) => row.jobId === null) : taskRows;
+  const shown = scopeRows
+    .filter(
+      (row) =>
+        (!category || row.category === category) &&
+        (!model || row.modelId === model) &&
+        (showingQuotes || !progress || row.progress === progress),
+    )
+    .slice()
+    .sort((a, b) => {
+      const dateCmp = rowDate(b).localeCompare(rowDate(a));
+      if (dateCmp !== 0) return dateCmp;
+      if (a.batchNo !== b.batchNo) return b.batchNo - a.batchNo;
+      const catCmp = a.category.localeCompare(b.category, 'zh-CN');
+      if (catCmp !== 0) return catCmp;
+      const seqA = a.sequenceNo ?? Number.MAX_SAFE_INTEGER;
+      const seqB = b.sequenceNo ?? Number.MAX_SAFE_INTEGER;
+      if (seqA !== seqB) return seqA - seqB;
+      return a.itemNo - b.itemNo;
+    });
   const visibleSelected = shown.filter((row) => selection.includes(rowKey(row)));
   const targets = visibleSelected.length ? visibleSelected : shown;
   const sync = async () => {
@@ -217,7 +247,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
       <header className="page-heading">
         <div>
           <h2>每日批次</h2>
-          <p>{projectName} · 按制作日期查看与整理</p>
+          <p>{projectName} · 按制作日期与批次查看与整理</p>
         </div>
         <div className="feature-actions">
           <button onClick={() => void load().catch(() => setMessage('刷新失败。'))}>刷新列表</button>
@@ -242,7 +272,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
         {Object.entries(progressLabels)
           .filter(([key]) => key !== 'pending')
           .map(([key, label]) => (
-            <div key={key}>
+            <div key={key} className={'summary-' + key}>
               <strong>{taskRows.filter((row) => row.progress === key).length}</strong>
               <span>{label}</span>
             </div>
@@ -257,6 +287,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
               value={date ?? ''}
               onChange={(event) => {
                 setDate(event.target.value);
+                setBatchNo('');
                 setCategory('');
                 setModel('');
                 setSelection([]);
@@ -265,6 +296,26 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
               <option value="">全部日期</option>
               {dates.map((value) => (
                 <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            制作批次
+            <select
+              aria-label="制作批次"
+              value={activeBatchNo}
+              onChange={(event) => {
+                setBatchNo(event.target.value);
+                setCategory('');
+                setModel('');
+                setSelection([]);
+              }}
+            >
+              <option value="">全部批次</option>
+              {batchNumbers.map((value) => (
+                <option value={String(value)} key={value}>
+                  第 {value} 批（{dayScopeRows.filter((row) => row.batchNo === value).length}条）
+                </option>
               ))}
             </select>
           </label>
@@ -297,6 +348,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                 const next = event.target.value;
                 setProgress(next);
                 if ((next === 'quote') !== showingQuotes) {
+                  setBatchNo('');
                   setCategory('');
                   setModel('');
                   setSelection([]);
@@ -334,7 +386,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
           <table className="feature-table daily-table">
             <thead>
               <tr>
-                <th>
+                <th className="daily-col-check">
                   <input
                     type="checkbox"
                     aria-label="选中当前筛选的任务"
@@ -342,14 +394,14 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                     onChange={(event) => setSelection(event.target.checked ? shown.map(rowKey) : [])}
                   />
                 </th>
-                <th>剧情与发布标题</th>
-                <th>发布账号</th>
-                <th>提示词</th>
-                <th>系列 / 工具</th>
-                <th>时长</th>
-                <th>成片与版本</th>
-                <th>当前进度</th>
-                <th>详情</th>
+                <th className="daily-col-title">剧情与发布标题</th>
+                <th className="daily-col-account">发布账号</th>
+                <th className="daily-col-prompt">提示词</th>
+                <th className="daily-col-series">系列 / 工具</th>
+                <th className="daily-col-duration">时长</th>
+                <th className="daily-col-file">成片与版本</th>
+                <th className="daily-col-progress">当前进度</th>
+                <th className="daily-col-detail">详情</th>
                 <th className="daily-delete-column">操作</th>
               </tr>
             </thead>
@@ -358,12 +410,15 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                 const key = rowKey(row);
                 const busy = syncing || deleting || busyRows.includes(key);
                 const version = row.filePath?.match(/-v(\d+)(?:[-.]|$)/i)?.[1];
+                const accountColor = resolveAccountColor(accounts, row.account);
+                const hasEdited = row.derivativePaths.length > 0;
+                const fullTitle = displayTitle(row);
                 return (
                   <tr key={key}>
-                    <td>
+                    <td className="daily-col-check">
                       <input
                         type="checkbox"
-                        aria-label={'选择 ' + row.title}
+                        aria-label={'选择 ' + fullTitle}
                         checked={selection.includes(key)}
                         onChange={(event) => {
                           const checked = event.target.checked;
@@ -371,14 +426,15 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                         }}
                       />
                     </td>
-                    <td>
-                      <strong>{row.title}</strong>
+                    <td className="daily-col-title">
+                      <strong className="daily-story-title">{fullTitle}</strong>
                       <TitleCell row={row} onSave={(value) => edit(row, 'title', value)} />
                       {issuesByRow[key] && <small className="field-error">{issuesByRow[key]}</small>}
                     </td>
-                    <td>
+                    <td className="daily-col-account">
                       <select
-                        aria-label={'发布账号 ' + row.title}
+                        className={accountColor ? 'account-pill account-color-' + accountColor : undefined}
+                        aria-label={'发布账号 ' + fullTitle}
                         disabled={busy}
                         value={row.account ?? ''}
                         onChange={(event) => void edit(row, 'account', event.target.value || null).catch(() => undefined)}
@@ -394,21 +450,32 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                         ))}
                       </select>
                     </td>
-                    <td>
-                      <button className="text-button" onClick={() => setDetail(row)}>
+                    <td className="daily-col-prompt">
+                      <button className="text-button daily-nowrap-btn" onClick={() => setDetail(row)}>
                         查看提示词
                       </button>
                     </td>
-                    <td>
-                      {row.category}
+                    <td className="daily-col-series">
+                      <span className="daily-nowrap">{row.category}</span>
                       <small>{VIDEO_MODELS.find((item) => item.id === row.modelId)?.label ?? row.modelId}</small>
+                      <span className={row.batchNo > 1 ? 'daily-batch-tag daily-batch-tag-multi' : 'daily-batch-tag'}>
+                        第 {row.batchNo} 批
+                      </span>
                     </td>
-                    <td>{row.durationSeconds} 秒</td>
-                    <td>
-                      {version ? '视频 v' + version : '待存盘'}
+                    <td className="daily-col-duration">
+                      <span className="daily-nowrap">{row.durationSeconds} 秒</span>
+                    </td>
+                    <td className="daily-col-file">
+                      <span className="daily-nowrap">{version ? '视频 v' + version : '待存盘'}</span>
+                      {hasEdited && (
+                        <span className="daily-edited-tag">
+                          {row.progress === 'discarded' ? '含剪辑版' : '已剪辑（原片已归档）'}
+                        </span>
+                      )}
                       {row.filePath && (
                         <button
-                          className="text-button"
+                          className="text-button daily-nowrap-btn"
+                          title={hasEdited ? '优先定位到最新剪辑版' : '在文件夹中查看成片'}
                           onClick={() =>
                             void window.lumi.call('revealVideo', { jobId: row.jobId }).catch(() => setMessage('暂时无法打开成片文件夹。'))
                           }
@@ -417,9 +484,10 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                         </button>
                       )}
                     </td>
-                    <td>
+                    <td className="daily-col-progress">
                       <select
-                        aria-label={'设置进度 ' + row.title}
+                        className={'progress-pill progress-' + row.progress}
+                        aria-label={'设置进度 ' + fullTitle}
                         disabled={busy}
                         value={row.progress}
                         onChange={(event) => void edit(row, 'progress', event.target.value).catch(() => undefined)}
@@ -430,12 +498,12 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                           </option>
                         ))}
                       </select>
-                      <small>
+                      <small className="daily-nowrap">
                         {row.jobId ? '平台' : '报价'} · {labels[row.cloudState] ?? '待处理'}
                       </small>
                     </td>
-                    <td>
-                      <button className="text-button" onClick={() => setDetail(row)}>
+                    <td className="daily-col-detail">
+                      <button className="text-button daily-nowrap-btn" onClick={() => setDetail(row)}>
                         查看详情
                       </button>
                     </td>
@@ -443,7 +511,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
                       <button
                         type="button"
                         className="daily-delete-button"
-                        aria-label={'删除未确认报价 ' + row.title}
+                        aria-label={'删除未确认报价 ' + fullTitle}
                         title={row.jobId ? '制作任务可通过废弃操作处理' : '删除未确认报价'}
                         disabled={busy || row.jobId !== null}
                         onClick={() => setDeleteTarget(row)}
@@ -471,7 +539,12 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
         <div className="feature-overlay" onClick={() => setDetail(null)}>
           <section className="card feature-dialog" role="dialog" aria-label="任务详情" onClick={(event) => event.stopPropagation()}>
             <header className="row-between">
-              <h3>{detail.title}</h3>
+              <div className="daily-detail-heading">
+                <h3>{displayTitle(detail)}</h3>
+                <span className={detail.batchNo > 1 ? 'daily-batch-tag daily-batch-tag-multi' : 'daily-batch-tag'}>
+                  {rowDate(detail)} · 第 {detail.batchNo} 批
+                </span>
+              </div>
               <button onClick={() => setDetail(null)}>关闭</button>
             </header>
             <h4>提示词</h4>
@@ -479,7 +552,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
             <h4>文件位置</h4>
             {detail.filePath ? (
               <ul>
-                {[detail.filePath, ...detail.derivativePaths, detail.coverPath].filter(Boolean).map((file) => (
+                {[...detail.derivativePaths, detail.filePath, detail.coverPath].filter(Boolean).map((file) => (
                   <li key={file}>{file}</li>
                 ))}
               </ul>
@@ -509,7 +582,7 @@ export function DailyPanel({ projectId, projectName, onSettings }: { projectId: 
         <div className="feature-overlay">
           <section className="card feature-dialog" role="dialog" aria-label="确认整理视频">
             <h3>整理 {targets.length} 条任务？</h3>
-            <p>按当前账号、进度和视频版本整理已存盘文件。同名或归属不清的文件会提示核对。</p>
+            <p>按当前账号、进度和剪辑版本同步整理文件：剪辑片留主目录并自动将原片归档至「原片」，拖入「废片」的任务自动标记废弃。</p>
             <footer className="feature-actions">
               <button onClick={() => setConfirmSync(false)}>取消</button>
               <button className="primary" onClick={() => void sync()}>

@@ -60,7 +60,8 @@ export const JOB_STATE: Record<string, { label: string; tone: string }> = {
   VOID_NOT_CREATED: { label: '已确认未创建', tone: 'idle' },
 };
 
-export const isBillableVideo = (job: VideoJob) => job.state !== 'REJECTED' && job.state !== 'VOID_NOT_CREATED';
+/** Only count videos that actually generated successfully (exclude FAILED/REJECTED/VOID/in-progress). */
+export const isBillableVideo = (job: VideoJob) => job.state === 'SAVED' || job.state === 'SUCCEEDED';
 
 export function JobStatus({ state }: { state: string }) {
   const entry = JOB_STATE[state] ?? { label: state, tone: 'idle' };
@@ -75,6 +76,7 @@ const MODEL_LABEL: Record<string, string> = {
   'seedance-2.5-flash': 'Seedance 2.5 Flash',
   'wan-3.0': 'Wan 3.0',
   'wan-3.0-prime': 'Wan 3.0 Prime',
+  happywan: 'HappyWan',
 };
 export const modelLabel = (id: string) => MODEL_LABEL[id] ?? id;
 

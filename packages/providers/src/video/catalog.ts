@@ -5,7 +5,8 @@
  * - Seedance: Volcengine Ark docs — create/query video generation task, model pricing
  *   (CNY per 1M tokens; tokens ≈ (input video s + output s) × width × height × fps / 1024,
  *   billed by usage.completion_tokens; only successful videos are billed).
- * - Wan: Alibaba Cloud Model Studio, Beijing list prices for wan3.0-video
+ * - Wan / HappyWan: Alibaba Cloud Model Studio, Beijing list prices for wan3.0-video
+ *   and happywan
  *   https://docs.bailian.console.aliyun.com/zh/model-studio/wan3-0-video
  * Model ids and prices change; both are editable in settings. A missing price blocks quoting
  * instead of guessing.
@@ -30,8 +31,8 @@ export type VideoModel = {
   maxReferenceImages: number;
 };
 
-export const VIDEO_PRICE_TABLE_VERSION = 'price-table-2026-11-30-2';
-export const VIDEO_PRICE_TABLE_CHECKED_AT = '2026-11-30';
+export const VIDEO_PRICE_TABLE_VERSION = 'price-table-2026-12-10-1';
+export const VIDEO_PRICE_TABLE_CHECKED_AT = '2026-12-10';
 
 export const VIDEO_MODELS: readonly VideoModel[] = [
   {
@@ -75,10 +76,20 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
     maxSeconds: 30,
     maxReferenceImages: 10,
   },
+  {
+    id: 'happywan',
+    channel: 'wan',
+    label: 'HappyWan',
+    upstreamModel: 'happywan',
+    resolutions: ['480p', '720p', '1080p'],
+    minSeconds: 2,
+    maxSeconds: 45,
+    maxReferenceImages: 50,
+  },
 ];
 
 /**
- * Default prices. Seedance: CNY per 1M tokens (no input video). Wan: CNY per second.
+ * Default prices. Seedance: CNY per 1M tokens (no input video). Wan / HappyWan: CNY per second.
  * `null` = not published where we could verify; quoting requires the user to fill it in.
  */
 export const DEFAULT_VIDEO_PRICES: Readonly<Record<string, Partial<Record<Resolution, number | null>>>> = {
@@ -86,6 +97,7 @@ export const DEFAULT_VIDEO_PRICES: Readonly<Record<string, Partial<Record<Resolu
   'seedance-2.5': { '480p': 70, '720p': 70, '1080p': 77 },
   'seedance-2.5-flash': { '480p': 46, '720p': 46 },
   'wan-3.0': { '480p': 0.3, '720p': 0.6, '1080p': 1.2 },
+  happywan: { '480p': 0.3, '720p': 0.6, '1080p': 1.2 },
 };
 
 export function videoModel(id: string): VideoModel {

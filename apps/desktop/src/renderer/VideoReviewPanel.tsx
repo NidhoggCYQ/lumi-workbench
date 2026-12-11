@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { accountColorOf, type AccountColor } from '../../../../packages/contracts/src/video-publishing.js';
 import { dateTime } from './ui.js';
 import type { PublishAccount } from './PublishAccounts.js';
 import { VideoPublishing } from './VideoPublishing.js';
@@ -22,6 +23,13 @@ const REVIEW_LABELS: Record<string, string> = {
   REVIEW_APPROVE: '审核通过',
   REVIEW_DISCARD: '移入废片',
 };
+
+function resolveAccountColor(accounts: PublishAccount[], suffix: string | null | undefined): AccountColor | null {
+  if (!suffix) return null;
+  const index = accounts.findIndex((item) => item.suffix === suffix);
+  if (index >= 0) return accountColorOf(accounts[index]!, index);
+  return accountColorOf({ suffix }, 0);
+}
 
 function ReviewDetails({
   job,
@@ -77,6 +85,8 @@ function ReviewDetails({
     }
   };
 
+  const selectedColor = resolveAccountColor(accounts, account);
+
   return (
     <>
       <div className="review-video-player">
@@ -97,7 +107,12 @@ function ReviewDetails({
             已听
           </label>
         </div>
-        <select aria-label="发布账号" value={account} onChange={(event) => setAccount(event.target.value)}>
+        <select
+          className={selectedColor ? 'account-pill account-color-' + selectedColor : undefined}
+          aria-label="发布账号"
+          value={account}
+          onChange={(event) => setAccount(event.target.value)}
+        >
           <option value="">选择发布账号</option>
           {accounts.map((item) => (
             <option key={item.suffix} value={item.suffix}>
@@ -183,12 +198,25 @@ export function VideoReviewPanel({ projectId, cursor }: { projectId: string; cur
       {job ? (
         <div className="video-review-layout">
           <nav aria-label="已存盘成片">
-            {jobs.map((row) => (
-              <button key={row.id} className="review-clip" aria-pressed={row.id === job.id} onClick={() => setSelected(row.id)}>
-                <b>{row.title}</b>
-                <span className="muted">{row.reviewStatus ? REVIEW_LABELS[row.reviewStatus] : '待审核'}</span>
-              </button>
-            ))}
+            {jobs.map((row) => {
+              const badgeColor = resolveAccountColor(accounts, row.reviewAccount);
+              const statusClass =
+                row.reviewStatus === 'APPROVED' ? 'status ok' : row.reviewStatus === 'DISCARDED' ? 'status warn' : 'status info';
+              return (
+                <button key={row.id} className="review-clip" aria-pressed={row.id === job.id} onClick={() => setSelected(row.id)}>
+                  <b>{row.title}</b>
+                  <span className="review-clip-meta">
+                    <span className={statusClass}>{row.reviewStatus ? REVIEW_LABELS[row.reviewStatus] : '待审核'}</span>
+                    {row.reviewAccount && badgeColor && (
+                      <span className={'account-badge account-color-' + badgeColor}>
+                        <i className="account-dot" />
+                        {row.reviewAccount}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </nav>
           <ReviewDetails
             key={job.id}

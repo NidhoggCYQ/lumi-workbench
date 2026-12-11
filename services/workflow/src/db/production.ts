@@ -5,8 +5,12 @@ import { videoNameParts } from '../production/naming.js';
 import type { DailyKey, DailyProgress } from '../../../../packages/contracts/src/daily.js';
 import { GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 import {
-  canGenerateVideo,
-  VIDEO_GENERATION,
+  accountColorOf,
+  DEFAULT_PUBLISH_ACCOUNTS,
+  type PublishAccount,
+} from '../../../../packages/contracts/src/video-publishing.js';
+import {
+  VIDEO_GENERATION_MODELS,
   VIDEO_REQUOTE_MESSAGE,
   VIDEO_SPEC_LOCKED,
 } from '../../../../packages/contracts/src/video-settings.js';
@@ -134,20 +138,44 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   if (!columns.has('reviewAccount')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewAccount TEXT');
   if (!columns.has('reviewBasePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN reviewBasePath TEXT');
   if (!columns.has('plannedFilePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN plannedFilePath TEXT');
-  const quoteColumns = db.prepare('PRAGMA table_info(video_quotes)').all() as { name: string }[];
-  if (!quoteColumns.some(({ name }) => name === 'canvasNodeId')) db.exec('ALTER TABLE video_quotes ADD COLUMN canvasNodeId TEXT');
+  if (!columns.has('batchDate')) db.exec('ALTER TABLE video_jobs ADD COLUMN batchDate TEXT');
+  if (!columns.has('batchNo')) db.exec('ALTER TABLE video_jobs ADD COLUMN batchNo INTEGER');
+  const quoteColumns = new Set((db.prepare('PRAGMA table_info(video_quotes)').all() as { name: string }[]).map(({ name }) => name));
+  if (!quoteColumns.has('canvasNodeId')) db.exec('ALTER TABLE video_quotes ADD COLUMN canvasNodeId TEXT');
+  if (!quoteColumns.has('batchDate')) db.exec('ALTER TABLE video_quotes ADD COLUMN batchDate TEXT');
+  if (!quoteColumns.has('batchNo')) db.exec('ALTER TABLE video_quotes ADD COLUMN batchNo INTEGER');
   // A previous process may have died between committing SENDING and recording the outcome.
   db.prepare("UPDATE video_jobs SET state = 'UNKNOWN', errorCode = 'PROCESS_INTERRUPTED', updatedAt = ? WHERE state = 'SENDING'").run(
     Date.now(),
   );
 
-  const { modelId, channel, resolution } = VIDEO_GENERATION;
-  const { upstreamModel } = videoModel(modelId);
+  const allowedSpecs = VIDEO_GENERATION_MODELS.map((entry) => ({
+    modelId: entry.modelId,
+    channel: entry.channel,
+    resolution: entry.resolution,
+    upstreamModel: videoModel(entry.modelId).upstreamModel,
+  }));
+  const isAllowedSpec = (modelId: unknown, channel: unknown, resolution: unknown, upstream?: unknown) =>
+    allowedSpecs.some(
+      (spec) =>
+        spec.modelId === modelId &&
+        spec.channel === channel &&
+        spec.resolution === resolution &&
+        (upstream === undefined || spec.upstreamModel === upstream),
+    );
   // APPROVED jobs have never been sent. Leave SENDING (now UNKNOWN) and platform tasks untouched.
-  db.prepare(
-    "UPDATE video_jobs SET state = 'VOID_NOT_CREATED', errorCode = ?, errorMessage = ?, nextPollAt = 0, updatedAt = ? " +
-      "WHERE state = 'APPROVED' AND (modelId <> ? OR channel <> ? OR resolution <> ? OR upstreamModel <> ?)",
-  ).run(VIDEO_SPEC_LOCKED, VIDEO_REQUOTE_MESSAGE, Date.now(), modelId, channel, resolution, upstreamModel);
+  const approvedJobs = db
+    .prepare("SELECT id, modelId, channel, resolution, upstreamModel FROM video_jobs WHERE state = 'APPROVED'")
+    .all() as { id: string; modelId: string; channel: string; resolution: string; upstreamModel: string }[];
+  const voidUnsent = db.prepare(
+    "UPDATE video_jobs SET state = 'VOID_NOT_CREATED', errorCode = ?, errorMessage = ?, nextPollAt = 0, updatedAt = ? WHERE id = ?",
+  );
+  const voidTime = Date.now();
+  for (const row of approvedJobs) {
+    if (!isAllowedSpec(row.modelId, row.channel, row.resolution, row.upstreamModel)) {
+      voidUnsent.run(VIDEO_SPEC_LOCKED, VIDEO_REQUOTE_MESSAGE, voidTime, row.id);
+    }
+  }
 
   const job = (id: string) => {
     const row = db.prepare('SELECT * FROM video_jobs WHERE id = ?').get(id) as Params | undefined;
@@ -232,12 +260,19 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
     if (q.projectId !== projectId || !item) throw new Error('DAILY_ROW_NOT_IN_PROJECT');
     if (q.closedItems.some((entry: ClosedDraft) => entry.itemNo === itemNo)) throw new Error('DAILY_DRAFT_CLOSED');
     const job = db.prepare('SELECT * FROM video_jobs WHERE quoteId=? AND itemNo=?').get(quoteId, itemNo) as Params | undefined;
-    return { q, item, job, control: controls(quoteId, itemNo) };
+    const derivatives = job
+      ? (db
+          .prepare("SELECT kind, filePath FROM video_daily_derivatives WHERE jobId=? ORDER BY CASE kind WHEN '剪辑' THEN 0 ELSE 1 END, kind")
+          .all(job.id) as { kind: string; filePath: string }[])
+      : [];
+    return { q, item, job, control: controls(quoteId, itemNo), derivatives };
   }
-  function dailyProgress(job: Params | undefined): DailyProgress {
+  function dailyProgress(job: Params | undefined, effectiveAccount?: string | null): DailyProgress {
     if (!job) return 'pending';
     if (job.reviewStatus === 'DISCARDED') return 'discarded';
     if (['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'VOID_NOT_CREATED'].includes(job.state)) return 'failed';
+    const activeAccount = effectiveAccount === undefined ? job.reviewAccount : effectiveAccount;
+    if (job.reviewStatus === 'APPROVED' && activeAccount) return 'published';
     if (['SAVED', 'SUCCEEDED'].includes(job.state)) return 'succeeded';
     return 'pending';
   }
@@ -310,7 +345,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return p.settings ?? {};
 
       case 'video.createQuote':
-        if (!canGenerateVideo(p.modelId, p.resolution) || p.channel !== channel) throw new Error(VIDEO_SPEC_LOCKED);
+        if (!isAllowedSpec(p.modelId, p.channel, p.resolution)) throw new Error(VIDEO_SPEC_LOCKED);
         return db
           .transaction(() => {
             const id = 'Q-' + randomUUID().slice(0, 8).toUpperCase();
@@ -340,12 +375,13 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               const latest = previous[0];
               const videoId = latest ? (latest.item.videoId ?? latest.quoteId + ':' + latest.itemNo) : randomUUID();
               const independent = !!newVideo || latest?.item.independent === true;
-              return { item: { ...item, videoId, independent } as Params, previous };
+              const publishTitle = item.publishTitle ?? latest?.item.publishTitle;
+              return { item: { ...item, ...(publishTitle ? { publishTitle } : {}), videoId, independent } as Params, previous };
             });
             // Legacy databases require an expiresAt column, but video quotes have no deadline.
             db.prepare(
-              'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt, canvasNodeId) ' +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, 0, ?)",
+              'INSERT INTO video_quotes (id, projectId, chatId, assistantId, modelId, channel, resolution, itemsJson, totalFen, priceVersion, status, createdAt, expiresAt, canvasNodeId, batchDate, batchNo) ' +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, 0, ?, ?, ?)",
             ).run(
               id,
               p.projectId,
@@ -359,6 +395,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               p.priceVersion,
               p.now,
               p.canvasNodeId ?? null,
+              p.batchDate ?? null,
+              p.batchNo ?? null,
             );
             const previousQuotes = new Set<string>();
             for (const { item, previous } of revisions) {
@@ -415,7 +453,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
             const q = quote(String(p.quoteId));
             if (q.chatId !== p.chatId || q.projectId !== p.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
-            if (!canGenerateVideo(q.modelId, q.resolution) || q.channel !== channel || p.upstreamModel !== upstreamModel) {
+            if (!isAllowedSpec(q.modelId, q.channel, q.resolution, p.upstreamModel)) {
               throw new Error(VIDEO_SPEC_LOCKED);
             }
             const numbers: number[] = p.itemNumbers;
@@ -448,8 +486,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               'INSERT INTO video_confirmations (id, quoteId, userMessageId, userText, itemNumbers, amountFen, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             ).run(confirmationId, q.id, p.userMessageId, p.userText, JSON.stringify(numbers), amountFen, p.source, p.now);
             const insert = db.prepare(
-              'INSERT INTO video_jobs (id, quoteId, itemNo, confirmationId, projectId, chatId, title, category, prompt, modelId, channel, upstreamModel, resolution, ratio, durationSeconds, refsJson, amountFen, state, createdAt, updatedAt) ' +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?, ?)",
+              'INSERT INTO video_jobs (id, quoteId, itemNo, confirmationId, projectId, chatId, title, category, prompt, modelId, channel, upstreamModel, resolution, ratio, durationSeconds, refsJson, amountFen, state, createdAt, updatedAt, batchDate, batchNo) ' +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?, ?, ?, ?)",
             );
             for (const it of items) {
               insert.run(
@@ -472,14 +510,25 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
                 it.amountFen,
                 p.now,
                 p.now,
+                q.batchDate ?? null,
+                q.batchNo ?? null,
               );
-              const title = controls(q.id, it.no)?.title;
-              if (title)
-                db.prepare("UPDATE video_jobs SET publishTitle=?,publishTitleSource='user' WHERE quoteId=? AND itemNo=?").run(
-                  title,
+              const userTitle = controls(q.id, it.no)?.title;
+              if (userTitle !== null && userTitle !== undefined) {
+                if (userTitle) {
+                  db.prepare("UPDATE video_jobs SET publishTitle=?,publishTitleSource='user' WHERE quoteId=? AND itemNo=?").run(
+                    userTitle,
+                    q.id,
+                    it.no,
+                  );
+                }
+              } else if (typeof it.publishTitle === 'string' && it.publishTitle.trim()) {
+                db.prepare("UPDATE video_jobs SET publishTitle=?,publishTitleSource='ai' WHERE quoteId=? AND itemNo=?").run(
+                  it.publishTitle.trim(),
                   q.id,
                   it.no,
                 );
+              }
             }
             refreshQuoteStatus(q.id);
             return {
@@ -555,6 +604,174 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db
           .prepare('SELECT * FROM video_jobs WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt DESC LIMIT 500')
           .all(p.projectId ?? null, p.projectId ?? null);
+      case 'video.billingSummary': {
+        const sinceDay = typeof p.sinceDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.sinceDay) ? p.sinceDay : null;
+        const todayDay =
+          typeof p.todayDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.todayDay)
+            ? p.todayDay
+            : new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+        const rows = db
+          .prepare(
+            "SELECT state, amountFen, durationSeconds, modelId, category, reviewStatus, COALESCE(batchDate, date(createdAt / 1000, 'unixepoch', '+8 hours')) AS day " +
+              'FROM video_jobs WHERE (? IS NULL OR projectId = ?)',
+          )
+          .all(p.projectId ?? null, p.projectId ?? null) as {
+          state: string;
+          amountFen: number;
+          durationSeconds: number;
+          modelId: string;
+          category: string | null;
+          reviewStatus: string | null;
+          day: string;
+        }[];
+        const isGenerated = (state: string) => state === 'SAVED' || state === 'SUCCEEDED';
+        const isFailed = (state: string) =>
+          state === 'FAILED' || state === 'REJECTED' || state === 'VOID_NOT_CREATED' || state === 'CANCELLED' || state === 'EXPIRED';
+        const isInProgress = (state: string) => state === 'APPROVED' || state === 'SENDING' || state === 'ACCEPTED' || state === 'RUNNING';
+
+        const today = {
+          day: todayDay,
+          generatedCount: 0,
+          generatedFen: 0,
+          durationSeconds: 0,
+          failedCount: 0,
+          failedFen: 0,
+        };
+        const totals = {
+          generatedCount: 0,
+          generatedFen: 0,
+          durationSeconds: 0,
+          failedCount: 0,
+          failedFen: 0,
+          inProgressCount: 0,
+          unknownCount: 0,
+          unknownFen: 0,
+          approvedCount: 0,
+          approvedFen: 0,
+          discardedCount: 0,
+          discardedFen: 0,
+        };
+        const dayMap = new Map<
+          string,
+          {
+            day: string;
+            generatedCount: number;
+            generatedFen: number;
+            durationSeconds: number;
+            failedCount: number;
+            failedFen: number;
+            approvedCount: number;
+            discardedCount: number;
+          }
+        >();
+        const catMap = new Map<
+          string,
+          { category: string; generatedCount: number; generatedFen: number; durationSeconds: number; discardedCount: number }
+        >();
+        const modelMap = new Map<string, { modelId: string; generatedCount: number; generatedFen: number; durationSeconds: number }>();
+
+        for (const r of rows) {
+          const day = r.day || todayDay;
+          const fen = Number(r.amountFen || 0);
+          const sec = Number(r.durationSeconds || 0);
+          if (day === todayDay) {
+            if (isGenerated(r.state)) {
+              today.generatedCount += 1;
+              today.generatedFen += fen;
+              today.durationSeconds += sec;
+            } else if (isFailed(r.state)) {
+              today.failedCount += 1;
+              today.failedFen += fen;
+            }
+          }
+          if (sinceDay && day < sinceDay) continue;
+
+          const d =
+            dayMap.get(day) ??
+            (() => {
+              const item = {
+                day,
+                generatedCount: 0,
+                generatedFen: 0,
+                durationSeconds: 0,
+                failedCount: 0,
+                failedFen: 0,
+                approvedCount: 0,
+                discardedCount: 0,
+              };
+              dayMap.set(day, item);
+              return item;
+            })();
+
+          if (isGenerated(r.state)) {
+            totals.generatedCount += 1;
+            totals.generatedFen += fen;
+            totals.durationSeconds += sec;
+            d.generatedCount += 1;
+            d.generatedFen += fen;
+            d.durationSeconds += sec;
+            if (r.reviewStatus === 'APPROVED') {
+              totals.approvedCount += 1;
+              totals.approvedFen += fen;
+              d.approvedCount += 1;
+            } else if (r.reviewStatus === 'DISCARDED') {
+              totals.discardedCount += 1;
+              totals.discardedFen += fen;
+              d.discardedCount += 1;
+            }
+            const catKey = (r.category || '未分类').trim() || '未分类';
+            const c = catMap.get(catKey) ?? { category: catKey, generatedCount: 0, generatedFen: 0, durationSeconds: 0, discardedCount: 0 };
+            c.generatedCount += 1;
+            c.generatedFen += fen;
+            c.durationSeconds += sec;
+            if (r.reviewStatus === 'DISCARDED') c.discardedCount += 1;
+            catMap.set(catKey, c);
+
+            const mKey = r.modelId || 'unknown';
+            const m = modelMap.get(mKey) ?? { modelId: mKey, generatedCount: 0, generatedFen: 0, durationSeconds: 0 };
+            m.generatedCount += 1;
+            m.generatedFen += fen;
+            m.durationSeconds += sec;
+            modelMap.set(mKey, m);
+          } else if (isFailed(r.state)) {
+            totals.failedCount += 1;
+            totals.failedFen += fen;
+            d.failedCount += 1;
+            d.failedFen += fen;
+          } else if (r.state === 'UNKNOWN') {
+            totals.unknownCount += 1;
+            totals.unknownFen += fen;
+          } else if (isInProgress(r.state)) {
+            totals.inProgressCount += 1;
+          }
+        }
+
+        return {
+          today,
+          totals,
+          daily: [...dayMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
+          byCategory: [...catMap.values()].sort((a, b) => b.generatedFen - a.generatedFen),
+          byModel: [...modelMap.values()].sort((a, b) => b.generatedFen - a.generatedFen),
+        };
+      }
+      case 'video.usedBatchNumbers': {
+        const rows = p.modelId
+          ? (db
+              .prepare(
+                "SELECT DISTINCT COALESCE(batchNo, 1) AS batchNo FROM video_jobs " +
+                  "WHERE projectId = ? AND modelId = ? AND state <> 'VOID_NOT_CREATED' " +
+                  'AND (batchDate = ? OR (batchDate IS NULL AND createdAt >= ? AND createdAt < ?))',
+              )
+              .all(p.projectId, p.modelId, p.batchDate, p.dayStart, p.dayEnd) as { batchNo: number }[])
+          : (db
+              .prepare(
+                "SELECT DISTINCT COALESCE(batchNo, 1) AS batchNo FROM video_jobs " +
+                  "WHERE projectId = ? AND channel = ? AND state <> 'VOID_NOT_CREATED' " +
+                  'AND (batchDate = ? OR (batchDate IS NULL AND createdAt >= ? AND createdAt < ?))',
+              )
+              .all(p.projectId, p.channel, p.batchDate, p.dayStart, p.dayEnd) as { batchNo: number }[]);
+        return rows.map((r) => r.batchNo);
+      }
       case 'video.dailyRows': {
         workspace('workspace.project', { projectId: p.projectId });
         const quotes = db
@@ -566,7 +783,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             job,
           ]),
         );
-        const paths = db.prepare('SELECT filePath FROM video_daily_derivatives WHERE jobId=? ORDER BY kind').pluck();
+        const paths = db
+          .prepare("SELECT filePath FROM video_daily_derivatives WHERE jobId=? ORDER BY CASE kind WHEN '剪辑' THEN 0 ELSE 1 END, kind")
+          .pluck();
         return {
           rows: quotes.flatMap((q) => {
             const closed = new Set(draftClosures(q.id).map(({ itemNo }) => itemNo));
@@ -575,25 +794,37 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               .map((item) => {
                 const job = jobs.get(q.id + ':' + item.no);
                 const row = controls(q.id, item.no);
+                const draftTitle =
+                  row && row.title !== null
+                    ? row.title || null
+                    : typeof item.publishTitle === 'string' && item.publishTitle.trim()
+                      ? item.publishTitle.trim()
+                      : null;
+                const draftTitleSource =
+                  row && row.title !== null ? (row.title ? 'user' : null) : draftTitle ? 'ai' : null;
+                const effectiveAccount = row ? row.account : (job?.reviewAccount ?? null);
                 return {
                   quoteId: q.id,
                   itemNo: item.no,
                   videoId: item.videoId ?? q.id + ':' + item.no,
                   jobId: job?.id ?? null,
+                  sequenceNo: job?.sequenceNo ?? null,
                   createdAt: job?.createdAt ?? q.createdAt,
+                  batchDate: job?.batchDate ?? q.batchDate ?? null,
+                  batchNo: job?.batchNo ?? q.batchNo ?? 1,
                   storyId: item.storyId,
                   title: item.title,
-                  publishTitle: job ? job.publishTitle : (row?.title ?? null),
-                  publishTitleSource: job?.publishTitleSource ?? (row?.title ? 'user' : null),
-                  category: item.category,
+                  publishTitle: job ? job.publishTitle : draftTitle,
+                  publishTitleSource: job ? (job.publishTitleSource ?? null) : draftTitleSource,
+                  category: job?.category ?? item.category,
                   prompt: item.prompt,
                   modelId: q.modelId,
                   channel: q.channel,
                   durationSeconds: item.durationSeconds,
                   filePath: job?.filePath ?? null,
                   coverPath: job?.coverPath ?? null,
-                  progress: row?.progress ?? dailyProgress(job),
-                  account: row ? row.account : (job?.reviewAccount ?? null),
+                  progress: row?.progress ?? dailyProgress(job, effectiveAccount),
+                  account: effectiveAccount,
                   cloudState: job?.state ?? q.status,
                   derivativePaths: job ? paths.all(job.id) : [],
                 };
@@ -634,17 +865,18 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
           .transaction(() => {
             const { job, control } = dailyItem(p.projectId, p.quoteId, p.itemNo);
             const row: Controls = control ?? {
-              title: job?.publishTitle ?? null,
+              title: job?.publishTitleSource === 'user' ? (job.publishTitle ?? null) : null,
               progress: null,
               account: job?.reviewAccount ?? null,
               revision: 0,
             };
             if (p.change.field === 'title') {
-              row.title = p.change.value || null;
+              row.title = p.change.value;
               if (job) {
+                const nextTitle = p.change.value || null;
                 db.prepare('UPDATE video_jobs SET publishTitle=?,publishTitleSource=?,updatedAt=? WHERE id=?').run(
-                  row.title,
-                  row.title ? 'user' : null,
+                  nextTitle,
+                  nextTitle ? 'user' : null,
                   Date.now(),
                   job.id,
                 );
@@ -668,8 +900,14 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             return { saved: true };
           })
           .immediate();
-      case 'video.getJob':
-        return job(String(p.jobId));
+      case 'video.getJob': {
+        const current = job(String(p.jobId));
+        const derivativePaths = db
+          .prepare("SELECT filePath FROM video_daily_derivatives WHERE jobId=? ORDER BY CASE kind WHEN '剪辑' THEN 0 ELSE 1 END, kind")
+          .pluck()
+          .all(current.id) as string[];
+        return { ...current, derivativePaths };
+      }
       case 'video.qcPending':
         return (
           db
@@ -685,7 +923,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return db
           .transaction(() => {
             const current = job(p.jobId);
-            if (current.state !== 'SAVED') throw new Error('VIDEO_JOB_NOT_SAVED');
+            if (!['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'SAVED'].includes(current.state)) {
+              throw new Error('VIDEO_JOB_NOT_SAVED');
+            }
             if (p.source === 'ai' && current.publishTitleSource === 'user') {
               return { title: current.publishTitle, source: 'user' };
             }
@@ -704,7 +944,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             const current = job(p.jobId);
             if (current.state !== 'SAVED' || current.qcState !== 'DONE') throw new Error('VIDEO_COVER_QC_REQUIRED');
             if (db.prepare('SELECT 1 FROM video_review_moves WHERE jobId = ?').get(p.jobId)) throw new Error('VIDEO_REVIEW_BUSY');
-            if (current.coverState === 'PENDING' || current.coverPath) throw new Error('VIDEO_COVER_EXISTS_OR_PENDING');
+            if (current.coverState === 'PENDING' || (current.coverPath && !p.overwrite)) throw new Error('VIDEO_COVER_EXISTS_OR_PENDING');
             if (p.second >= JSON.parse(current.qcJson).technical.durationSeconds) throw new Error('VIDEO_COVER_TIME_OUT_OF_RANGE');
             db.prepare("UPDATE video_jobs SET coverSecond = ?, coverState = 'PENDING', updatedAt = ? WHERE id = ?").run(
               p.second,
@@ -718,7 +958,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return (
           db
             .prepare(
-              "SELECT id, filePath, coverSecond AS second FROM video_jobs WHERE state = 'SAVED' AND coverState = 'PENDING' ORDER BY updatedAt LIMIT 1",
+              "SELECT id, filePath, sequenceNo, coverSecond AS second FROM video_jobs WHERE state = 'SAVED' AND coverState = 'PENDING' ORDER BY updatedAt LIMIT 1",
             )
             .get() ?? null
         );
@@ -729,13 +969,28 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
         return { ok: true };
       case 'video.publishAccounts': {
         const stored = db.prepare('SELECT json FROM video_publish_accounts WHERE id = 1').pluck().get();
-        return { accounts: typeof stored === 'string' ? JSON.parse(stored) : [] };
+        const raw: PublishAccount[] =
+          typeof stored === 'string'
+            ? (JSON.parse(stored) as PublishAccount[])
+            : DEFAULT_PUBLISH_ACCOUNTS.map((account) => ({ ...account }));
+        return {
+          accounts: raw.map((account, index) => ({
+            ...account,
+            color: accountColorOf(account, index),
+          })),
+        };
       }
-      case 'video.savePublishAccounts':
+      case 'video.savePublishAccounts': {
+        const normalized = ((p.accounts ?? []) as PublishAccount[]).map((account, index) => ({
+          name: account.name,
+          suffix: account.suffix,
+          color: accountColorOf(account, index),
+        }));
         db.prepare('INSERT INTO video_publish_accounts VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json').run(
-          JSON.stringify(p.accounts),
+          JSON.stringify(normalized),
         );
-        return { accounts: p.accounts };
+        return { accounts: normalized };
+      }
       case 'video.reviewRecord': {
         const current = job(p.jobId);
         const actions = (
@@ -754,7 +1009,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             if (
               current.state !== 'SAVED' ||
               current.filePath !== (p.move.daily?.priorPath ?? p.move.video.from) ||
-              current.coverPath !== (p.move.cover?.from ?? null)
+              current.coverPath !== (p.move.daily ? (p.move.daily.priorCoverPath ?? null) : (p.move.cover?.from ?? null))
             ) {
               throw new Error('VIDEO_REVIEW_STATE_CHANGED');
             }
@@ -813,9 +1068,9 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
                 : move.action === 'discard'
                   ? 'DISCARDED'
                   : move.daily
-                    ? job(p.jobId).reviewStatus === 'DISCARDED'
-                      ? null
-                      : job(p.jobId).reviewStatus
+                    ? move.account
+                      ? 'APPROVED'
+                      : null
                     : 'APPROVED',
               reviewAccount: relabel ? current.reviewAccount : move.account,
             });
@@ -827,7 +1082,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
                 db.prepare(
                   `INSERT INTO video_daily_controls VALUES(?,?,?,'discarded',NULL,1)
                   ON CONFLICT(quoteId,itemNo) DO UPDATE SET progress='discarded',account=NULL,revision=revision+1`,
-                ).run(updated.quoteId, updated.itemNo, updated.publishTitle ?? null);
+                ).run(updated.quoteId, updated.itemNo, updated.publishTitleSource === 'user' ? (updated.publishTitle ?? null) : null);
               }
             }
             db.prepare("UPDATE video_review_moves SET phase = 'COMMITTED' WHERE jobId = ?").run(p.jobId);
@@ -900,11 +1155,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
       case 'video.markSending': {
         if (updateHold) throw new Error('VIDEO_UPDATE_IN_PROGRESS');
         const pending = job(p.jobId);
-        if (
-          !canGenerateVideo(pending.modelId, pending.resolution) ||
-          pending.channel !== channel ||
-          pending.upstreamModel !== upstreamModel
-        ) {
+        if (!isAllowedSpec(pending.modelId, pending.channel, pending.resolution, pending.upstreamModel)) {
           throw new Error(VIDEO_SPEC_LOCKED);
         }
         return transition(p.jobId, ['APPROVED'], { state: 'SENDING' });

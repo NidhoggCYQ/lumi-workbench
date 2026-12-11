@@ -37,7 +37,10 @@ test('price table reproduces the official Ark example and Beijing Wan rates', ()
     ['1080p', 1800],
   ] as const) {
     expect(priceVideo({ modelId: 'wan-3.0', resolution, durationSeconds: 15 }).amountFen).toBe(amount);
+    expect(priceVideo({ modelId: 'happywan', resolution, durationSeconds: 15 }).amountFen).toBe(amount);
   }
+  expect(priceVideo({ modelId: 'happywan', resolution: '480p', durationSeconds: 45 }).amountFen).toBe(1350);
+  expect(() => priceVideo({ modelId: 'happywan', resolution: '480p', durationSeconds: 46 })).toThrow('VIDEO_DURATION_OUT_OF_RANGE');
   expect(() => priceVideo({ modelId: 'wan-3.0', resolution: '480p', durationSeconds: 15 }, { 'wan-3.0': { '480p': null } })).toThrow(
     'VIDEO_PRICE_MISSING',
   );
@@ -46,10 +49,10 @@ test('price table reproduces the official Ark example and Beijing Wan rates', ()
   );
   expect(() => priceVideo({ modelId: 'seedance-2.0', resolution: '720p', durationSeconds: 20 })).toThrow('VIDEO_DURATION_OUT_OF_RANGE');
   expect(() => priceVideo({ modelId: 'nope', resolution: '720p', durationSeconds: 5 })).toThrow('VIDEO_MODEL_UNKNOWN');
-  for (const modelId of ['seedance-2.0-fast', 'seedance-2.0-mini', 'wan-3.0-prime']) {
+  for (const modelId of ['seedance-2.0-fast', 'seedance-2.0-mini', 'wan-3.0-prime', 'happywan-prime']) {
     expect(() => priceVideo({ modelId, resolution: '720p', durationSeconds: 5 })).toThrow('VIDEO_MODEL_UNKNOWN');
   }
-  expect(VIDEO_MODELS.map((m) => m.id)).toEqual(['seedance-2.0', 'seedance-2.5', 'seedance-2.5-flash', 'wan-3.0']);
+  expect(VIDEO_MODELS.map((m) => m.id)).toEqual(['seedance-2.0', 'seedance-2.5', 'seedance-2.5-flash', 'wan-3.0', 'happywan']);
 });
 
 test('Ark adapter sends the documented body, polls to success and returns usage tokens', async () => {
@@ -97,6 +100,25 @@ test('Wan adapter uses async header, uppercase resolution, exact prompt, and rep
   expect((await wan.query(endpoint, taskId)).state).toBe('running');
   const done = await wan.query(endpoint, taskId);
   expect(done).toMatchObject({ state: 'succeeded', usage: { seconds: 15, servedModel: 'wan3.0-video' } });
+});
+
+test('HappyWan adapter omits legacy negative_prompt/prompt_extend and sends reference_task_type auto', async () => {
+  const wan = wanAdapter();
+  const endpoint = { baseUrl: platforms.origin + '/wan/api/v1', apiKey: key };
+  const { taskId } = await wan.create(endpoint, { ...request, upstreamModel: 'happywan', resolution: '480p', durationSeconds: 40 });
+  const sent = platforms.creates.at(-1)!;
+  expect(sent.headers['x-dashscope-async']).toBe('enable');
+  expect(sent.body).toEqual({
+    model: 'happywan',
+    input: {
+      prompt: '咕嘎和筋肉狗清扫落叶',
+      media: [{ type: 'reference_image', url: 'data:image/png;base64,aGVsbG8=' }],
+    },
+    parameters: { reference_task_type: 'auto', resolution: '480P', ratio: '9:16', duration: 40, audio: true, watermark: false },
+  });
+  expect((await wan.query(endpoint, taskId)).state).toBe('running');
+  const done = await wan.query(endpoint, taskId);
+  expect(done).toMatchObject({ state: 'succeeded', usage: { seconds: 40, servedModel: 'happywan' } });
 });
 
 test('only a documented 4xx rejection counts as "not created"; 5xx and dropped connections stay unknown', async () => {

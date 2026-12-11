@@ -35,6 +35,8 @@ test('editable workflow graph persists per project and feeds MCP lumi_guide', as
     });
     expect(initial.customized).toBe(false);
     expect(initial.graph.nodes.length).toBe(defaultWorkflowGraph().nodes.length);
+    expect(initial.graph.nodes.some((n) => n.id === 'step-ref-image')).toBe(true);
+    expect(initial.graph.nodes.some((n) => n.id === 'step-cover')).toBe(true);
 
     const edited: WorkflowGraph = {
       ...initial.graph,
@@ -158,8 +160,65 @@ test('manual material edits persist across restart, support revision rollback, a
     expect(freshLib.get('rule-video-prompt', FANYING_PROJECT_ID).text).toBe(v1);
     expect(freshLib.get('rule-video-prompt', FANYING_PROJECT_ID).customized).toBe(true);
 
-    // Image assets cannot be overwritten as text.
-    expect(() => freshLib.setOverride(FANYING_PROJECT_ID, 'leina', 'invalid')).toThrow('MATERIAL_NOT_EDITABLE');
+    // Role reference images support editable character requirements while keeping original image bytes & SHA-256 intact.
+    const kaiDefault = freshLib.get('kai', FANYING_PROJECT_ID);
+    const luohuaDefault = freshLib.get('luohua', FANYING_PROJECT_ID);
+    expect(kaiDefault.editable).toBe(true);
+    expect(kaiDefault.text).toContain('ki ki');
+    expect(luohuaDefault.text).toContain('hua hua');
+    const leinaRefBefore = freshLib.reference('leina', FANYING_PROJECT_ID);
+    const customLeinaReq = '# 蕾娜 · 自定义角色要求\n\n- 声线保持 11 岁小女孩声线，仅说 reina。';
+    const savedRole = await second.call<{ updatedAt: number }>('custom.saveMaterialOverride', {
+      projectId: FANYING_PROJECT_ID,
+      materialId: 'leina',
+      text: customLeinaReq,
+      previousText: freshLib.get('leina', FANYING_PROJECT_ID).text ?? '',
+      note: '自定义蕾娜角色要求',
+      now: 1_700_000_025_000,
+    });
+    freshLib.setOverride(FANYING_PROJECT_ID, 'leina', customLeinaReq, savedRole.updatedAt);
+    expect(freshLib.get('leina', FANYING_PROJECT_ID).customized).toBe(true);
+    expect(freshLib.get('leina', FANYING_PROJECT_ID).text).toBe(customLeinaReq);
+    const leinaRefAfter = freshLib.reference('leina', FANYING_PROJECT_ID);
+    expect(leinaRefAfter.sha256).toBe(leinaRefBefore.sha256);
+    expect(leinaRefAfter.bytes.equals(leinaRefBefore.bytes)).toBe(true);
+
+    // MCP lumi_guide & lumi_material_read expose the live customized role requirements.
+    const prod = productionService({
+      ledger: second,
+      source: root,
+      home: path.dirname(dbPath),
+      desktopDir: path.dirname(dbPath),
+      storyTitle: (id, pid) => freshLib.get(id, pid).title,
+      videoKey: () => undefined,
+    });
+    const mcp = externalTools({ ledger: second, library: freshLib, production: () => prod });
+    const guideAfter = (await mcp({
+      sessionKey: randomUUID(),
+      client: 'antigravity',
+      tool: 'lumi_guide',
+      args: { project: '凡应' },
+    })) as { materials: { id: string; requirements?: string }[] };
+    expect(guideAfter.materials.find((m) => m.id === 'leina')?.requirements).toBe(customLeinaReq);
+    const roleRead = (await mcp({
+      sessionKey: randomUUID(),
+      client: 'antigravity',
+      tool: 'lumi_material_read',
+      args: { id: 'leina', project: '凡应' },
+    })) as { requirements: string; text: string; customized: boolean };
+    expect(roleRead.customized).toBe(true);
+    expect(roleRead.requirements).toBe(customLeinaReq);
+    expect(roleRead.text).toBe(customLeinaReq);
+
+    // Reset role requirement back to builtin default.
+    await second.call('custom.resetMaterialOverride', {
+      projectId: FANYING_PROJECT_ID,
+      materialId: 'leina',
+      now: 1_700_000_028_000,
+    });
+    freshLib.setOverride(FANYING_PROJECT_ID, 'leina', null);
+    expect(freshLib.get('leina', FANYING_PROJECT_ID).customized).toBe(false);
+    expect(freshLib.get('leina', FANYING_PROJECT_ID).text).toContain('reina');
 
     // Reset restores exact builtin sha256.
     await second.call('custom.resetMaterialOverride', {

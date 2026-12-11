@@ -18,7 +18,10 @@ export type DailyProgress = z.infer<typeof DailyProgress>;
 export type DailyRow = DailyKey & {
   videoId: string;
   jobId: string | null;
+  sequenceNo: number | null;
   createdAt: number;
+  batchDate: string | null;
+  batchNo: number;
   storyId: string;
   title: string;
   publishTitle: string | null;

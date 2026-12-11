@@ -15,6 +15,7 @@ import {
   tabs,
   shortId,
   money,
+  dateTime,
   type Tab,
   type Overview,
   type WorkspaceChat,
@@ -788,6 +789,7 @@ function App() {
                       <button
                         key={c.id}
                         className={'chat-link ' + (chat?.id === c.id && !settings ? 'active' : '')}
+                        title={`${c.title} · ${dateTime(c.updatedAt)}`}
                         aria-current={chat?.id === c.id ? 'page' : undefined}
                         aria-haspopup="menu"
                         onContextMenu={(event) => {
@@ -808,7 +810,12 @@ function App() {
                         }
                       >
                         {c.boundBatchId ? <i className="dot brand" title="已关联原批次" /> : <i className="dot hollow" />}
-                        <span>{c.title}</span>
+                        <span className="chat-link-body">
+                          <span className="chat-link-title">{c.title}</span>
+                          <time className="chat-link-time" aria-hidden="true">
+                            {dateTime(c.updatedAt)}
+                          </time>
+                        </span>
                       </button>
                     ))}
                   <button

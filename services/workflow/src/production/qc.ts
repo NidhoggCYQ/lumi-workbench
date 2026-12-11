@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { VideoJobId, VideoTechnical, VideoCutScan, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
 import type { Ledger } from '../db/client.js';
+import { videoCoverStem } from './naming.js';
 
 const Finish = VideoJobId.extend({
   result: VideoCutScan.extend({ technical: VideoTechnical }).nullable(),
@@ -75,7 +76,7 @@ export function videoQuality(ledger: Ledger, cacheRoot: string, home: string) {
     const job = await ledger.call('video.getJob', { jobId });
     let filePath = null;
     if (success) {
-      filePath = path.join(path.dirname(job.filePath), path.parse(job.filePath).name + '.jpg');
+      filePath = path.join(path.dirname(job.filePath), videoCoverStem(job.filePath, job.sequenceNo) + '.jpg');
       if (!(await lstat(filePath)).isFile()) throw new Error('VIDEO_COVER_UNAVAILABLE');
     }
     return ledger.call('video.finishCover', { jobId, filePath });

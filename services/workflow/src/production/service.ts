@@ -21,10 +21,13 @@ import { VideoJobId, VideoQcResult } from '../../../../packages/contracts/src/vi
 import { VideoCover, VideoTitle } from '../../../../packages/contracts/src/video-publishing.js';
 import {
   canGenerateVideo,
+  VIDEO_ALLOWED_MODEL_IDS,
   VIDEO_CONCURRENCY,
   VIDEO_GENERATION,
+  VIDEO_GENERATION_MODELS,
   VIDEO_REQUOTE_MESSAGE,
   VIDEO_SPEC_LOCKED,
+  videoFolderFor,
 } from '../../../../packages/contracts/src/video-settings.js';
 import {
   VIDEO_PRICE_TABLE_VERSION,
@@ -89,13 +92,26 @@ import { customReferences, CUSTOM_REFERENCE_ID } from './custom-references.js';
 
 type FrozenReference = { id: string; sha256: string };
 
+const BatchDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'VIDEO_BATCH_DATE_INVALID')
+  .refine((value) => {
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(y!, m! - 1, d!);
+    return dt.getFullYear() === y && dt.getMonth() + 1 === m && dt.getDate() === d;
+  }, 'VIDEO_BATCH_DATE_INVALID');
+
 export const QuoteArgs = z.strictObject({
-  modelId: z.literal(VIDEO_GENERATION.modelId, { error: VIDEO_REQUOTE_MESSAGE }),
+  modelId: z.enum(VIDEO_ALLOWED_MODEL_IDS, { error: VIDEO_REQUOTE_MESSAGE }),
   resolution: z.literal(VIDEO_GENERATION.resolution, { error: VIDEO_REQUOTE_MESSAGE }),
+  batchDate: BatchDate.optional(),
+  batchNo: z.number().int().min(1).max(99).optional(),
+  newBatch: z.boolean().optional(),
   items: z
     .array(
       z.strictObject({
         title: z.string().min(1).max(40),
+        publishTitle: z.string().trim().min(1).max(120).optional(),
         replaces: z.strictObject({ quoteId: z.string().min(1).max(40), itemNo: z.number().int().min(1).max(20) }).optional(),
         newVideo: z.boolean().optional(),
         storyId: z.string().min(1).max(60),
@@ -123,9 +139,8 @@ const AttachTaskArgs = z.strictObject({
 });
 const MarkNotCreatedArgs = z.strictObject({ jobId: z.uuid(), note: z.string().trim().min(1).max(500) });
 
-const CHANNEL_FOLDER: Record<VideoChannelId, string> = { seedance: 'Seedance', wan: 'Wan3.0' };
-const POSITIVE = /确认|可以|开始(整批)?生成|生成吧|同意|批准|没问题|就这样|开始吧|\bok\b|好的/i;
-const NEGATIVE = /不要|先不|别生成|暂不|暂停|不用|取消|等等|等一下|不确认|再改|先改|不行/;
+const POSITIVE = /确认|可以|开始(整批)?(生成|制作|做|跑|干)|直接(去)?(生成|制作|做|开始)|生成吧|制作吧|做吧|同意|批准|没问题|就这样|开始吧|准了|放行|\bok\b|好的/i;
+const NEGATIVE = /不要|先不|别生成|暂不|暂停|不用(?!等|让|核对|再问|问我|确认)|取消|等等|等一下|不确认|再改|先改|不行/;
 
 type Scope = { projectId: string; id: string; assistantId: string; sessionId: string; canvasNodeId?: string };
 type ChatSnapshot = { messages: { id: string; role: string; text: string }[] };
@@ -154,6 +169,41 @@ export function safeSegment(value: string, fallback: string): string {
   return text;
 }
 
+function localDateParts(ms: number) {
+  const dt = new Date(ms);
+  const year = dt.getFullYear();
+  const month = dt.getMonth() + 1;
+  const day = dt.getDate();
+  const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { year, month, day, dateStr };
+}
+
+function parseBatchDate(batchDate: string | null | undefined, createdAt: number) {
+  if (batchDate && /^\d{4}-\d{2}-\d{2}$/.test(batchDate)) {
+    const [year, month, day] = batchDate.split('-').map(Number) as [number, number, number];
+    return { year, month, day, dateStr: batchDate };
+  }
+  return localDateParts(createdAt);
+}
+
+function dayWindowMs(year: number, month: number, day: number) {
+  const dayStart = new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
+  const dayEnd = new Date(year, month - 1, day + 1, 0, 0, 0, 0).getTime();
+  return { dayStart, dayEnd };
+}
+
+function batchFolderName(
+  batchDate: string | null | undefined,
+  createdAt: number,
+  channel: VideoChannelId,
+  batchNo?: number | null,
+  modelId?: string | null,
+) {
+  const { month, day } = parseBatchDate(batchDate, createdAt);
+  const base = `${month}月${day}日-${videoFolderFor(modelId, channel)}`;
+  return batchNo && batchNo > 1 ? `${base}-${batchNo}` : base;
+}
+
 export function productionService(deps: ProductionDeps) {
   const now = deps.now ?? Date.now;
   const adapter = deps.adapter ?? ((channel: VideoChannelId) => adapterFor(channel, deps.fetchImpl));
@@ -162,10 +212,13 @@ export function productionService(deps: ProductionDeps) {
   async function settings(): Promise<VideoSettings> {
     return VideoSettings.parse(await deps.ledger.call('video.getSettings'));
   }
-  const model = videoModel(VIDEO_GENERATION.modelId);
-  const { resolution } = VIDEO_GENERATION;
   function prices(s: VideoSettings) {
-    return { [model.id]: { [resolution]: { ...DEFAULT_VIDEO_PRICES[model.id], ...s.prices?.[model.id] }[resolution] ?? null } };
+    return Object.fromEntries(
+      VIDEO_GENERATION_MODELS.map(({ modelId, resolution }) => [
+        modelId,
+        { [resolution]: { ...DEFAULT_VIDEO_PRICES[modelId], ...s.prices?.[modelId] }[resolution] ?? null },
+      ]),
+    ) as Record<string, Partial<Record<Resolution, number | null>>>;
   }
   /** Endpoint + key, or a reason the channel cannot submit yet. */
   function endpointOf(s: VideoSettings, channel: VideoChannelId): { endpoint?: ChannelEndpoint; missing?: string } {
@@ -194,41 +247,146 @@ export function productionService(deps: ProductionDeps) {
     return path.join(deps.desktopDir, fan ? '凡应-视频' : '噜咪-视频');
   }
 
+  function scanDiskBatchNumbers(
+    s: VideoSettings,
+    projectId: string,
+    date: { month: number; day: number },
+    channel: VideoChannelId,
+    modelId?: string | null,
+  ): number[] {
+    let root: string;
+    try {
+      root = videoRoot(s, projectId);
+    } catch {
+      return [];
+    }
+    if (!existsSync(root)) return [];
+    const base = `${date.month}月${date.day}日-${videoFolderFor(modelId, channel)}`;
+    const used: number[] = [];
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name === base) {
+        used.push(1);
+      } else if (entry.name.startsWith(base + '-')) {
+        const suffix = entry.name.slice(base.length + 1);
+        if (/^[1-9]\d?$/.test(suffix)) used.push(Number(suffix));
+      }
+    }
+    return used;
+  }
+
+  async function resolveBatch(
+    s: VideoSettings,
+    projectId: string,
+    channel: VideoChannelId,
+    modelId: string,
+    args: { batchDate?: string | undefined; batchNo?: number | undefined; newBatch?: boolean | undefined },
+    ts: number,
+  ): Promise<{ batchDate: string | null; displayDate: string; batchNo: number }> {
+    if (args.batchNo !== undefined && args.newBatch) throw new Error('VIDEO_BATCH_ARGS_CONFLICT');
+    const date = parseBatchDate(args.batchDate ?? null, ts);
+    if (args.batchNo !== undefined) {
+      return { batchDate: args.batchDate ?? date.dateStr, displayDate: date.dateStr, batchNo: args.batchNo };
+    }
+    if (args.newBatch || args.batchDate !== undefined) {
+      const { dayStart, dayEnd } = dayWindowMs(date.year, date.month, date.day);
+      const dbUsed = await deps.ledger.call<number[]>('video.usedBatchNumbers', {
+        projectId,
+        channel,
+        modelId,
+        batchDate: date.dateStr,
+        dayStart,
+        dayEnd,
+      });
+      const diskUsed = scanDiskBatchNumbers(s, projectId, date, channel, modelId);
+      const used = new Set([...dbUsed, ...diskUsed]);
+      const next = used.size ? Math.max(...used) + 1 : 1;
+      if (next > 99) throw new Error('VIDEO_BATCH_LIMIT_EXCEEDED');
+      return { batchDate: date.dateStr, displayDate: date.dateStr, batchNo: next };
+    }
+    return { batchDate: null, displayDate: date.dateStr, batchNo: 1 };
+  }
+
+  function jobFolder(
+    s: VideoSettings,
+    job: {
+      projectId: string;
+      channel: string;
+      modelId?: string | null;
+      category: string;
+      createdAt: number;
+      batchDate?: string | null;
+      batchNo?: number | null;
+    },
+  ) {
+    const { year, month, day } = parseBatchDate(job.batchDate, job.createdAt);
+    const batchNo = job.batchNo && job.batchNo > 1 ? job.batchNo : 1;
+    const folderName = batchFolderName(job.batchDate, job.createdAt, job.channel as VideoChannelId, batchNo, job.modelId);
+    const groupScope = job.modelId && job.modelId !== 'wan-3.0' ? job.modelId : job.channel;
+    const groupKey =
+      batchNo > 1
+        ? `${year}-${month}-${day}|${groupScope}|b${batchNo}|${job.category}`
+        : `${year}-${month}-${day}|${groupScope}|${job.category}`;
+    const folder = path.join(videoRoot(s, job.projectId), folderName, job.category);
+    return { folder, groupKey };
+  }
+
+  function ensureJobFolders(
+    s: VideoSettings,
+    job: {
+      projectId: string;
+      channel: string;
+      modelId?: string | null;
+      category: string;
+      createdAt: number;
+      batchDate?: string | null;
+      batchNo?: number | null;
+    },
+  ) {
+    const { folder } = jobFolder(s, job);
+    for (const dir of [folder, path.join(folder, '原片'), path.join(folder, '废片')]) mkdirSync(dir, { recursive: true });
+    return folder;
+  }
+
   async function models() {
     const s = await settings();
-    const { missing } = endpointOf(s, model.channel);
-    return [
-      {
-        modelId: model.id,
-        label: model.label,
-        channel: model.channel,
+    const table = prices(s);
+    return VIDEO_GENERATION_MODELS.map(({ modelId, resolution }) => {
+      const entry = videoModel(modelId);
+      const { missing } = endpointOf(s, entry.channel);
+      return {
+        modelId: entry.id,
+        label: entry.label,
+        channel: entry.channel,
         resolutions: [resolution],
-        durationSeconds: [model.minSeconds, model.maxSeconds],
-        prices: prices(s)[model.id],
+        durationSeconds: [entry.minSeconds, entry.maxSeconds],
+        prices: table[entry.id],
         priceUnit: '元/秒',
         ready: !missing,
         notReadyReason: missing ?? null,
-        upstreamModel: model.upstreamModel,
-        upstreamUnverified: model.upstreamUnverified === true,
-      },
-    ];
+        upstreamModel: entry.upstreamModel,
+        upstreamUnverified: entry.upstreamUnverified === true,
+      };
+    });
   }
 
   async function quote(scope: Scope, raw: unknown) {
     const args = QuoteArgs.parse(raw);
+    const target = videoModel(args.modelId);
     const s = await settings();
     const table = prices(s);
     for (const item of args.items) {
-      if (item.roles.length > model.maxReferenceImages) throw new Error('VIDEO_TOO_MANY_REFERENCES');
+      if (item.roles.length > target.maxReferenceImages) throw new Error('VIDEO_TOO_MANY_REFERENCES');
       if (item.replaces && item.newVideo) throw new Error('VIDEO_QUOTE_REPLACEMENT_CONFLICT');
     }
     const items = args.items.map((item, index) => {
-      const price = priceVideo({ modelId: model.id, resolution: args.resolution, durationSeconds: item.durationSeconds }, table);
+      const price = priceVideo({ modelId: target.id, resolution: args.resolution, durationSeconds: item.durationSeconds }, table);
       return {
         no: index + 1,
         replaces: item.replaces,
         newVideo: item.newVideo,
         title: videoStoryTitle(safeSegment(item.title, '未命名')),
+        ...(item.publishTitle ? { publishTitle: item.publishTitle } : {}),
         category: safeSegment(deps.storyTitle(item.storyId, scope.projectId), '其他'),
         storyId: item.storyId,
         prompt: item.prompt,
@@ -240,27 +398,36 @@ export function productionService(deps: ProductionDeps) {
       };
     });
     const totalFen = items.reduce((sum, item) => sum + item.amountFen, 0);
+    const ts = now();
+    const batch = await resolveBatch(s, scope.projectId, target.channel, target.id, args, ts);
     const created = await deps.ledger.call<{ id: string }>('video.createQuote', {
       projectId: scope.projectId,
       chatId: scope.id,
       assistantId: scope.assistantId,
       canvasNodeId: scope.canvasNodeId,
-      modelId: model.id,
-      channel: model.channel,
+      modelId: target.id,
+      channel: target.channel,
       resolution: args.resolution,
       items,
       totalFen,
       priceVersion: VIDEO_PRICE_TABLE_VERSION,
-      now: now(),
+      batchDate: batch.batchDate,
+      batchNo: batch.batchNo,
+      now: ts,
     });
-    const missing = endpointOf(s, model.channel).missing;
+    const missing = endpointOf(s, target.channel).missing;
+    const batchFolder = batchFolderName(batch.batchDate, ts, target.channel, batch.batchNo, target.id);
     return {
       quoteId: created.id,
-      model: model.label,
+      model: target.label,
       resolution: args.resolution,
+      batchDate: batch.displayDate,
+      batchNo: batch.batchNo,
+      batchFolder,
       items: items.map((item) => ({
         no: item.no,
         title: item.title,
+        ...(item.publishTitle ? { publishTitle: item.publishTitle } : {}),
         durationSeconds: item.durationSeconds,
         amount: formatFen(item.amountFen),
         basis: item.basis,
@@ -305,7 +472,9 @@ export function productionService(deps: ProductionDeps) {
     const mentionedQuotes = user.text.match(/\bQ-[0-9a-f]{8}\b/gi);
     if (mentionedQuotes && !mentionedQuotes.some((id) => id.toUpperCase() === q.id)) throw new Error('VIDEO_CONFIRM_QUOTE_MISMATCH');
     if (q.chatId !== scope.id || q.projectId !== scope.projectId) throw new Error('VIDEO_QUOTE_NOT_IN_CHAT');
-    if (!canGenerateVideo(q.modelId, q.resolution) || q.channel !== model.channel) throw new Error(VIDEO_SPEC_LOCKED);
+    if (!canGenerateVideo(q.modelId, q.resolution)) throw new Error(VIDEO_SPEC_LOCKED);
+    const target = videoModel(q.modelId);
+    if (q.channel !== target.channel) throw new Error(VIDEO_SPEC_LOCKED);
     const numbers: number[] = args.itemNumbers ?? q.pendingItemNumbers;
     if (!numbers.length || q.closedItems.some((item: { itemNo: number }) => numbers.includes(item.itemNo))) {
       throw new Error('VIDEO_QUOTE_DRAFT_CLOSED');
@@ -329,13 +498,40 @@ export function productionService(deps: ProductionDeps) {
       userMessageId: user.id,
       userText: user.text.slice(0, 2000),
       source,
-      upstreamModel: model.upstreamModel,
+      upstreamModel: target.upstreamModel,
       now: now(),
     });
+    for (const job of result.jobs as {
+      projectId: string;
+      channel: string;
+      modelId?: string | null;
+      category: string;
+      createdAt: number;
+      batchDate?: string | null;
+      batchNo?: number | null;
+    }[]) {
+      try {
+        ensureJobFolders(s, job);
+      } catch {
+        // Defer folder creation until save if videoRoot is not yet configured.
+      }
+    }
     void tick();
+    const confirmedDate = parseBatchDate(q.batchDate, result.jobs[0]?.createdAt ?? now());
+    const confirmedBatchNo = q.batchNo && q.batchNo > 1 ? q.batchNo : 1;
+    const confirmedFolder = batchFolderName(
+      q.batchDate,
+      result.jobs[0]?.createdAt ?? now(),
+      q.channel as VideoChannelId,
+      confirmedBatchNo,
+      q.modelId,
+    );
     return {
       confirmed: true,
       quoteId: q.id,
+      batchDate: confirmedDate.dateStr,
+      batchNo: confirmedBatchNo,
+      batchFolder: confirmedFolder,
       items: result.jobs.map((job: { itemNo: number; title: string; amountFen: number }) => ({
         no: job.itemNo,
         title: job.title,
@@ -354,6 +550,9 @@ export function productionService(deps: ProductionDeps) {
       .map((q) => ({
         quoteId: q.id,
         status: q.status,
+        batchDate: parseBatchDate(q.batchDate, q.createdAt).dateStr,
+        batchNo: q.batchNo && q.batchNo > 1 ? q.batchNo : 1,
+        batchFolder: batchFolderName(q.batchDate, q.createdAt, q.channel as VideoChannelId, q.batchNo, q.modelId),
         ...(q.pendingItemNumbers.length && !canGenerateVideo(q.modelId, q.resolution)
           ? { confirmationBlocked: VIDEO_REQUOTE_MESSAGE }
           : {}),
@@ -364,6 +563,7 @@ export function productionService(deps: ProductionDeps) {
           id: job.id,
           no: job.itemNo,
           title: job.title,
+          publishTitle: job.publishTitle ?? null,
           state: job.state,
           file: job.filePath,
           error: job.errorCode,
@@ -456,13 +656,11 @@ export function productionService(deps: ProductionDeps) {
 
   async function save(job: any, s: VideoSettings) {
     if (!job.videoUrl) return;
-    const created = new Date(job.createdAt);
-    const folderName = `${created.getMonth() + 1}月${created.getDate()}日-${CHANNEL_FOLDER[job.channel as VideoChannelId]}`;
-    const groupKey = `${created.getFullYear()}-${created.getMonth() + 1}-${created.getDate()}|${job.channel}|${job.category}`;
-    const folder = path.join(videoRoot(s, job.projectId), folderName, job.category);
+    const { folder, groupKey } = jobFolder(s, job);
     const tempDir = path.join(deps.home, 'downloads');
     try {
-      for (const dir of [folder, path.join(folder, '原片'), path.join(folder, '废片'), tempDir]) mkdirSync(dir, { recursive: true });
+      ensureJobFolders(s, job);
+      mkdirSync(tempDir, { recursive: true });
       const temp = path.join(tempDir, job.id + '.part');
       const digest = async (file: string) => {
         const hash = createHash('sha256');
@@ -579,9 +777,16 @@ export function productionService(deps: ProductionDeps) {
     }
   }
 
-  async function savedJob(jobId: string, scope?: Scope) {
+  const TITLE_EDITABLE_STATES = new Set(['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'SAVED']);
+
+  async function scopedJob(jobId: string, scope?: Scope) {
     const job = await deps.ledger.call('video.getJob', { jobId });
     if (scope && (job.projectId !== scope.projectId || job.chatId !== scope.id)) throw new Error('VIDEO_JOB_NOT_IN_CHAT');
+    return job;
+  }
+
+  async function savedJob(jobId: string, scope?: Scope) {
+    const job = await scopedJob(jobId, scope);
     if (job.state !== 'SAVED') throw new Error('VIDEO_JOB_NOT_SAVED');
     return job;
   }
@@ -594,7 +799,8 @@ export function productionService(deps: ProductionDeps) {
 
   async function setTitle(input: unknown, scope?: Scope) {
     const args = VideoTitle.parse(input);
-    await savedJob(args.jobId, scope);
+    const job = await scopedJob(args.jobId, scope);
+    if (!TITLE_EDITABLE_STATES.has(job.state)) throw new Error('VIDEO_JOB_NOT_SAVED');
     return deps.ledger.call('video.setTitle', { ...args, source: scope ? 'ai' : 'user' });
   }
 
