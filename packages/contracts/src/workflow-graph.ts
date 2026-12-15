@@ -139,7 +139,7 @@ export function defaultWorkflowGraph(): WorkflowGraph {
         actor: 'ai',
         summary: '输出逐条大纲、角色分工、分支与弹性时长，等用户拍板。',
         instruction:
-          '按选定剧情模板给出清晰预览：场景、出场角色与分工、关键动作分支、6—12字简短活人标题方向与弹性整数时长（大型物体追默认每日随机尝试1—2条非常规高能创意），查重避开历史已做题材；等用户确认后再动笔写完整提示词。',
+          '按选定剧情模板给出清晰预览：场景、出场角色与分工、关键动作分支、6—12字简短活人标题方向（凡应项目须围绕凡应角色铠/蕾娜/逻华或凡应角色+咕嘎，尽量不单写咕嘎）与弹性整数时长，查重避开历史已做题材；等用户确认后再动笔写完整提示词。',
         x: 700,
         y: 60,
         enabled: true,
@@ -187,7 +187,7 @@ export function defaultWorkflowGraph(): WorkflowGraph {
         actor: 'tool',
         summary: '配好 6—12 字活人发布标题并按官方价目生成逐条与整批报价。',
         instruction:
-          '调用 lumi_video_models 核对 Wan 3.0 / HappyWan · 480p 单价，再调用 lumi_quote_create 提交纯提示词与 6—12 字简短口语发布标题 publishTitle（严禁冗长复述），按需传 batchDate/batchNo/newBatch 区分同日多批次（如 M月D日-HappyWan-2），把逐条金额和合计发给用户。',
+          '调用 lumi_video_models 核对 Wan 3.0 / HappyWan · 480p 单价，再调用 lumi_quote_create 提交纯提示词与 6—12 字简短口语发布标题 publishTitle（凡应项目须围绕出场凡应角色或凡应角色+咕嘎、尽量不单写咕嘎，严禁冗长复述），按需传 batchDate/batchNo/newBatch 区分同日多批次（如 M月D日-HappyWan-2），把逐条金额和合计发给用户。',
         x: 700,
         y: 320,
         enabled: true,
@@ -251,7 +251,7 @@ export function defaultWorkflowGraph(): WorkflowGraph {
         actor: 'ai',
         summary: '确认 6—12 字简短活人标题与序号封面同步齐全后直接交付。',
         instruction:
-          '确认全部成片已落盘并同步好信息：缺标题时调用 lumi_video_title_set 补齐 6—12 字简短口语标题，调用 lumi_video_cover_set 生成 <序号>-封面.jpg（如 1-封面.jpg）；AI 无需逐帧分析视频，信息同步完即可直接交付。',
+          '确认全部成片已落盘并同步好信息：缺标题时调用 lumi_video_title_set 补齐 6—12 字简短口语标题（凡应项目围绕凡应角色或凡应角色+咕嘎、尽量不单写咕嘎），调用 lumi_video_cover_set 生成 <序号>-封面.jpg（如 1-封面.jpg）；AI 无需逐帧分析视频，信息同步完即可直接交付。',
         x: 380,
         y: 580,
         enabled: true,

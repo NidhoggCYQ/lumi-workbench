@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module';
 import { lstat, open } from 'node:fs/promises';
 import path from 'node:path';
-import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { VideoJobId, VideoTechnical, VideoCutScan, VideoQcResult } from '../../../../packages/contracts/src/video-qc.js';
 import type { Ledger } from '../db/client.js';
@@ -25,9 +24,12 @@ export function videoQuality(ledger: Ledger, cacheRoot: string, home: string) {
       try {
         const source = new StreamSource({
           getSize: () => file.size,
-          read: (start: number, end: number) => {
-            if (start === end) return new Uint8Array();
-            return Readable.toWeb(handle.createReadStream({ start, end: end - 1, autoClose: false }));
+          read: async (start: number, end: number) => {
+            const len = end - start;
+            if (len <= 0) return new Uint8Array();
+            const buf = new Uint8Array(len);
+            const { bytesRead } = await handle.read(buf, 0, len, start);
+            return bytesRead === len ? buf : buf.subarray(0, bytesRead);
           },
           prefetchProfile: 'fileSystem',
         });
