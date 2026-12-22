@@ -149,6 +149,7 @@ try {
     'lumi_video_qc',
     'lumi_video_title_set',
     'lumi_video_cover_set',
+    'lumi_publish_strategy',
   ]);
   const { properties } = list.result.tools.find(({ name }) => name === 'lumi_quote_create').inputSchema;
   expect(properties.modelId.enum).toEqual(['wan-3.0', 'happywan']);

@@ -140,6 +140,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
   if (!columns.has('plannedFilePath')) db.exec('ALTER TABLE video_jobs ADD COLUMN plannedFilePath TEXT');
   if (!columns.has('batchDate')) db.exec('ALTER TABLE video_jobs ADD COLUMN batchDate TEXT');
   if (!columns.has('batchNo')) db.exec('ALTER TABLE video_jobs ADD COLUMN batchNo INTEGER');
+  if (!columns.has('audiosJson')) db.exec("ALTER TABLE video_jobs ADD COLUMN audiosJson TEXT NOT NULL DEFAULT '[]'");
   const quoteColumns = new Set((db.prepare('PRAGMA table_info(video_quotes)').all() as { name: string }[]).map(({ name }) => name));
   if (!quoteColumns.has('canvasNodeId')) db.exec('ALTER TABLE video_quotes ADD COLUMN canvasNodeId TEXT');
   if (!quoteColumns.has('batchDate')) db.exec('ALTER TABLE video_quotes ADD COLUMN batchDate TEXT');
@@ -486,8 +487,8 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
               'INSERT INTO video_confirmations (id, quoteId, userMessageId, userText, itemNumbers, amountFen, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             ).run(confirmationId, q.id, p.userMessageId, p.userText, JSON.stringify(numbers), amountFen, p.source, p.now);
             const insert = db.prepare(
-              'INSERT INTO video_jobs (id, quoteId, itemNo, confirmationId, projectId, chatId, title, category, prompt, modelId, channel, upstreamModel, resolution, ratio, durationSeconds, refsJson, amountFen, state, createdAt, updatedAt, batchDate, batchNo) ' +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?, ?, ?, ?)",
+              'INSERT INTO video_jobs (id, quoteId, itemNo, confirmationId, projectId, chatId, title, category, prompt, modelId, channel, upstreamModel, resolution, ratio, durationSeconds, refsJson, audiosJson, amountFen, state, createdAt, updatedAt, batchDate, batchNo) ' +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?, ?, ?, ?)",
             );
             for (const it of items) {
               insert.run(
@@ -507,6 +508,7 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
                 it.ratio,
                 it.durationSeconds,
                 JSON.stringify(it.refs),
+                JSON.stringify(it.audios ?? []),
                 it.amountFen,
                 p.now,
                 p.now,

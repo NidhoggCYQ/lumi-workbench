@@ -8,11 +8,13 @@ import {
 } from '../../../../packages/contracts/src/analytics.js';
 import { AnalysisImport } from './AnalysisImport.js';
 import { AnalysisMetrics } from './AnalysisMetrics.js';
+import { AnalysisStrategy } from './AnalysisStrategy.js';
 import { RetentionChart } from './AnalysisChart.js';
 
 const levels = (value: number) => [...highlightLevels].reverse().find((level) => value >= level) ?? 0;
 const tabs = [
   ['metrics', '指标分析'],
+  ['strategy', '报表整理与账号分发'],
   ['retention', '逐秒留存导入'],
   ['highlights', '爆款分析'],
 ] as const;
@@ -198,7 +200,7 @@ export function AnalysisPanel({ projectId, projectName }: { projectId: string; p
   const [selection, setSelection] = useState<Record<SourceKind, string>>({ metrics: '', retention: '' });
   const [record, setRecord] = useState<WorkbookData | null>(null);
   const [message, setMessage] = useState('');
-  const selected = tab === 'highlights' ? '' : selection[tab] || imports.find((item) => item.kind === tab)?.id || '';
+  const selected = tab === 'highlights' || tab === 'strategy' ? '' : selection[tab] || imports.find((item) => item.kind === tab)?.id || '';
   const reload = () =>
     void window.lumi
       .call('analysisList', { projectId })
@@ -253,6 +255,8 @@ export function AnalysisPanel({ projectId, projectName }: { projectId: string; p
       )}
       {tab === 'highlights' ? (
         <Highlights projectId={projectId} />
+      ) : tab === 'strategy' ? (
+        <AnalysisStrategy projectId={projectId} />
       ) : (
         <>
           <AnalysisImport

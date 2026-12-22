@@ -24,6 +24,7 @@ const fields: Record<SourceField, string> = {
   postedDate: '发布日期',
   account: '账号名称',
   publisher: '发布用户',
+  category: '剧情种类（可选，留空自动识别）',
   identity: '作品 ID / 链接',
   observedPerSecond: '原表逐秒留存环比',
   benchmarkPerSecond: '原表对标环比',
@@ -32,13 +33,14 @@ const fields: Record<SourceField, string> = {
   benchmarkRatio: '同类作品留存率',
 };
 const errors: Record<string, string> = {
-  ANALYSIS_XLSX_REQUIRED: '请选择不超过 8 MiB 的 .xlsx 工作簿。',
-  ANALYSIS_XLSX_INVALID: '无法读取此工作簿。可另存为未加密的 .xlsx 后重试。',
-  ANALYSIS_XLSX_LIMIT: '工作簿超过导入范围，请缩小行、列或工作表数量。',
+  ANALYSIS_XLSX_REQUIRED: '请选择不超过 8 MiB 的 .xlsx 或 .csv 报表文件。',
+  ANALYSIS_XLSX_INVALID: '无法读取此报表。可另存为未加密的 .xlsx 或 UTF-8 .csv 后重试。',
+  ANALYSIS_XLSX_LIMIT: '报表超过导入范围，请缩小行、列或工作表数量。',
   ANALYSIS_SHEET_INVALID: '未找到所选工作表。',
   ANALYSIS_PREVIEW_EXPIRED: '预览已过期，请重新选择文件。',
   ANALYSIS_PREVIEW_REQUIRED: '请先更新预览并处理提示。',
   ANALYSIS_ROOT_UNAVAILABLE: '分析资料目录暂不可用。',
+  IPC_COMMAND_INVALID: '报表数据超出工作台接口传输限制，请重启或更新工作台后重试。',
 };
 export function analysisError(cause: unknown, fallback: string) {
   return Object.entries(errors).find(([code]) => String(cause).includes(code))?.[1] ?? fallback;
@@ -91,8 +93,8 @@ export function AnalysisImport({ projectId, kind, onSaved }: { projectId: string
     setColumns(null);
     setSource(null);
     setMessage('');
-    if (!/\.xlsx$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
-      setMessage('请选择不超过 8 MiB 的 .xlsx 工作簿。');
+    if (!/\.(?:xlsx|csv)$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
+      setMessage('请选择不超过 8 MiB 的 .xlsx 或 .csv 报表文件。');
       return;
     }
     setBusy(true);
@@ -217,7 +219,7 @@ export function AnalysisImport({ projectId, kind, onSaved }: { projectId: string
           ref={fileInput}
           type="file"
           aria-label={kind === 'metrics' ? '选择作品 Excel' : '选择逐秒留存 Excel'}
-          accept=".xlsx"
+          accept=".xlsx,.csv"
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -226,9 +228,9 @@ export function AnalysisImport({ projectId, kind, onSaved }: { projectId: string
           }}
         />
         <button onClick={() => fileInput.current?.click()} disabled={busy}>
-          选择 Excel
+          选择报表（Excel / CSV）
         </button>
-        <span>{source ? (saved ? '已导入 · ' : '待导入 · ') + source.name : '也可拖入 .xlsx · 最大 8 MiB'}</span>
+        <span>{source ? (saved ? '已导入 · ' : '待导入 · ') + source.name : '也可拖入 .xlsx / .csv · 最大 8 MiB'}</span>
       </div>
       {message && (
         <p className="feature-notice" role="status">

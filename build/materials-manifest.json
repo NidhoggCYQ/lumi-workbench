@@ -4,154 +4,354 @@
   "productionChannelBindingVerified": false,
   "files": [
     {
-      "path": "resources/materials/roles/咕嘎.jpg",
-      "bytes": 424241,
-      "sha256": "e3e1b992716a52b6667795f57087fecfdd1051427b1a7b48e3738e4baa43d9f3"
-    },
-    {
-      "path": "resources/materials/roles/筋肉狗.png",
-      "bytes": 909743,
-      "sha256": "22a0e3f0daa94cd62f69f04256e3001c006134a302ec7a2dde81d431fe5ff9ec"
-    },
-    {
-      "path": "resources/materials/stories/door-reveal.md",
-      "bytes": 5911,
-      "sha256": "af654fb2968ffbf27d767b1f50da3c3212158e575996a13660b8679f4c2a1f24"
-    },
-    {
-      "path": "resources/materials/stories/giant-chase.md",
-      "bytes": 7580,
-      "sha256": "c5a14a0e21c00454a0246a8f70a8b69a84960ea616f7de0cb90fafcbd8b34e09"
-    },
-    {
-      "path": "resources/materials/stories/milk-tea-prank.md",
-      "bytes": 5735,
-      "sha256": "ff13828a65cdf2dfd6cf4710c2652a3ca3076e12d5482b597635138e05a5f7e2"
-    },
-    {
-      "path": "resources/materials/stories/mischief.md",
-      "bytes": 5172,
-      "sha256": "525d11fecb3c77b9389bbde8655c178fabc04d9a2b4cc1e852903b04aee31b71"
-    },
-    {
-      "path": "resources/materials/stories/tool-replace.md",
-      "bytes": 7956,
-      "sha256": "d5278686495c404770fffc8040c00b74c71c4b3156e04f5e186f1ad48a2867f9"
-    },
-    {
       "path": "resources/materials/基础制作与规则绑定.md",
-      "bytes": 921,
-      "sha256": "8f94fb35b3e81eae1d81157a7e6bac256d769266b45fcd6ab1d88831db1ad647"
+      "sha256": "8f94fb35b3e81eae1d81157a7e6bac256d769266b45fcd6ab1d88831db1ad647",
+      "bytes": 921
     },
     {
-      "path": "resources/rules/AI制作工作流.md",
-      "bytes": 59767,
-      "sha256": "43c269b6470be1ca782a21f82e02facdc30e001b81071c29a2783c269e466202"
+      "path": "resources/materials/fanying-qiyi/基础制作与规则绑定.md",
+      "sha256": "4b79c1d0eaff3238a7d27fe2246bf5407a681b32ac79b96552b27a9846ac4690",
+      "bytes": 1692
     },
     {
-      "path": "resources/rules/制作要求.md",
-      "bytes": 37097,
-      "sha256": "7a2409e235a3f89d66437c37785d20c1bed1c3f010d716f14412e00b11ac24ef"
+      "path": "resources/materials/fanying-qiyi/视频提示词编写规范.md",
+      "sha256": "1a4b7c1753c49c1c03697ba9cb8088df03900fdf6518d7125eac1473ff8b3502",
+      "bytes": 2720
     },
     {
-      "path": "resources/rules/存放要求.md",
-      "bytes": 16940,
-      "sha256": "d67e728b74ab13dee230a4ce2010228e5734513a848885491dd8311636188747"
+      "path": "resources/materials/fanying-qiyi/制作要求.md",
+      "sha256": "bbdb5a767acb61db18872fe5f098f11d2e63e5f6d3ee54ab4ce1fa0a20a3f3fa",
+      "bytes": 1344
     },
     {
-      "path": "resources/rules/数据分析要求.md",
-      "bytes": 23696,
-      "sha256": "ecd13c4d7e986ed5cbeb0d46385cea75b6882abdf98c42ea05fa90aa8a3009b6"
+      "path": "resources/materials/fanying-qiyi/AI制作工作流.md",
+      "sha256": "6ca70bdeb3022e77c32d41041456fbab9ccbcc3bfe595f9a2a753347503ef408",
+      "bytes": 1128
     },
     {
-      "path": "resources/materials/fanying/AI制作工作流.md",
-      "bytes": 4573,
-      "sha256": "738baef843cccd5b8aab3e149415e647164d41df350231e74ee4391e152c40dc"
+      "path": "resources/materials/fanying-qiyi/animals/animal-01-red-scarf-giraffe.png",
+      "sha256": "d8a2832fa86f74d6e043f6c392a5c82a2f62b1f4b3090a2cb38bb938b0eee682",
+      "bytes": 913210
     },
     {
-      "path": "resources/materials/fanying/roles/kai-views.jpg",
-      "bytes": 1574449,
-      "sha256": "e32a51a221475bb7009b7cc0936eb14da51b636d21bed0bfee987eb34bce02f4"
+      "path": "resources/materials/fanying-qiyi/animals/animal-02-red-scarf-brachiosaurus.png",
+      "sha256": "d7710108302597f4123f7dcf9eef93d56bd25a216d1562b7948a92868e9a84df",
+      "bytes": 879912
     },
     {
-      "path": "resources/materials/fanying/roles/kai.png",
-      "bytes": 402786,
-      "sha256": "e989717bfd77ddb6703c4584681a4804febdf452a34484662aefdfda925953fb"
+      "path": "resources/materials/fanying-qiyi/animals/animal-03-goggles-spider.png",
+      "sha256": "1398203a8855d60f6d62e5d639ec0a4966ebe67911c3b42f74349c7bbc46a9b5",
+      "bytes": 1507371
     },
     {
-      "path": "resources/materials/fanying/roles/leina-views.png",
-      "bytes": 4184368,
-      "sha256": "a730917bd67a6fb46f4b80d5d249c89da0eb37c50ae863386247b22bd81dabbf"
+      "path": "resources/materials/fanying-qiyi/animals/animal-04-goggles-hedgehog.png",
+      "sha256": "7d48e72d51a181c15d62aa369529917fcf40ef1df2d4dfc9a2027dc4a07814d6",
+      "bytes": 2477881
     },
     {
-      "path": "resources/materials/fanying/roles/leina.png",
-      "bytes": 323333,
-      "sha256": "29b0003be62699b0d8f4659652043006ec7bae92379ab3631581bc69dc721ae5"
+      "path": "resources/materials/fanying-qiyi/animals/animal-05-kai-gorilla.png",
+      "sha256": "cf1137b3a78d6fd66aa5180763bb0bbe73aabc0071e4440cb118090dffaa9b21",
+      "bytes": 2574819
     },
     {
-      "path": "resources/materials/fanying/roles/luohua-views.png",
-      "bytes": 4133358,
-      "sha256": "30ec9a1977fe51e4758a7e2435dd4417984e15c2adfa1260952fb9b1599c60f4"
+      "path": "resources/materials/fanying-qiyi/animals/animal-06-kai-trex.png",
+      "sha256": "2fd632eba02e67f289262e5f9fb464ac51bfc34ee065f959f118c620773f82f8",
+      "bytes": 2166994
     },
     {
-      "path": "resources/materials/fanying/roles/luohua.png",
-      "bytes": 337881,
-      "sha256": "8161517cdd88f7bf073e0f0d3cc42f6e8d8504868868b9ac50d3811db7851d35"
+      "path": "resources/materials/fanying-qiyi/animals/animal-07-braid-alpaca.png",
+      "sha256": "70ddd2aa5fffa1aae49399cb1627c9f7dd8a85da501ad9f0703a3891f0964d44",
+      "bytes": 1920631
     },
     {
-      "path": "resources/materials/fanying/stories/door-reveal.md",
-      "bytes": 12996,
-      "sha256": "a15b9527aa09dcf84c8cb9d11255433a96536e3e7d953a2e7d1d3176d26087ea"
+      "path": "resources/materials/fanying-qiyi/animals/animal-08-braid-snail.png",
+      "sha256": "071f53412fd3e14a4abe91ef81db332a9bf78d201e676e5db8a00200249a29b8",
+      "bytes": 2487120
     },
     {
-      "path": "resources/materials/fanying/stories/giant-chase.md",
-      "bytes": 17110,
-      "sha256": "a57ed6ff150b5ddfe8ab396e82737c224a258bd00d5db11d72c5b44bb162c64d"
+      "path": "resources/materials/fanying-qiyi/animals/animal-09-cap-chameleon.png",
+      "sha256": "06b259e166b5a8ec0330f401a644502a9bdb741b26f43ff7a0eea7428c14aaac",
+      "bytes": 2523331
     },
     {
-      "path": "resources/materials/fanying/stories/guga-singing.md",
-      "bytes": 13032,
-      "sha256": "c2439da44fffc1457a5e40eab70a2e17a30f066f9b68f4a3a65e5fcb921dca69"
+      "path": "resources/materials/fanying-qiyi/animals/animal-10-luohua-scorpion.png",
+      "sha256": "9080c053f76099c19452466e58d2971c1fa89f401a5bdebcb27b963e531f04a4",
+      "bytes": 2475447
     },
     {
-      "path": "resources/materials/fanying/stories/milk-tea-prank.md",
-      "bytes": 16457,
-      "sha256": "7aacd2d612c2e888db85379c1f5c6b4c23b1778dcb39cfe70ae5cef00a23d33c"
+      "path": "resources/materials/fanying-qiyi/animals/animal-11-baiyuekui-yak.png",
+      "sha256": "46bfe4490d25bf7186d2084282e5ce399bfad249a935f8f2ac21c3890b177abb",
+      "bytes": 2080137
     },
     {
-      "path": "resources/materials/fanying/stories/mischief.md",
-      "bytes": 14360,
-      "sha256": "2df294ef84da03a75a7b58a38b039c60ee45fb763d898d3b3b029f74afb795a9"
+      "path": "resources/materials/fanying-qiyi/animals/animal-12-red-scarf-dachshund.png",
+      "sha256": "a78afddd6ad4c8ea694e510e498c76a410d327691e3e9477aaab1db6ef957866",
+      "bytes": 2247757
     },
     {
-      "path": "resources/materials/fanying/stories/tool-replace.md",
-      "bytes": 12844,
-      "sha256": "a53678c35ea621cd723e7e2a98b37719b2a570aa7fffa8095d352064ecf52ac0"
+      "path": "resources/materials/fanying-qiyi/roles/funuonuo-plush.jpg",
+      "sha256": "cc76e788452b7b626dea6b8fd114ce914e0b3013c47c6c53a6d43d9392fa1cc6",
+      "bytes": 380108
     },
     {
-      "path": "resources/materials/fanying/制作要求.md",
-      "bytes": 8521,
-      "sha256": "a4103d306df33de021b92b5715e8c8bc1d8a21c1f3861ac4d8d96b5537234561"
+      "path": "resources/materials/fanying-qiyi/roles/giraffe-phoebe-plush.jpg",
+      "sha256": "ad21f86b2742275f43d74b0e14f78215899c2a2703f23d67f85a8576e8b21848",
+      "bytes": 427495
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/stories/qiyi-adventure.md",
+      "sha256": "2a340ad1cf0d918cc9418054d5b42dce7ccc274b6a1b6666703c1cbac85fb82c",
+      "bytes": 3643
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/voices/voice-me.mp3",
+      "sha256": "a86314a42780bb91f2a3744ffaf4a2485c2fd547f257241e782af46cf224fe87",
+      "bytes": 154276
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/voices/voice-nuonuo.mp3",
+      "sha256": "9aa4090652c1980d522c078c13040dc0a0c1d137b2317fff94a2f99ef0723082",
+      "bytes": 77790
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/voices/voice-phoebe.mp3",
+      "sha256": "18760c649bbba122b3732c8386364d2503603d1d8a316e846f645486a0842618",
+      "bytes": 241421
     },
     {
       "path": "resources/materials/fanying/基础制作与规则绑定.md",
-      "bytes": 2112,
-      "sha256": "c5f0aae2a81a6af4482478f2f102d9c7cb98619629554a0e5ca30886e6cc6ddc"
-    },
-    {
-      "path": "resources/materials/guga/制作要求.md",
-      "bytes": 51554,
-      "sha256": "c3fb9d936bdc018a8f46c824187e0a478a1610de56520671a9325e400b3a5389"
-    },
-    {
-      "path": "resources/materials/guga/视频提示词编写规范.md",
-      "bytes": 17437,
-      "sha256": "1517bf83d76f6cf0d2cfa2c463e39a80d48650aadd855d8e1ff651d2b04b627e"
+      "sha256": "cc5b1aa89e63030187f22ec5c8465862ab984e08a1b9445187e5854dc2c84a87",
+      "bytes": 2430
     },
     {
       "path": "resources/materials/fanying/视频提示词编写规范.md",
-      "bytes": 11657,
-      "sha256": "1010297e7427ba2f921686f07b3b5d043dbdd52840124d945820c4ada8503a75"
+      "sha256": "79dd4382fd9a961d6a3bce3df1fc252f6cce9e59065ba286d446fefef8e2d722",
+      "bytes": 16053
+    },
+    {
+      "path": "resources/materials/fanying/制作要求.md",
+      "sha256": "2b3571d4951885a0a046fe3a73536bfdd773a29f674d66d59f40f696636f2eeb",
+      "bytes": 9021
+    },
+    {
+      "path": "resources/materials/fanying/AI制作工作流.md",
+      "sha256": "69d5f79d1c4dcead65cf5def560216ec94856976638cda21b0f421407704c2d2",
+      "bytes": 4657
+    },
+    {
+      "path": "resources/materials/fanying/roles/kai-views.jpg",
+      "sha256": "e32a51a221475bb7009b7cc0936eb14da51b636d21bed0bfee987eb34bce02f4",
+      "bytes": 1574449
+    },
+    {
+      "path": "resources/materials/fanying/roles/kai.png",
+      "sha256": "e989717bfd77ddb6703c4584681a4804febdf452a34484662aefdfda925953fb",
+      "bytes": 402786
+    },
+    {
+      "path": "resources/materials/fanying/roles/leina-views.png",
+      "sha256": "a730917bd67a6fb46f4b80d5d249c89da0eb37c50ae863386247b22bd81dabbf",
+      "bytes": 4184368
+    },
+    {
+      "path": "resources/materials/fanying/roles/leina.png",
+      "sha256": "29b0003be62699b0d8f4659652043006ec7bae92379ab3631581bc69dc721ae5",
+      "bytes": 323333
+    },
+    {
+      "path": "resources/materials/fanying/roles/luohua-views.png",
+      "sha256": "30ec9a1977fe51e4758a7e2435dd4417984e15c2adfa1260952fb9b1599c60f4",
+      "bytes": 4133358
+    },
+    {
+      "path": "resources/materials/fanying/roles/luohua.png",
+      "sha256": "8161517cdd88f7bf073e0f0d3cc42f6e8d8504868868b9ac50d3811db7851d35",
+      "bytes": 337881
+    },
+    {
+      "path": "resources/materials/fanying/stories/door-reveal.md",
+      "sha256": "5ba3e2d2d57190a277ee8213044a57b25ee4dac6fbc8b4356f53d718eed0a7c3",
+      "bytes": 15181
+    },
+    {
+      "path": "resources/materials/fanying/stories/giant-chase.md",
+      "sha256": "2bfd1ad4b183bfa9354a0164efe2995996912d96d46140736f2e0a03dbab5feb",
+      "bytes": 26124
+    },
+    {
+      "path": "resources/materials/fanying/stories/guga-singing.md",
+      "sha256": "1f3fceae0b5731eefbc51d3aedaf7a3e7b0e74eee1542ecbf43dab0b04399da9",
+      "bytes": 14958
+    },
+    {
+      "path": "resources/materials/fanying/stories/milk-tea-prank.md",
+      "sha256": "5e5dc9b7307f6f3033eee77e16eb5e8e1e0d13275d6dd3b7164718b92fcec0ff",
+      "bytes": 20940
+    },
+    {
+      "path": "resources/materials/fanying/stories/mischief.md",
+      "sha256": "2df294ef84da03a75a7b58a38b039c60ee45fb763d898d3b3b029f74afb795a9",
+      "bytes": 14360
+    },
+    {
+      "path": "resources/materials/fanying/stories/tool-replace.md",
+      "sha256": "828d05e6b21e644e508ef26932a1abaaadac58c8ecf86f519682d19fe6f6f6c2",
+      "bytes": 16347
+    },
+    {
+      "path": "resources/materials/guga/视频提示词编写规范.md",
+      "sha256": "1517bf83d76f6cf0d2cfa2c463e39a80d48650aadd855d8e1ff651d2b04b627e",
+      "bytes": 17437
+    },
+    {
+      "path": "resources/materials/guga/制作要求.md",
+      "sha256": "c3fb9d936bdc018a8f46c824187e0a478a1610de56520671a9325e400b3a5389",
+      "bytes": 51554
+    },
+    {
+      "path": "resources/materials/roles/咕嘎.jpg",
+      "sha256": "e3e1b992716a52b6667795f57087fecfdd1051427b1a7b48e3738e4baa43d9f3",
+      "bytes": 424241
+    },
+    {
+      "path": "resources/materials/roles/筋肉狗.png",
+      "sha256": "22a0e3f0daa94cd62f69f04256e3001c006134a302ec7a2dde81d431fe5ff9ec",
+      "bytes": 909743
+    },
+    {
+      "path": "resources/materials/stories/door-reveal.md",
+      "sha256": "af654fb2968ffbf27d767b1f50da3c3212158e575996a13660b8679f4c2a1f24",
+      "bytes": 5911
+    },
+    {
+      "path": "resources/materials/stories/giant-chase.md",
+      "sha256": "c5a14a0e21c00454a0246a8f70a8b69a84960ea616f7de0cb90fafcbd8b34e09",
+      "bytes": 7580
+    },
+    {
+      "path": "resources/materials/stories/milk-tea-prank.md",
+      "sha256": "ff13828a65cdf2dfd6cf4710c2652a3ca3076e12d5482b597635138e05a5f7e2",
+      "bytes": 5735
+    },
+    {
+      "path": "resources/materials/stories/mischief.md",
+      "sha256": "525d11fecb3c77b9389bbde8655c178fabc04d9a2b4cc1e852903b04aee31b71",
+      "bytes": 5172
+    },
+    {
+      "path": "resources/materials/stories/tool-replace.md",
+      "sha256": "d5278686495c404770fffc8040c00b74c71c4b3156e04f5e186f1ad48a2867f9",
+      "bytes": 7956
+    },
+    {
+      "path": "resources/rules/存放要求.md",
+      "sha256": "d67e728b74ab13dee230a4ce2010228e5734513a848885491dd8311636188747",
+      "bytes": 16940
+    },
+    {
+      "path": "resources/rules/数据分析要求.md",
+      "sha256": "ecd13c4d7e986ed5cbeb0d46385cea75b6882abdf98c42ea05fa90aa8a3009b6",
+      "bytes": 23696
+    },
+    {
+      "path": "resources/rules/维护要求.md",
+      "sha256": "5790a9f6161bc24503cb2607ddf7646f0179392a62df2e7f6b311b5cae2271db",
+      "bytes": 7953
+    },
+    {
+      "path": "resources/rules/制作要求.md",
+      "sha256": "7a2409e235a3f89d66437c37785d20c1bed1c3f010d716f14412e00b11ac24ef",
+      "bytes": 37097
+    },
+    {
+      "path": "resources/rules/AI制作工作流.md",
+      "sha256": "43c269b6470be1ca782a21f82e02facdc30e001b81071c29a2783c269e466202",
+      "bytes": 59767
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/leina-plush.jpg",
+      "sha256": "af7cb3cb93526818d378e9d3ae2c5807843166b1405d9b5731480421635f063c",
+      "bytes": 599874
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/luohua-plush.jpg",
+      "sha256": "f2d8a75a5a50952f86b6600bd988b4e72b7deecef5d6809cf91307202cb48e33",
+      "bytes": 522635
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/kai-plush.jpg",
+      "sha256": "0a4b7f34f2e3b6aeb073036d63225dbfd2f6bef12fe1f572e09bc248e2eb006d",
+      "bytes": 551553
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/xinai-plush.jpg",
+      "sha256": "644905428a6f003ced253e25c3f583ed29743ff3259b8cb4a2fb1da4ba2382b6",
+      "bytes": 580385
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/feiyun-plush.jpg",
+      "sha256": "ea2062404422b2d3b0189f3022d92d670c01b1eb9e0b9cfc1e86397a0ea064eb",
+      "bytes": 567180
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/ailu-plush.jpg",
+      "sha256": "3014bf0a42691ff1b8a0f4e3e93d9dff65ae02bf7dd341ba2c2a4cb03314ca57",
+      "bytes": 495530
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/liliya-plush.jpg",
+      "sha256": "b42a845daba2935c7bba5b693e487bdf0d0d17c1f5b1ab5d8462b7ccb2da1017",
+      "bytes": 547268
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/xueli-plush.jpg",
+      "sha256": "6991498288491576973e93a3356a62b1629252fded34f74670f0274d19972f12",
+      "bytes": 561441
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/dafeiyu-2d.jpg",
+      "sha256": "83eeab9842921eafa9989776eedcdcc2cfe1d2c1d22382df271cbf8680a8fbb6",
+      "bytes": 443777
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/dafeiyu-basin-2d.jpg",
+      "sha256": "d5fae61c93a8a231ea78c36a0111ea02117e06773ce403dee212930917c565c6",
+      "bytes": 445803
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/niulai.jpg",
+      "sha256": "2bae0477ad2876d33c8cc49d4ae8e1140f617424446f54fcfe359cefba96f6e0",
+      "bytes": 129580
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/naiwa.jpg",
+      "sha256": "49892b4beb3fe9a62569ed75f44dcfb1b95db71cf861bf631bb3689d44d71560",
+      "bytes": 325316
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/meituan-kangaroo.jpg",
+      "sha256": "617781d9879545bc09fe91c3e6b99773e6ec3799ba6c1caa6a3d7a4ec5595619",
+      "bytes": 401513
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/dino-phoebe-plush.jpg",
+      "sha256": "853d2947b1ce1bb27b0767d12567bd752a9d9cc1b2c4f0e86410024890cb0a78",
+      "bytes": 475129
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/spider-phoebe-plush.jpg",
+      "sha256": "f6b7e4c9539f3480fcdd99a42f044b547bce41c6ce2def4f32efa8f0f11571a0",
+      "bytes": 540783
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/ostrich-phoebe-plush.jpg",
+      "sha256": "0a05bbb7dbd31b6f0a4d275f781751c251e3fa808bda19a488669757f2f1f677",
+      "bytes": 495546
+    },
+    {
+      "path": "resources/materials/fanying-qiyi/roles/horse-phoebe-plush.jpg",
+      "sha256": "0d61b20e26a84e88ca7ca6cc856c4be976db89ae0fa534e7b494eb3d4c988a92",
+      "bytes": 508256
     }
   ]
 }

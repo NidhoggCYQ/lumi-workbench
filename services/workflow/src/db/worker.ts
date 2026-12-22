@@ -9,6 +9,7 @@ import { aiCommands } from './ai.js';
 import { productionCommands } from './production.js';
 import { analyticsCommands } from './analytics.js';
 import { customizationCommands } from './customization.js';
+import { episodeCommands } from './episodes.js';
 import { randomUUID } from 'node:crypto';
 import { Review, Quote } from '../../../../packages/contracts/src/command.js';
 import { reviewHash, quoteHash, approvalHash, verifyProof, hash } from '../../../../packages/domain/src/hash.js';
@@ -42,6 +43,7 @@ const aiExecute = aiCommands(db);
 const videoExecute = productionCommands(db, workspaceExecute);
 const analyticsExecute = analyticsCommands(db, workspaceExecute);
 const customExecute = customizationCommands(db);
+const episodeExecute = episodeCommands(db, workspaceExecute);
 const plans = productionPlans(db);
 function row(sql: string, ...params: unknown[]): Row | undefined {
   return db.prepare(sql).get(...params) as Row | undefined;
@@ -114,6 +116,7 @@ const results = simulationResults(
 function execute(method: string, p: Row): unknown {
   if (method.startsWith('analytics.')) return analyticsExecute(method, p as Parameters<typeof analyticsExecute>[1]);
   if (method.startsWith('custom.')) return customExecute(method, p);
+  if (method.startsWith('episodes.')) return episodeExecute(method, p);
   if (method === 'workspace.saveProductionPlan') return plans.save(p);
   if (method === 'workspace.getProductionPlan') {
     return plans.read({ projectId: String(p.projectId), id: String(p.id) }, String(p.planId));

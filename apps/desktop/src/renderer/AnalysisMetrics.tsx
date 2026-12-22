@@ -25,8 +25,9 @@ const metricText = (metric: Metric, value: number | null) => {
   );
 };
 const commonFields = [
-  { id: 'publisher', label: '发布用户' },
+  { id: 'category', label: '剧情种类' },
   { id: 'account', label: '账号名称' },
+  { id: 'publisher', label: '发布用户' },
   { id: 'postedDate', label: '发布日期' },
 ];
 function trend(rows: MetricRow[], groupBy: string, metric: Metric) {

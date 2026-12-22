@@ -36,7 +36,7 @@
       "properties": {
         "roleId": {
           "type": "string",
-          "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views"]
+          "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views", "niulai", "naiwa", "meituan-kangaroo"]
         }
       },
       "additionalProperties": false
@@ -433,7 +433,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views"]
+                      "enum": ["guga", "muscle-dog", "kai", "kai-views", "leina", "leina-views", "luohua", "luohua-views", "niulai", "naiwa", "meituan-kangaroo"]
                     },
                     { "type": "string", "pattern": "^custom-[a-f0-9]{64}$" }
                   ]

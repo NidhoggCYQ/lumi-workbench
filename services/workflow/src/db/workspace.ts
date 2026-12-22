@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { FANYING_PROJECT_ID, GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
+import { FANYING_PROJECT_ID, FANYING_QIYI_PROJECT_ID, GUGA_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 import { WorkspaceId } from '../../../../packages/contracts/src/workspace.js';
 
 type Params = Record<string, unknown>;
@@ -72,6 +72,7 @@ export function workspaceCommands(db: Database.Database) {
             ensureProject.run(DEFAULT_PROJECT, '咕嘎噜咪', now, now);
             db.prepare("UPDATE workspace_projects SET name='咕嘎噜咪' WHERE id=? AND name='我的创作项目'").run(DEFAULT_PROJECT);
             ensureProject.run(FANYING_PROJECT_ID, '凡应', now, now);
+            ensureProject.run(FANYING_QIYI_PROJECT_ID, '凡应-奇异', now, now);
             if (!db.prepare("SELECT value FROM meta WHERE key='workspaceImportV1'").get()) {
               // Only the caller's own previous M0 development profile is accepted here.
               const legacy = Array.isArray(p.legacy) ? p.legacy : [];

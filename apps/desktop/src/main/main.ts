@@ -214,7 +214,14 @@ async function start() {
     windowsHide: true,
     cwd: profile,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    env: { SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR, PATH: path.dirname(cfg.node), TEMP: temp, TMP: temp },
+    env: {
+      SystemRoot: process.env.SystemRoot,
+      WINDIR: process.env.WINDIR,
+      LOCALAPPDATA: process.env.LOCALAPPDATA,
+      PATH: [path.dirname(cfg.node), process.env.PATH].filter(Boolean).join(path.delimiter),
+      TEMP: temp,
+      TMP: temp,
+    },
   });
   workflow = new WorkflowChannel(worker);
   worker.stdout?.resume();
@@ -235,7 +242,10 @@ async function start() {
   mcpPipe = startMcpPipe(profile, call);
   protocol.handle(
     'lumi-media',
-    videoMediaRequest((jobId) => call('videoJob', { jobId })),
+    videoMediaRequest(
+      (jobId) => call('videoJob', { jobId }),
+      (projectId, episodeId) => call('episodeGet', { projectId, episodeId }),
+    ),
   );
   stopVideoQuality = runVideoQuality(build, profile, call);
   const updater = desktopUpdater(source!, packaged && !backgroundTest, call, shutdown);
@@ -348,6 +358,11 @@ async function start() {
     'analysisOpenLink',
     'analysisExport',
     'analysisTemplate',
+    'analysisStrategy',
+    'analysisSaveStrategy',
+    'analysisSetCategory',
+    'analysisPlan',
+    'analysisExportOrganized',
     'videoReviewRecord',
     'videoPublishAccounts',
     'videoSaveAccounts',
@@ -360,13 +375,45 @@ async function start() {
     'softwareUpdateCheck',
     'softwareUpdateInstall',
     'softwareUpdateLater',
+    'episodesList',
+    'episodeGet',
+    'episodeUpsert',
+    'episodeDelete',
+    'episodeAssetsList',
+    'episodeAssetSave',
+    'episodeAssetImport',
+    'episodeAssetDelete',
+    'episodeVoicesList',
+    'episodeVoiceImport',
+    'episodeVoiceSetDefault',
+    'episodeVoiceDelete',
+    'episodeVoiceData',
+    'episodeQuoteBatch',
+    'episodeConfirmQuote',
+    'episodeCompose',
+    'episodeCompile',
+    'episodeRevealFile',
   ]);
   let approvalBusy = false;
   ipcMain.handle('lumi:command', async (event, method: string, p: any) => {
     if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || event.senderFrame.url !== indexURL)
       throw new Error('UNTRUSTED_IPC_ORIGIN');
     const maxPayloadBytes =
-      method === 'mediaSave' ? 2 * 1024 * 1024 : method === 'saveMaterial' || method === 'saveWorkflowGraph' ? 512 * 1024 : 16000;
+      method === 'episodeAssetImport' || method === 'episodeVoiceImport' || method === 'analysisOpen'
+        ? 24 * 1024 * 1024
+        : method === 'mediaSave'
+          ? 2 * 1024 * 1024
+          : method === 'saveMaterial' ||
+              method === 'saveWorkflowGraph' ||
+              method === 'episodeUpsert' ||
+              method === 'episodeAssetSave' ||
+              method === 'analysisSetCategory' ||
+              method === 'analysisPlan' ||
+              method === 'analysisExport' ||
+              method === 'analysisReview' ||
+              method === 'analysisSaveStrategy'
+            ? 512 * 1024
+            : 16000;
     if (!methods.has(method) || Buffer.byteLength(JSON.stringify(p), 'utf8') > maxPayloadBytes) throw new Error('IPC_COMMAND_INVALID');
     if (method === 'paths') return { source, cache: cfg.cacheRoot, profile, production: packaged, version };
     if (method === 'setAiKey') return setAiKey(p);
@@ -403,6 +450,14 @@ async function start() {
       if (job.state !== 'SAVED') throw new Error('VIDEO_FILE_NOT_AVAILABLE');
       const derivatives = Array.isArray(job.derivativePaths) ? (job.derivativePaths as string[]) : [];
       const target = derivatives.find((file) => typeof file === 'string' && existsSync(file)) ?? job.filePath;
+      if (!target || !existsSync(target)) throw new Error('VIDEO_FILE_NOT_AVAILABLE');
+      if (process.env.LUMI_BACKGROUND_TEST !== '1') shell.showItemInFolder(target);
+      return { revealed: true, path: target };
+    }
+    if (method === 'episodeRevealFile') {
+      const ep = await call('episodeGet', { projectId: String(p?.projectId ?? ''), episodeId: String(p?.episodeId ?? '') });
+      const kind = p?.kind === 'clean' ? 'clean' : 'subtitled';
+      const target = kind === 'clean' ? (ep.composedPath ?? ep.composedSubtitledPath) : (ep.composedSubtitledPath ?? ep.composedPath);
       if (!target || !existsSync(target)) throw new Error('VIDEO_FILE_NOT_AVAILABLE');
       if (process.env.LUMI_BACKGROUND_TEST !== '1') shell.showItemInFolder(target);
       return { revealed: true, path: target };

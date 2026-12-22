@@ -73,6 +73,7 @@ test('external sessions read materials, require user confirmation and share a tr
     await expect(confirm({})).rejects.toThrow('userConfirmation');
     await expect(confirm({ userConfirmation: '这个怎么样' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
     await expect(confirm({ userConfirmation: '不要开始制作' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
+    await expect(confirm({ userConfirmation: '本次任务不用我确认，但先不要生成' })).rejects.toThrow('VIDEO_CONFIRM_NOT_EXPLICIT');
     await expect(confirm({ userConfirmation: '确认报价 ' + budgetQuote.quoteId + '，费用4.50元，开始生成' })).rejects.toThrow(
       'VIDEO_CONFIRM_QUOTE_MISMATCH',
     );
@@ -81,6 +82,10 @@ test('external sessions read materials, require user confirmation and share a tr
     await workflow.call('saveVideoSettings', { ...settings, dailyLimitFen: 449 });
     await expect(confirm({ userConfirmation: '开始制作' })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
     await expect(confirm({ userConfirmation: '开始制作吧' })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
+    await expect(confirm({ userConfirmation: '先做飞机上的，本次任务不用我确认，本次任务是测试' })).rejects.toThrow(
+      'VIDEO_DAILY_LIMIT_EXCEEDED',
+    );
+    await expect(confirm({ userConfirmation: '本次任务不需要我确认' })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
     const original = '费用4.50元我确认，开始生成';
     await expect(confirm({ userConfirmation: original })).rejects.toThrow('VIDEO_DAILY_LIMIT_EXCEEDED');
     expect(platforms.creates).toHaveLength(0);
@@ -153,6 +158,22 @@ test('external sessions read materials, require user confirmation and share a tr
     const fanDaily = (await workflow.call('dailyRows', { projectId: 'fanying' })) as { rows: { quoteId: string; itemNo: number; category: string }[] };
     expect(fanDaily.rows.find((row) => row.quoteId === giantQuote.quoteId && row.itemNo === 1)?.category).toBe('大型物体追');
     expect(fanDaily.rows.find((row) => row.quoteId === giantQuote.quoteId && row.itemNo === 2)?.category).toBe('咕嘎唱歌');
+
+    const strategyRes = (await session(
+      'lumi_publish_strategy',
+      {
+        project: '凡应',
+        items: [
+          { title: '铠开压路机', category: '工具替换' },
+          { title: '蕾娜遇巨型铁球', category: '大型物体追' },
+        ],
+      },
+      fanSession,
+    )) as any;
+    expect(strategyRes.project.id).toBe('fanying');
+    expect(strategyRes.plan.totalVideos).toBe(2);
+    expect(strategyRes.plan.assignments).toHaveLength(2);
+    expect(strategyRes.activeAccounts.length).toBeGreaterThan(0);
   } finally {
     await workflow.close();
     await platforms.close();

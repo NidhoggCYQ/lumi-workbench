@@ -20,8 +20,8 @@ const MAX_COLS = 100;
 const MAX_EXPANDED = 64 * 1024 * 1024;
 const ratioFields = ['completion2', 'completion5', 'completion', 'share'] as const;
 const headerLabels: Record<SourceField, string[]> = {
-  title: ['视频标题', '作品标题', '标题', '作品名称'],
-  views: ['播放量', '累计播放量', '播放次数', '播放数'],
+  title: ['视频标题', '作品标题', '标题', '作品名称', '视频名称', '作品描述', '标题文案'],
+  views: ['播放量', '累计播放量', '播放次数', '播放数', '总播放量', '播放'],
   completion2: ['2秒完播率', '2s完播率', '2秒播放率'],
   completion5: ['5秒完播率', '5s完播率', '5秒播放率'],
   completion: ['总完播率', '完播率'],
@@ -29,8 +29,9 @@ const headerLabels: Record<SourceField, string[]> = {
   watchSeconds: ['平均播放时长', '平均观看时长'],
   videoSeconds: ['视频时长', '作品时长'],
   postedDate: ['发布时间', '发布日期'],
-  account: ['账号名称', '账号名', '账号'],
+  account: ['账号名称', '账号名', '账号', '发布账号', '抖音号名称', '抖音昵称', '账号昵称'],
   publisher: ['发布用户姓名', '发布用户', '发布人'],
+  category: ['剧情种类', '视频种类', '剧情类型', '剧情类别', '剧情', '视频类型', '视频分类', '种类', '分类', '类型', '题材'],
   identity: ['作品id', '视频id', '作品链接', '视频链接'],
   observedPerSecond: ['逐秒留存环比逗号分隔', '逐秒留存环比'],
   benchmarkPerSecond: ['对标环比逗号分隔', '对标环比'],
@@ -38,6 +39,40 @@ const headerLabels: Record<SourceField, string[]> = {
   accountRatio: ['账号留存率', '逐秒留存率', '留存率'],
   benchmarkRatio: ['同类作品留存率', '对标留存率', '参考留存率'],
 };
+
+function decodeCsvText(data: Buffer): string {
+  if (data.length >= 3 && data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) {
+    return data.subarray(3).toString('utf8');
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data);
+  } catch {
+    try {
+      return new TextDecoder('gb18030').decode(data);
+    } catch {
+      return data.toString('utf8');
+    }
+  }
+}
+
+export function openCsvWorkbook(data: Buffer) {
+  if (data.length === 0 || data.length > MAX_FILE) throw new Error('ANALYSIS_XLSX_LIMIT');
+  const csv = decodeCsvText(data);
+  try {
+    const wb = XLSX.read(csv, { type: 'string', raw: false });
+    const first = wb.SheetNames[0];
+    if (!first) throw new Error('ANALYSIS_XLSX_INVALID');
+    const ref = wb.Sheets[first]?.['!ref'];
+    if (ref) {
+      const bounds = XLSX.utils.decode_range(ref);
+      if (bounds.e.r >= MAX_ROWS || bounds.e.c >= MAX_COLS) throw new Error('ANALYSIS_XLSX_LIMIT');
+    }
+    return wb;
+  } catch (error) {
+    if (error instanceof Error && error.message === 'ANALYSIS_XLSX_LIMIT') throw error;
+    throw new Error('ANALYSIS_XLSX_INVALID');
+  }
+}
 
 // Limit expanded size before SheetJS opens the workbook. Treat a damaged or ZIP64
 // directory as an unsupported Excel file and never parse an arbitrary archive.
@@ -286,12 +321,14 @@ export function previewWorkbook(wb: XLSX.WorkBook, kind: SourceKind, options: z.
     if (text(get(row, 'views')) && views === null) invalid++;
     if (text(get(row, 'watchSeconds')) && watchSeconds === null) invalid++;
     if (text(get(row, 'videoSeconds')) && videoSeconds === null) invalid++;
+    const categoryText = text(get(row, 'category'));
     metrics.push({
       sourceRow: row + 1,
       title,
       postedDate,
       account: text(get(row, 'account')),
       publisher: text(get(row, 'publisher')),
+      ...(categoryText ? { category: categoryText } : {}),
       identity: text(get(row, 'identity')),
       values: {
         views,

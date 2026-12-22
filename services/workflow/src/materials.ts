@@ -1,7 +1,13 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { FANYING_PROJECT_ID, GUGA_PROJECT_ID, projectRoles, projectStories } from '../../../packages/contracts/src/project-library.js';
+import {
+  FANYING_PROJECT_ID,
+  FANYING_QIYI_PROJECT_ID,
+  GUGA_PROJECT_ID,
+  projectRoles,
+  projectStories,
+} from '../../../packages/contracts/src/project-library.js';
 
 type Entry = {
   id: string;
@@ -52,8 +58,9 @@ export function materialLibrary(sourceRoot: string) {
 
   function catalog(projectId = GUGA_PROJECT_ID): Entry[] {
     const fan = projectId === FANYING_PROJECT_ID;
+    const qiyi = projectId === FANYING_QIYI_PROJECT_ID;
     const guga = projectId === GUGA_PROJECT_ID;
-    const base = fan ? 'fanying/' : '';
+    const base = qiyi ? 'fanying-qiyi/' : fan ? 'fanying/' : '';
     return [
       ...projectStories(projectId).map((story): Entry => ({ ...story, kind: 'story', file: base + 'stories/' + story.id + '.md' })),
       ...projectRoles(projectId).map(
@@ -69,11 +76,11 @@ export function materialLibrary(sourceRoot: string) {
       ),
       ...rules.flatMap((rule): Entry[] => {
         if (rule.id !== 'rule-production') {
-          return [{ ...rule, kind: 'rules', file: fan && fanRules.has(rule.id) ? base + path.posix.basename(rule.file) : rule.file }];
+          return [{ ...rule, kind: 'rules', file: (fan || qiyi) && fanRules.has(rule.id) ? base + path.posix.basename(rule.file) : rule.file }];
         }
         const production: Entry = guga
           ? { ...rule, kind: 'rules', file: 'guga/制作要求.md', summary: '咕嘎噜咪旧版制作要求原文。', usageNote: legacyUsage }
-          : { ...rule, kind: 'rules', file: fan ? 'fanying/制作要求.md' : rule.file };
+          : { ...rule, kind: 'rules', file: qiyi ? 'fanying-qiyi/制作要求.md' : fan ? 'fanying/制作要求.md' : rule.file };
         if (guga)
           return [
             { ...promptRule, file: 'guga/视频提示词编写规范.md', summary: '咕嘎噜咪旧版提示词编写规范原文。', usageNote: legacyUsage },
@@ -82,6 +89,11 @@ export function materialLibrary(sourceRoot: string) {
         if (fan)
           return [
             { ...promptRule, file: 'fanying/视频提示词编写规范.md', summary: '凡应角色引用、连续动作写法与提示词自查。' },
+            production,
+          ];
+        if (qiyi)
+          return [
+            { ...promptRule, file: 'fanying-qiyi/视频提示词编写规范.md', summary: '凡应-奇异现实实景、20 秒以内与 HappyWan 多音频（Audio 1~3）提示词规范。' },
             production,
           ];
         return [production];

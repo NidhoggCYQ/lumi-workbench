@@ -37,6 +37,7 @@ import { completeChat, listModels, type RoutedRequest } from './ai/openai-compat
 import { AiProviderId, AiProviderRef, AiSettings, SaveAiSettingsInput, type AiKeyStatus } from '../../../packages/contracts/src/ai.js';
 import { AI_PRESETS } from '../../../packages/providers/src/ai-presets.js';
 import { productionService, QuoteArgs, type ProductionService } from './production/service.js';
+import { episodeService, type EpisodeService } from './production/episodes.js';
 import { videoQuality } from './production/qc.js';
 import { videoReview } from './production/review.js';
 import { DailyDeleteDrafts, DailyEdit, DailyScope } from '../../../packages/contracts/src/daily.js';
@@ -113,6 +114,7 @@ let aiKeys = new Map<AiProviderId, string>();
 // Video platform keys (Volcengine Ark for Seedance, Alibaba Model Studio for Wan), same handling.
 let videoKeys = new Map<'seedance' | 'wan', string>();
 let production: ProductionService;
+let episodes: EpisodeService;
 let quality: ReturnType<typeof videoQuality>;
 let reviewing: ReturnType<typeof videoReview>;
 let analysis: ReturnType<typeof analyticsService>;
@@ -290,7 +292,14 @@ async function execute(method: string, input: any) {
       // Submits approved jobs, follows accepted tasks and saves finished videos. Restart-safe:
       // UNKNOWN jobs are never resent; accepted jobs are only queried.
       dispatcherTimer = setInterval(() => void production.tick().catch(() => undefined), 3000);
-      external = externalTools({ ledger, library, production: () => production });
+      episodes = episodeService({
+        ledger,
+        source: config.source,
+        home: config.home,
+        desktopDir: typeof input.desktopDir === 'string' ? input.desktopDir : null,
+        production,
+      });
+      external = externalTools({ ledger, library, production: () => production, analysis: () => analysis, episodes: () => episodes });
       tools = readBridge(
         ledger,
         library,
@@ -418,6 +427,40 @@ async function execute(method: string, input: any) {
       await ledger.call('workspace.project', { projectId });
       return ledger.call('video.canvasResults', { projectId });
     }
+    case 'episodesList':
+      return episodes.listEpisodes(WorkspaceId.parse(input?.projectId));
+    case 'episodeGet':
+      return episodes.getEpisode(WorkspaceId.parse(input?.projectId), String(input?.episodeId ?? ''));
+    case 'episodeUpsert':
+      return episodes.upsertEpisode(input);
+    case 'episodeDelete':
+      return episodes.deleteEpisode(WorkspaceId.parse(input?.projectId), String(input?.episodeId ?? ''));
+    case 'episodeAssetsList':
+      return episodes.listAssets(WorkspaceId.parse(input?.projectId));
+    case 'episodeAssetSave':
+      return episodes.saveAssetMeta(input);
+    case 'episodeAssetImport':
+      return episodes.importAssetImage(input);
+    case 'episodeAssetDelete':
+      return episodes.deleteCustomAsset(WorkspaceId.parse(input?.projectId), String(input?.assetId ?? ''));
+    case 'episodeVoicesList':
+      return episodes.listVoices(WorkspaceId.parse(input?.projectId));
+    case 'episodeVoiceImport':
+      return episodes.importVoice(input);
+    case 'episodeVoiceSetDefault':
+      return episodes.setDefaultVoice(WorkspaceId.parse(input?.projectId), input?.voiceId ? String(input.voiceId) : null);
+    case 'episodeVoiceDelete':
+      return episodes.deleteVoice(WorkspaceId.parse(input?.projectId), String(input?.voiceId ?? ''));
+    case 'episodeVoiceData':
+      return episodes.readVoiceDataUrl(WorkspaceId.parse(input?.projectId), String(input?.voiceId ?? ''));
+    case 'episodeQuoteBatch':
+      return episodes.quoteEpisodes(input);
+    case 'episodeConfirmQuote':
+      return episodes.confirmEpisodeQuote(input);
+    case 'episodeCompose':
+      return episodes.composeEpisode(input);
+    case 'episodeCompile':
+      return episodes.compileEpisodes(input);
     case 'mcpTools':
       return EXTERNAL_TOOLS;
     case 'mcpCall':
@@ -461,6 +504,11 @@ async function execute(method: string, input: any) {
     case 'analysisOpenLink':
     case 'analysisExport':
     case 'analysisTemplate':
+    case 'analysisStrategy':
+    case 'analysisSaveStrategy':
+    case 'analysisSetCategory':
+    case 'analysisPlan':
+    case 'analysisExportOrganized':
       return analysis(method, input);
     case 'videoReviewRecord':
       return reviewing.record(input);

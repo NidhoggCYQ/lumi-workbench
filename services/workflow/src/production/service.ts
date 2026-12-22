@@ -45,6 +45,7 @@ import {
   wanBaseUrl,
   VideoSubmitRejected,
   type ChannelEndpoint,
+  type ReferenceAudio,
   type ReferenceImage,
   type VideoAdapter,
 } from '../../../../packages/providers/src/video/adapters.js';
@@ -86,9 +87,10 @@ export const VideoSettings = z.strictObject({
 });
 export type VideoSettings = z.infer<typeof VideoSettings>;
 
-import { FANYING_PROJECT_ID, roleAssets } from '../../../../packages/contracts/src/project-library.js';
+import { FANYING_PROJECT_ID, FANYING_QIYI_PROJECT_ID, roleAssets } from '../../../../packages/contracts/src/project-library.js';
 import { materialLibrary } from '../materials.js';
 import { customReferences, CUSTOM_REFERENCE_ID } from './custom-references.js';
+import { customAudios, CUSTOM_AUDIO_ID } from './custom-audios.js';
 
 type FrozenReference = { id: string; sha256: string };
 
@@ -118,7 +120,8 @@ export const QuoteArgs = z.strictObject({
         prompt: z.string().min(1).max(12000),
         durationSeconds: z.number().int().min(1).max(60),
         aspectRatio: z.enum(['9:16', '16:9', '1:1']),
-        roles: z.array(z.union([z.enum(roleAssets.map((role) => role.id)), z.string().regex(CUSTOM_REFERENCE_ID)])).max(8),
+        roles: z.array(z.union([z.enum(roleAssets.map((role) => role.id)), z.string().regex(CUSTOM_REFERENCE_ID)])).max(16),
+        audios: z.array(z.string().regex(CUSTOM_AUDIO_ID)).max(5).optional(),
       }),
     )
     .min(1)
@@ -139,8 +142,8 @@ const AttachTaskArgs = z.strictObject({
 });
 const MarkNotCreatedArgs = z.strictObject({ jobId: z.uuid(), note: z.string().trim().min(1).max(500) });
 
-const POSITIVE = /确认|可以|开始(整批)?(生成|制作|做|跑|干)|直接(去)?(生成|制作|做|开始)|生成吧|制作吧|做吧|同意|批准|没问题|就这样|开始吧|准了|放行|\bok\b|好的/i;
-const NEGATIVE = /不要|先不|别生成|暂不|暂停|不用(?!等|让|核对|再问|问我|确认)|取消|等等|等一下|不确认|再改|先改|不行/;
+const POSITIVE = /确认|可以|开始(整批)?(生成|制作|做|跑|干)|直接(去)?(生成|制作|做|开始)|生成吧|制作吧|做吧|同意|批准|没问题|就这样|开始吧|准了|放行|\bok\b|好的|免确认|(?:不用|不需要|无需|不必)(?:再|再次|二次|等|找)?我?确认/i;
+const NEGATIVE = /不要|先不|别生成|暂不|暂停|不用(?!等|让|核对|再问|问我|(?:再|再次|二次|等|找)?我?确认)|取消|等等|等一下|不确认|再改|先改|不行/;
 
 type Scope = { projectId: string; id: string; assistantId: string; sessionId: string; canvasNodeId?: string };
 type ChatSnapshot = { messages: { id: string; role: string; text: string }[] };
@@ -231,6 +234,7 @@ export function productionService(deps: ProductionDeps) {
   }
   const library = materialLibrary(deps.source);
   const custom = customReferences(deps.home, deps.referenceInbox ?? path.join(deps.home, '自定义参考图'));
+  const audioStore = customAudios(deps.home);
   const reference = (id: string, projectId: string) =>
     CUSTOM_REFERENCE_ID.test(id) ? custom.get(projectId, id) : library.reference(id, projectId);
   function referenceImages(projectId: string, roles: (string | FrozenReference)[]): ReferenceImage[] {
@@ -240,10 +244,22 @@ export function productionService(deps: ProductionDeps) {
       return { mime: ref.mime, base64: ref.bytes.toString('base64') };
     });
   }
+  function referenceAudios(projectId: string, audios: (string | FrozenReference)[]): ReferenceAudio[] {
+    return audios.map((audio) => {
+      const ref = audioStore.get(projectId, typeof audio === 'string' ? audio : audio.id);
+      if (typeof audio !== 'string' && audio.sha256 !== ref.sha256) throw new Error('AUDIO_REFERENCE_CHANGED');
+      return { mime: ref.mime, base64: ref.bytes.toString('base64') };
+    });
+  }
   function videoRoot(s: VideoSettings, projectId: string): string {
     const fan = projectId === FANYING_PROJECT_ID;
-    if (s.videoRoot) return fan ? path.join(s.videoRoot, '凡应') : s.videoRoot;
+    const qiyi = projectId === FANYING_QIYI_PROJECT_ID;
+    if (s.videoRoot) {
+      if (qiyi) return path.join(s.videoRoot, '凡应-奇异');
+      return fan ? path.join(s.videoRoot, '凡应') : s.videoRoot;
+    }
     if (!deps.desktopDir) throw new Error('VIDEO_ROOT_NOT_CONFIGURED');
+    if (qiyi) return path.join(deps.desktopDir, '凡应-奇异-视频');
     return path.join(deps.desktopDir, fan ? '凡应-视频' : '噜咪-视频');
   }
 
@@ -393,6 +409,7 @@ export function productionService(deps: ProductionDeps) {
         durationSeconds: item.durationSeconds,
         ratio: item.aspectRatio,
         refs: [...new Set(item.roles)].map((id) => ({ id, sha256: reference(id, scope.projectId).sha256 })),
+        audios: [...new Set(item.audios ?? [])].map((id) => ({ id, sha256: audioStore.get(scope.projectId, id).sha256 })),
         amountFen: price.amountFen,
         basis: price.basis,
       };
@@ -583,10 +600,12 @@ export function productionService(deps: ProductionDeps) {
       throw error;
     }
     let references: ReferenceImage[];
+    let audios: ReferenceAudio[];
     try {
       references = referenceImages(job.projectId, JSON.parse(job.refsJson));
+      audios = referenceAudios(job.projectId, JSON.parse(job.audiosJson || '[]'));
     } catch {
-      await deps.ledger.call('video.markRejected', { jobId: job.id, code: 'VIDEO_REFERENCE_CHANGED', message: '参考图未通过核对' });
+      await deps.ledger.call('video.markRejected', { jobId: job.id, code: 'VIDEO_REFERENCE_CHANGED', message: '参考图或参考音频未通过核对' });
       return;
     }
     try {
@@ -597,6 +616,7 @@ export function productionService(deps: ProductionDeps) {
         ratio: job.ratio,
         durationSeconds: job.durationSeconds,
         referenceImages: references,
+        ...(audios.length ? { referenceAudios: audios } : {}),
       });
       await deps.ledger.call('video.markAccepted', { jobId: job.id, taskId, nextPollAt: now() + (s.pollIntervalMs ?? 15000) });
     } catch (error) {

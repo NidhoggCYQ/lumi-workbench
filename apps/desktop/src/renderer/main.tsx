@@ -36,6 +36,7 @@ import { ChatContextMenu, ChatDeleteDialog, type ChatTarget } from './ChatAction
 import { DailyPanel } from './DailyPanel.js';
 import { AnalysisPanel } from './AnalysisPanel.js';
 import { WorkflowPanel } from './WorkflowPanel.js';
+import { EpisodesPanel } from './EpisodesPanel.js';
 import type { WorkflowTargetPage } from '../../../../packages/contracts/src/workflow-graph.js';
 import './features.css';
 
@@ -149,7 +150,7 @@ function App() {
   const [projectId, setProjectId] = useState('');
   const [chat, setChat] = useState<WorkspaceChat | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
-  type Page = 'workspace' | 'workflow' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
+  type Page = 'workspace' | 'episodes' | 'workflow' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
   const [page, setPage] = useState<Page>('workspace');
   const [libraryTarget, setLibraryTarget] = useState<string | null>(null);
   const [materialsTick, setMaterialsTick] = useState(0);
@@ -772,7 +773,11 @@ function App() {
                   onClick={() =>
                     void perform(async () => {
                       await activateProject(p.id);
-                      setPage(page === 'workflow' || page === 'library' || page === 'daily' || page === 'analytics' ? page : 'workspace');
+                      setPage(
+                        page === 'episodes' || page === 'workflow' || page === 'library' || page === 'daily' || page === 'analytics'
+                          ? page
+                          : 'workspace',
+                      );
                     })
                   }
                 >
@@ -840,6 +845,15 @@ function App() {
           {search && !filteredProjects.length && <p className="sidebar-empty">没有匹配的项目或会话。</p>}
         </nav>
         <div className="sidebar-footer">
+          <button
+            className={'nav-item ' + (page === 'episodes' ? 'active' : '')}
+            aria-current={page === 'episodes' ? 'page' : undefined}
+            onClick={() => openPage('episodes')}
+            disabled={!projectId}
+          >
+            <Icon name="film" size={16} />
+            分集制作
+          </button>
           <button
             className={'nav-item ' + (page === 'workflow' ? 'active' : '')}
             aria-current={page === 'workflow' ? 'page' : undefined}
@@ -1013,6 +1027,22 @@ function App() {
               aiView={aiView}
               onAiView={setAiView}
               onBack={() => setPage('workspace')}
+            />
+          </section>
+        )}
+        {page === 'episodes' && (
+          <section className="workspace-content page-content episodes-content">
+            <EpisodesPanel
+              key={'episodes-' + projectId}
+              projectId={projectId}
+              projects={overview.projects}
+              onProject={(id) => {
+                if (id !== projectId)
+                  void perform(async () => {
+                    await activateProject(id);
+                    setPage('episodes');
+                  });
+              }}
             />
           </section>
         )}

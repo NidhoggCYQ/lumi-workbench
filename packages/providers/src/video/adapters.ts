@@ -10,6 +10,7 @@
 import type { AspectRatio, Resolution } from './catalog.js';
 
 export type ReferenceImage = { mime: 'image/png' | 'image/jpeg' | 'image/webp'; base64: string };
+export type ReferenceAudio = { mime: 'audio/mpeg' | 'audio/mp3' | 'audio/wav' | 'audio/mp4'; base64: string };
 
 export type VideoTaskRequest = {
   upstreamModel: string;
@@ -18,6 +19,7 @@ export type VideoTaskRequest = {
   ratio: AspectRatio;
   durationSeconds: number;
   referenceImages: ReferenceImage[];
+  referenceAudios?: ReferenceAudio[];
 };
 
 export type TaskState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired' | 'unknown';
@@ -66,6 +68,10 @@ function join(base: string, path: string) {
 
 function dataUri(image: ReferenceImage) {
   return `data:${image.mime};base64,${image.base64}`;
+}
+
+function audioDataUri(audio: ReferenceAudio) {
+  return `data:${audio.mime};base64,${audio.base64}`;
 }
 
 /** Volcengine Ark — Seedance. Default base: https://ark.cn-beijing.volces.com/api/v3 */
@@ -139,9 +145,13 @@ export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
   return {
     async create(endpoint, request) {
       const isHappyWan = request.upstreamModel.startsWith('happywan');
-      const mediaField = request.referenceImages.length
-        ? { media: request.referenceImages.map((image) => ({ type: 'reference_image', url: dataUri(image) })) }
-        : {};
+      const mediaItems: { type: 'reference_image' | 'reference_audio'; url: string }[] = [
+        ...request.referenceImages.map((image) => ({ type: 'reference_image' as const, url: dataUri(image) })),
+        ...(isHappyWan && request.referenceAudios?.length
+          ? request.referenceAudios.map((audio) => ({ type: 'reference_audio' as const, url: audioDataUri(audio) }))
+          : []),
+      ];
+      const mediaField = mediaItems.length ? { media: mediaItems } : {};
       const body: Record<string, unknown> = isHappyWan
         ? {
             model: request.upstreamModel,
@@ -150,7 +160,7 @@ export function wanAdapter(fetchImpl: FetchLike = fetch): VideoAdapter {
               ...mediaField,
             },
             parameters: {
-              reference_task_type: 'auto',
+              reference_task_type: request.referenceAudios?.length ? 'reference' : 'auto',
               resolution: WAN_RESOLUTION[request.resolution],
               ratio: request.ratio,
               duration: request.durationSeconds,
