@@ -12,7 +12,7 @@ function localFishingReference() {
   const stats = {};
   for (const [id, url] of Object.entries(data.frames ?? {})) {
     if (
-      /^F0[1-8]-[0-9.]+$/.test(id) &&
+      (/^F0[1-8]-[0-9.]+$/.test(id) || id === 'W06-1' || id === 'W06-16') &&
       typeof url === 'string' &&
       url.length < 250000 &&
       /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url)

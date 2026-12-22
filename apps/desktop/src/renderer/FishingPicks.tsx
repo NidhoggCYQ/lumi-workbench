@@ -114,8 +114,8 @@ export const references: Record<RemixId, Reference> = {
     short: '启动',
     type: '多人接力',
     length: '33 秒',
-    cover: 'F07-4',
-    copy: '上一个人闯的祸，正好砸到下一个人头上。',
+    cover: local?.frames['F07-0.17'] ? 'F07-0.17' : 'F07-4',
+    copy: '先看清四间浮屋，再看每一竿怎么影响隔壁。',
     beats: [
       [
         '0–4.7 秒',
@@ -197,6 +197,36 @@ export const references: Record<RemixId, Reference> = {
     ],
   },
 };
+
+// The launch profile compares the source staging with the fishing adaptation.
+export function LaunchReferences() {
+  const frames = local?.frames;
+  const stills = [
+    ['W06-1', '气球、长队和海上豪宅'],
+    ['W06-16', '奖励是一整间房'],
+    ['F07-0.17', '同一排浮屋，四种处境'],
+  ] as const;
+  const illustrated = stills.every(([key]) => frames?.[key]);
+  return (
+    <div className="fr-references">
+      <figure className="fr-launch-reference">
+        {illustrated && (
+          <div className="fr-launch-stills">
+            {stills.map(([key, alt]) => (
+              <img key={key} alt={alt} src={frames?.[key]} draggable={false} />
+            ))}
+          </div>
+        )}
+        <figcaption>
+          <strong>画风参考 · 《疯狂水世界》</strong>
+          <span>夸张道具和海上建筑把规则演给观众看。射破气球，奖品就是一间房。</span>
+          <strong>钓鱼改编 · 《钓鱼：巨物猎手启动》</strong>
+          <span>同一排浮屋从金色浴缸排到淹水的玻璃舱。第一眼就能发现最右边的人不对劲。</span>
+        </figcaption>
+      </figure>
+    </div>
+  );
+}
 
 export function Still({ id, frame, alt = '' }: { id: RemixId; frame?: string; alt?: string }) {
   const src = local?.frames[frame ?? references[id].cover];

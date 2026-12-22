@@ -92,6 +92,18 @@ try {
     await expect(p.locator('.fr-references figure')).toHaveCount(counts[i]);
     await expect(p.locator('.rx-document')).toContainText('专属提示词框架');
     await expect(p.locator('.rx-document')).toContainText('验收重点');
+    if (i === 0) {
+      const doc = p.locator('.rx-document');
+      await expect(doc).toContainText('画风参考 · 《疯狂水世界》');
+      await expect(doc).toContainText('谁把我家钓走了？');
+      await expect(doc).toContainText('第三竿超出预期');
+      await expect(doc).not.toContainText('最后一棒下水');
+      if (process.env.LUMI_CHECK_LAUNCH_REFS === '1') {
+        const images = doc.locator('.fr-launch-stills img');
+        await expect(images).toHaveCount(3);
+        await expect.poll(() => images.evaluateAll(nodes => nodes.every(img => img.naturalHeight > img.naturalWidth && img.naturalWidth > 0))).toBe(true);
+      }
+    }
     if(i===1) await expect(p.locator('.rx-document')).toContainText('主轨');
     await expect(p.locator('dialog:visible')).toHaveCount(0);
     await image('结构-'+(i+1));

@@ -3,7 +3,7 @@ import type { EpisodeView } from '../../../../packages/contracts/src/episodes.js
 import { fishingProfiles } from '../../../../packages/contracts/src/fishing-remix.js';
 import { fishingStories } from '../../../../packages/contracts/src/project-library.js';
 import { fishingStatus } from './FishingFields.js';
-import { Still, references } from './FishingPicks.js';
+import { Still, references, LaunchReferences } from './FishingPicks.js';
 import { Icon, dateTime } from './ui.js';
 
 function minutes(seconds: number) {
@@ -131,6 +131,7 @@ export function FishingBriefs({ open }: { open: (id: string) => void }) {
 export function BriefReferences({ id }: { id: string }) {
   const profile = fishingProfiles.find(f => f.id === id);
   if (!profile) return null;
+  if (id === 'fish-launch') return <LaunchReferences />;
   return <div className="fr-references">{profile.references.map(ref =>
     <figure key={ref}><Still id={ref}/><figcaption>{references[ref].title}</figcaption></figure>
   )}</div>;

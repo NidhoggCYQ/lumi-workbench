@@ -2003,6 +2003,25 @@
 .fr-references figure {margin: 0; width: min(30%,210px);}
 .fr-references .rx-still {width: 100%; aspect-ratio: 16/8; height: auto; display: block; object-fit: cover; border-radius: 9px;}
 .fr-references figcaption {font-size: 13px; margin-top: 5px; color: var(--dim);}
+.fr-references .fr-launch-reference {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 22px;
+}
+.fr-launch-stills {
+  flex: 1.5 1 340px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  max-width: 462px;
+}
+.fr-launch-stills img {display: block; width: 100%; height: auto; border-radius: 8px;}
+.fr-launch-reference figcaption {flex: 1 1 245px; display: grid; gap: 4px; margin: 0; line-height: 1.7;}
+.fr-launch-reference figcaption strong {color: var(--ink); font-size: 15px;}
+.fr-launch-reference figcaption span {color: var(--sub); font-size: 14px;}
+.fr-launch-reference figcaption strong + span + strong {margin-top: 10px;}
 .angler-studio .rx-document .document-body h3 {font-size: 18px; margin: 21px 0 10px; color: var(--ink);}
 .angler-studio .rx-document .document-body p {font-size: 15px; line-height: 1.85; color: var(--sub);}
 .angler-studio .rx-document .document-body h3:first-of-type + p {color: var(--accent); font-weight: 600; font-size: 16px;}

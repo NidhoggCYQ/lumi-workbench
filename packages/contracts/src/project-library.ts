@@ -6,7 +6,7 @@ export const FISHING_PROJECT_ID = 'fishing-hunter';
 export const fishingStoryIds = ['fish-launch', 'fish-miracle', 'fish-weigh', 'fish-plug', 'fish-hard', 'fish-test', 'fish-school', 'fish-deal', 'fish-relay', 'fish-turn', 'fish-family', 'fish-lab'] as const;
 export type FishingStoryId = (typeof fishingStoryIds)[number];
 export const fishingStories = [
-  { id: 'fish-launch', title: 'AI 整活 · 多人接力', project: FISHING_PROJECT_ID, summary: '夸口立规矩 → 意外传给下一人 → 两次升级 → 最后一棒下水 → 巨物揭晓' },
+  { id: 'fish-launch', title: 'AI 整活 · 多人接力', project: FISHING_PROJECT_ID, summary: '海上奇观全景 → 第一竿立规则 → 第二竿让人猜 → 第三竿超出预期 → 拉回全景看后果' },
   { id: 'fish-miracle', title: '歌曲改编 · 钓鱼 MV', project: FISHING_PROJECT_ID, summary: '选歌定段 → 按原曲改词 → 每句对应画面 → 副歌翻转 → 尾音落梗' },
   { id: 'fish-weigh', title: '荒诞脑洞 · 写实反转', project: FISHING_PROJECT_ID, summary: '随口一句话 → 正常抛竿 → 异常线索 → 荒唐兑现 → 短促回击' },
   { id: 'fish-plug', title: '钓起湖底塞子', project: FISHING_PROJECT_ID, summary: '把日常小事放大到整片湖，再用小东西收尾。' },
