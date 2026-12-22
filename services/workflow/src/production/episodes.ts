@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Ledger } from '../db/client.js';
 import {
@@ -13,6 +13,7 @@ import {
   type EpisodeVoiceView,
 } from '../../../../packages/contracts/src/episodes.js';
 import {
+  FISHING_PROJECT_ID,
   FANYING_QIYI_PROJECT_ID,
   projectRoles,
   projectVoices,
@@ -36,7 +37,10 @@ export function episodeService(deps: EpisodeServiceDeps) {
   const audios = customAudios(deps.home);
   const refs = customReferences(deps.home, path.join(deps.home, '自定义参考图'));
 
-  function composedRoot(projectId: string) {
+  async function composedRoot(projectId: string) {
+    if (projectId === FISHING_PROJECT_ID) {
+      return path.join(await deps.production.projectVideoRoot(projectId), '分集成片');
+    }
     if (deps.desktopDir) {
       const folder = projectId === FANYING_QIYI_PROJECT_ID ? '凡应-奇异-视频' : '噜咪-视频';
       return path.join(deps.desktopDir, folder, '分集成片');
@@ -86,7 +90,18 @@ export function episodeService(deps: EpisodeServiceDeps) {
 
   async function upsertEpisode(raw: unknown): Promise<EpisodeView> {
     const input = EpisodeUpsertInput.parse(raw);
+    if (input.projectId !== FISHING_PROJECT_ID && input.fishing) throw new Error('钓鱼配置仅可用于钓鱼项目。');
     await ensureBuiltinVoices(input.projectId);
+    if (input.projectId === FISHING_PROJECT_ID && input.id) {
+      // Omitted fields on an external edit are not instructions to clear a script or its shots.
+      // Send only validated values, then merge with the current row inside the DB transaction.
+      const supplied = raw as Record<string, unknown>;
+      const present = (parsed: object, source: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(parsed).filter(([key]) => source[key] !== undefined));
+      const patch = present(input, supplied);
+      if (input.fishing) patch.fishing = present(input.fishing, supplied.fishing as Record<string, unknown>);
+      return deps.ledger.call<EpisodeView>('episodes.upsert', patch);
+    }
     return deps.ledger.call<EpisodeView>('episodes.upsert', input);
   }
 
@@ -243,6 +258,14 @@ export function episodeService(deps: EpisodeServiceDeps) {
     const episodes = await listEpisodes(input.projectId);
     const selected = episodes.filter((ep) => input.episodeIds.includes(ep.id));
     if (!selected.length) throw new Error('EPISODE_NOT_FOUND');
+    const fishing = input.projectId === FISHING_PROJECT_ID;
+    if (fishing) {
+      if (selected.length !== input.episodeIds.length) throw new Error('请重新选择当前项目中的分集。');
+      if (selected.some((ep) => ep.modelId !== input.modelId)) throw new Error('请按分集所选模型分别报价。');
+      if (input.shotFilter?.some((ref) => !selected.some((ep) => ep.id === ref.episodeId && ep.shots.some((s) => s.id === ref.shotId)))) {
+        throw new Error('选中的镜头不属于本批次，请重新选择。');
+      }
+    }
 
     const filterSet = input.shotFilter ? new Set(input.shotFilter.map((f) => `${f.episodeId}:${f.shotId}`)) : null;
     const voices = await listVoices(input.projectId);
@@ -264,6 +287,12 @@ export function episodeService(deps: EpisodeServiceDeps) {
       for (const shot of ep.shots) {
         if (filterSet && !filterSet.has(`${ep.id}:${shot.id}`)) continue;
         if (!filterSet && shot.jobState === 'SAVED') continue;
+        if (fishing && shot.jobState && ['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN'].includes(shot.jobState)) {
+          throw new Error('已有任务仍在进行或状态待核对，请先查原任务。');
+        }
+        if (fishing && input.modelId === 'wan-3.0' && shot.durationSeconds > 30)
+          throw new Error('Wan 3.0 每镜最多 30 秒，请缩短或拆分镜头。');
+        if (fishing && !shot.prompt.trim()) throw new Error(`第 ${ep.episodeNo} 集的镜头 ${shot.shotNo} 还没填写提示词。`);
         if (!shot.prompt.trim()) throw new Error(`EPISODE_SHOT_PROMPT_EMPTY:EP${ep.episodeNo}-S${shot.shotNo}`);
         const roles = shot.roles.length ? shot.roles : ep.assetIds;
         let resolvedVoices: string[] = [];
@@ -277,16 +306,22 @@ export function episodeService(deps: EpisodeServiceDeps) {
                   ? ep.voiceAudioIds
                   : ep.voiceAudioId
                     ? [ep.voiceAudioId]
-                    : defaultVoiceId
+                    : !fishing && defaultVoiceId
                       ? [defaultVoiceId]
                       : [];
           resolvedVoices = [...new Set(rawVoices)].slice(0, 5);
+        }
+        if (fishing && resolvedVoices.length) {
+          if (input.modelId !== 'happywan') throw new Error('Wan 3.0 不会传入参考配音，请取消该镜头配音或改用 HappyWan。');
+          const selectedVoices = resolvedVoices.map((id) => voices.find((v) => v.id === id));
+          if (selectedVoices.some((v) => !v)) throw new Error('缺少本项目参考音频，请重新选择。');
+          if (selectedVoices.reduce((total, v) => total + (v?.durationSec ?? 0), 0) > 45) throw new Error('单镜参考音频总时长超过 45 秒。');
         }
         quoteItems.push({
           episodeId: ep.id,
           shotId: shot.id,
           title: `E${String(ep.episodeNo).padStart(2, '0')}S${shot.shotNo}-${safeSegment(shot.title || ep.title, '镜头')}`.slice(0, 40),
-          storyId: ep.projectId === FANYING_QIYI_PROJECT_ID ? 'qiyi-adventure' : 'tool-replace',
+          storyId: fishing ? ep.fishing!.storyId : ep.projectId === FANYING_QIYI_PROJECT_ID ? 'qiyi-adventure' : 'tool-replace',
           prompt: shot.prompt,
           durationSeconds: shot.durationSeconds,
           aspectRatio: shot.aspectRatio,
@@ -296,6 +331,8 @@ export function episodeService(deps: EpisodeServiceDeps) {
       }
     }
 
+    if (fishing && !quoteItems.length) throw new Error('没有可报价的镜头，请先添加分镜或选择单镜重做。');
+    if (fishing && quoteItems.length > 20) throw new Error('一批最多报价 20 个镜头，请分批选择。');
     if (!quoteItems.length) throw new Error('EPISODE_NO_PENDING_SHOTS');
     if (quoteItems.length > 20) throw new Error('EPISODE_QUOTE_BATCH_TOO_LARGE');
 
@@ -340,6 +377,7 @@ export function episodeService(deps: EpisodeServiceDeps) {
 
     await deps.ledger.call('episodes.bindShotQuotes', {
       projectId: input.projectId,
+      ...(fishing ? { revisions: Object.fromEntries(selected.map((ep) => [ep.id, ep.updatedAt])) } : {}),
       bindings: quoteItems.map((it, idx) => ({
         episodeId: it.episodeId,
         shotId: it.shotId,
@@ -358,6 +396,7 @@ export function episodeService(deps: EpisodeServiceDeps) {
         title: it.title,
         hasVoiceAudio: it.audios.length > 0,
         voiceAudioCount: it.audios.length,
+        ...(fishing ? { storyId: it.storyId, roleIds: [...new Set(it.roles)], voiceIds: it.audios, prompt: it.prompt } : {}),
       })),
     };
   }
@@ -397,9 +436,11 @@ export function episodeService(deps: EpisodeServiceDeps) {
       throw new Error('EPISODE_SHOTS_NOT_ALL_SAVED');
     }
 
-    const outDir = composedRoot(input.projectId);
+    const outDir = await composedRoot(input.projectId);
     mkdirSync(outDir, { recursive: true });
-    const baseName = `第${String(ep.episodeNo).padStart(2, '0')}集-${safeSegment(ep.title, '未命名')}`;
+    const baseName =
+      (ep.fishing ? safeSegment(ep.fishing.code || ep.id, ep.id) + '-' : '') +
+      `第${String(ep.episodeNo).padStart(2, '0')}集-${safeSegment(ep.title, '未命名')}`;
     const cleanPath = path.join(outDir, `${baseName}-纯净拼接.mp4`);
     const clean = await concatVideos(savedPaths, cleanPath);
 
@@ -412,6 +453,27 @@ export function episodeService(deps: EpisodeServiceDeps) {
       finalDuration = sub.durationSec ?? finalDuration;
     }
 
+    if (ep.fishing) {
+      const brief = ep.fishing;
+      const details = [
+        '钓鱼：巨物猎手 / ' + ep.title,
+        '素材编号　' + (brief.code || ep.id),
+        'AI 原片　' + path.basename(clean.filePath),
+        brief.ending === 'gameplay' ? '交付状态　AI 段待接实机，请单独剪辑' : '交付状态　剧情收尾，待人工审核',
+        ...(brief.ending === 'gameplay'
+          ? [
+              '录屏　' + (brief.recording || '待补'),
+              '入点与出点　' + (brief.timeRange || '待补'),
+              '画面与声音衔接　' + (brief.transition || '待补'),
+            ]
+          : []),
+        '行动提示　' + (brief.action || '按实际落地入口核实'),
+        '复盘备注　' + brief.review,
+      ];
+      writeFileSync(path.join(outDir, path.basename(clean.filePath, '.mp4') + '-剪辑单-' + Date.now() + '.txt'), details.join('\r\n'), {
+        flag: 'wx',
+      });
+    }
     return deps.ledger.call<EpisodeView>('episodes.markComposed', {
       projectId: input.projectId,
       episodeId: input.episodeId,
@@ -434,7 +496,7 @@ export function episodeService(deps: EpisodeServiceDeps) {
       if (!pick || !existsSync(pick)) throw new Error(`EPISODE_NOT_COMPOSED:EP${ep.episodeNo}`);
       return pick;
     });
-    const outDir = composedRoot(input.projectId);
+    const outDir = await composedRoot(input.projectId);
     mkdirSync(outDir, { recursive: true });
     const outPath = path.join(outDir, `${safeSegment(input.title, '大合集')}.mp4`);
     const result = await concatVideos(files, outPath);

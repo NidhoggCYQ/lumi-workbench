@@ -39,6 +39,8 @@ import { WorkflowPanel } from './WorkflowPanel.js';
 import { EpisodesPanel } from './EpisodesPanel.js';
 import type { WorkflowTargetPage } from '../../../../packages/contracts/src/workflow-graph.js';
 import './features.css';
+import './studio.css';
+import { FISHING_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 
 declare global {
   interface Window {
@@ -151,7 +153,8 @@ function App() {
   const [chat, setChat] = useState<WorkspaceChat | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   type Page = 'workspace' | 'episodes' | 'workflow' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
-  const [page, setPage] = useState<Page>('workspace');
+  const [page, setPage] = useState<Page>('episodes');
+  const [studio, setStudio] = useState(true);
   const [libraryTarget, setLibraryTarget] = useState<string | null>(null);
   const [materialsTick, setMaterialsTick] = useState(0);
   // Any non-workspace page hides the chat composer, tabs and status panel.
@@ -249,7 +252,7 @@ function App() {
     chatRef.current = id;
     setProjectId(pid);
     setTab('chat');
-    setSettings(false);
+    if (!studio) setSettings(false);
     setSideDrawer(false);
     setError('');
     setSelectedTask(null);
@@ -285,6 +288,9 @@ function App() {
     const last = localStorage.getItem('active-chat:' + pid);
     await openChat(pid, data.chats.find((item) => item.projectId === pid && item.id === last)?.id ?? null);
   };
+  useEffect(() => {
+    if (projectId && studio) localStorage.setItem('studio-project', projectId);
+  }, [projectId, studio]);
   const createChat = async () => {
     const pid = projectRef.current;
     if (!pid) return;
@@ -317,9 +323,12 @@ function App() {
   };
   const boot = async () => {
     const next = await refresh();
-    const preferred = localStorage.getItem('active-project');
+    const preferred = localStorage.getItem('studio-project') ?? FISHING_PROJECT_ID;
     const pid = next.projects.find((p) => p.id === preferred)?.id ?? next.projects[0]?.id;
-    if (pid) await activateProject(pid, next);
+    if (pid) {
+      await activateProject(pid, next);
+      setPage('episodes');
+    }
     setAiView(await window.lumi.call('aiSettings'));
     setLoading(false);
     booted.current = true;
@@ -391,6 +400,10 @@ function App() {
     const key = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        if (studio) {
+          document.querySelector<HTMLSelectElement>('.studio-project')?.focus();
+          return;
+        }
         if (narrow) setSideDrawer(true);
         setTimeout(() => searchRef.current?.focus(), 0);
       }
@@ -401,7 +414,7 @@ function App() {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [narrow]);
+  }, [narrow, studio]);
   useEffect(() => {
     const drawer =
       sideDrawer && narrow
@@ -605,7 +618,9 @@ function App() {
       }
     });
   const setWorkspaceTab = (value: Tab) => {
+    if (value === 'chat') setStudio(false);
     if (value === 'canvas') setCanvasOpened(true);
+    setSideDrawer(false);
     void flushDraft();
     setTab(value);
     setSettings(false);
@@ -614,7 +629,7 @@ function App() {
   const filteredProjects = overview.projects.filter(
     (p) => !search || p.name.includes(search) || overview.chats.some((c) => c.projectId === p.id && c.title.includes(search)),
   );
-  const panelShown = compact ? statusDrawer : rightOpen;
+  const panelShown = !studio && (compact ? statusDrawer : rightOpen);
   const linked = !!chat?.boundBatchId;
 
   const activeAi = aiView?.settings.activeProvider
@@ -691,6 +706,7 @@ function App() {
         { label: '收片与检查', note: detail?.result?.metadata ? '已收片并校验' : '—', state: detail?.result?.metadata ? 'done' : 'todo' },
       ];
   const openPage = (next: Page) => {
+    if (next === 'episodes') setStudio(true);
     void flushDraft();
     setPage(next);
     setSideDrawer(false);
@@ -699,10 +715,15 @@ function App() {
 
   return (
     <div
-      className={'workbench shell-v1 ' + (panelShown && !compact && !settings ? 'with-status ' : '') + (sideDrawer ? 'sidebar-open ' : '')}
+      className={
+        'workbench shell-v1 ' +
+        (studio ? 'creator-studio ' : '') +
+        (panelShown && !compact && !settings ? 'with-status ' : '') +
+        (sideDrawer ? 'sidebar-open ' : '')
+      }
     >
       {narrow && sideDrawer && <button className="drawer-overlay" aria-label="关闭项目侧栏遮罩" onClick={() => setSideDrawer(false)} />}
-      <aside className="sidebar" aria-label="项目与会话">
+      <aside className="sidebar" aria-label={studio ? '制作导航' : '项目与会话'}>
         <div className="brand">
           <img className="brand-mark" src="branding/lumi-app.png" alt="" width={34} height={34} />
           <strong>噜咪工作台</strong>
@@ -713,138 +734,143 @@ function App() {
             </button>
           )}
         </div>
-        <button
-          className="new-chat-button"
-          onClick={() =>
-            void perform(async () => {
-              setPage('workspace');
-              await createChat();
-            })
-          }
-          disabled={!connected || !projectId}
-        >
-          <Icon name="plus" size={16} />
-          新建会话
-        </button>
-        <label className="search-field">
-          <Icon name="search" size={15} />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="搜索项目 / 会话"
-            aria-label="搜索项目或会话"
-          />
-          <kbd>Ctrl K</kbd>
-        </label>
-        <div className="sidebar-section-label">
-          <span>项目 · {overview.projects.length}</span>
-          <button
-            className="icon-button small"
-            aria-label="新建项目"
-            title="新建项目"
-            onClick={() => setNewProject(true)}
-            disabled={!connected}
-          >
-            <Icon name="plus" size={14} />
-          </button>
-        </div>
-        <nav className="project-tree" aria-label="项目列表">
-          {filteredProjects.map((p) => (
-            <section key={p.id} className={'project-group ' + (projectId === p.id ? 'current' : '')}>
-              <div className="project-row">
-                <button
-                  className="tree-toggle"
-                  aria-label={(collapsed.has(p.id) ? '展开' : '折叠') + p.name}
-                  aria-expanded={!collapsed.has(p.id)}
-                  onClick={() =>
-                    setCollapsed((previous) => {
-                      const next = new Set(previous);
-                      next.has(p.id) ? next.delete(p.id) : next.add(p.id);
-                      return next;
-                    })
-                  }
-                >
-                  <Icon name={collapsed.has(p.id) ? 'chevron' : 'down'} size={12} />
-                </button>
-                <button
-                  className="project-name"
-                  aria-current={projectId === p.id ? 'true' : undefined}
-                  onClick={() =>
-                    void perform(async () => {
-                      await activateProject(p.id);
-                      setPage(
-                        page === 'episodes' || page === 'workflow' || page === 'library' || page === 'daily' || page === 'analytics'
-                          ? page
-                          : 'workspace',
-                      );
-                    })
-                  }
-                >
-                  <Icon name="folder" size={15} />
-                  <span>{p.name}</span>
-                </button>
-                <span className="project-count">{overview.chats.filter((c) => c.projectId === p.id).length}</span>
-              </div>
-              {(!collapsed.has(p.id) || search) && (
-                <div className="project-chats">
-                  {overview.chats
-                    .filter((c) => c.projectId === p.id && (!search || p.name.includes(search) || c.title.includes(search)))
-                    .map((c) => (
+        {!studio && (
+          <>
+            <button
+              className="new-chat-button"
+              onClick={() =>
+                void perform(async () => {
+                  setPage('workspace');
+                  await createChat();
+                })
+              }
+              disabled={!connected || !projectId}
+            >
+              <Icon name="plus" size={16} />
+              新建会话
+            </button>
+            <label className="search-field">
+              <Icon name="search" size={15} />
+              <input
+                ref={searchRef}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="搜索项目 / 会话"
+                aria-label="搜索项目或会话"
+              />
+              <kbd>Ctrl K</kbd>
+            </label>
+            <div className="sidebar-section-label">
+              <span>项目 · {overview.projects.length}</span>
+              <button
+                className="icon-button small"
+                aria-label="新建项目"
+                title="新建项目"
+                onClick={() => setNewProject(true)}
+                disabled={!connected}
+              >
+                <Icon name="plus" size={14} />
+              </button>
+            </div>
+            <nav className="project-tree" aria-label="项目列表">
+              {filteredProjects.map((p) => (
+                <section key={p.id} className={'project-group ' + (projectId === p.id ? 'current' : '')}>
+                  <div className="project-row">
+                    <button
+                      className="tree-toggle"
+                      aria-label={(collapsed.has(p.id) ? '展开' : '折叠') + p.name}
+                      aria-expanded={!collapsed.has(p.id)}
+                      onClick={() =>
+                        setCollapsed((previous) => {
+                          const next = new Set(previous);
+                          next.has(p.id) ? next.delete(p.id) : next.add(p.id);
+                          return next;
+                        })
+                      }
+                    >
+                      <Icon name={collapsed.has(p.id) ? 'chevron' : 'down'} size={12} />
+                    </button>
+                    <button
+                      className="project-name"
+                      aria-current={projectId === p.id ? 'true' : undefined}
+                      onClick={() =>
+                        void perform(async () => {
+                          await activateProject(p.id);
+                          setPage(
+                            page === 'episodes' || page === 'workflow' || page === 'library' || page === 'daily' || page === 'analytics'
+                              ? page
+                              : 'workspace',
+                          );
+                        })
+                      }
+                    >
+                      <Icon name="folder" size={15} />
+                      <span>{p.name}</span>
+                    </button>
+                    <span className="project-count">{overview.chats.filter((c) => c.projectId === p.id).length}</span>
+                  </div>
+                  {(!collapsed.has(p.id) || search) && (
+                    <div className="project-chats">
+                      {overview.chats
+                        .filter((c) => c.projectId === p.id && (!search || p.name.includes(search) || c.title.includes(search)))
+                        .map((c) => (
+                          <button
+                            key={c.id}
+                            className={'chat-link ' + (chat?.id === c.id && !settings ? 'active' : '')}
+                            title={`${c.title} · ${dateTime(c.updatedAt)}`}
+                            aria-current={chat?.id === c.id ? 'page' : undefined}
+                            aria-haspopup="menu"
+                            onContextMenu={(event) => {
+                              event.preventDefault();
+                              const bounds = event.currentTarget.getBoundingClientRect();
+                              event.currentTarget.focus();
+                              setChatMenu({
+                                chat: c,
+                                x: Math.max(8, Math.min(event.clientX || bounds.left, innerWidth - 168)),
+                                y: Math.max(8, Math.min(event.clientY || bounds.bottom, innerHeight - 56)),
+                              });
+                            }}
+                            onClick={() =>
+                              void perform(async () => {
+                                setPage('workspace');
+                                await openChat(p.id, c.id);
+                              })
+                            }
+                          >
+                            {c.boundBatchId ? <i className="dot brand" title="已关联原批次" /> : <i className="dot hollow" />}
+                            <span className="chat-link-body">
+                              <span className="chat-link-title">{c.title}</span>
+                              <time className="chat-link-time" aria-hidden="true">
+                                {dateTime(c.updatedAt)}
+                              </time>
+                            </span>
+                          </button>
+                        ))}
                       <button
-                        key={c.id}
-                        className={'chat-link ' + (chat?.id === c.id && !settings ? 'active' : '')}
-                        title={`${c.title} · ${dateTime(c.updatedAt)}`}
-                        aria-current={chat?.id === c.id ? 'page' : undefined}
-                        aria-haspopup="menu"
-                        onContextMenu={(event) => {
-                          event.preventDefault();
-                          const bounds = event.currentTarget.getBoundingClientRect();
-                          event.currentTarget.focus();
-                          setChatMenu({
-                            chat: c,
-                            x: Math.max(8, Math.min(event.clientX || bounds.left, innerWidth - 168)),
-                            y: Math.max(8, Math.min(event.clientY || bounds.bottom, innerHeight - 56)),
-                          });
-                        }}
+                        className="chat-link new-chat"
+                        aria-label={'在「' + p.name + '」新建会话'}
                         onClick={() =>
                           void perform(async () => {
                             setPage('workspace');
-                            await openChat(p.id, c.id);
+                            if (projectId !== p.id) await activateProject(p.id);
+                            await createChat();
                           })
                         }
+                        disabled={!connected}
                       >
-                        {c.boundBatchId ? <i className="dot brand" title="已关联原批次" /> : <i className="dot hollow" />}
-                        <span className="chat-link-body">
-                          <span className="chat-link-title">{c.title}</span>
-                          <time className="chat-link-time" aria-hidden="true">
-                            {dateTime(c.updatedAt)}
-                          </time>
-                        </span>
+                        <Icon name="plus" size={13} />
+                        新建会话
                       </button>
-                    ))}
-                  <button
-                    className="chat-link new-chat"
-                    aria-label={'在「' + p.name + '」新建会话'}
-                    onClick={() =>
-                      void perform(async () => {
-                        setPage('workspace');
-                        if (projectId !== p.id) await activateProject(p.id);
-                        await createChat();
-                      })
-                    }
-                    disabled={!connected}
-                  >
-                    <Icon name="plus" size={13} />
-                    新建会话
-                  </button>
-                </div>
-              )}
-            </section>
-          ))}
-          {search && !filteredProjects.length && <p className="sidebar-empty">没有匹配的项目或会话。</p>}
-        </nav>
+                    </div>
+                  )}
+                </section>
+              ))}
+              {search && !filteredProjects.length && <p className="sidebar-empty">没有匹配的项目或会话。</p>}
+            </nav>
+          </>
+        )}
         <div className="sidebar-footer">
+          {studio && <div className="studio-label">创作</div>}
           <button
             className={'nav-item ' + (page === 'episodes' ? 'active' : '')}
             aria-current={page === 'episodes' ? 'page' : undefined}
@@ -855,6 +881,14 @@ function App() {
             分集制作
           </button>
           <button
+            className={'nav-item ' + (page === 'library' ? 'active' : '')}
+            aria-current={page === 'library' ? 'page' : undefined}
+            onClick={() => openPage('library')}
+          >
+            <Icon name="library" size={16} />
+            剧情与资料
+          </button>
+          <button
             className={'nav-item ' + (page === 'workflow' ? 'active' : '')}
             aria-current={page === 'workflow' ? 'page' : undefined}
             onClick={() => openPage('workflow')}
@@ -863,6 +897,35 @@ function App() {
             <Icon name="workflow" size={16} />
             工作流
           </button>
+          {studio && (
+            <>
+              <button
+                className={'nav-item ' + (page === 'workspace' && tab === 'canvas' ? 'active' : '')}
+                onClick={() => setWorkspaceTab('canvas')}
+                disabled={!projectId}
+              >
+                <Icon name="canvas" size={16} />
+                画布
+              </button>
+              <div className="studio-label">交付与复盘</div>
+              <button
+                className={'nav-item ' + (page === 'workspace' && tab === 'tasks' ? 'active' : '')}
+                onClick={() => setWorkspaceTab('tasks')}
+                disabled={!projectId}
+              >
+                <Icon name="tasks" size={16} />
+                任务队列
+              </button>
+              <button
+                className={'nav-item ' + (page === 'workspace' && tab === 'review' ? 'active' : '')}
+                onClick={() => setWorkspaceTab('review')}
+                disabled={!projectId}
+              >
+                <Icon name="review" size={16} />
+                作品与审核
+              </button>
+            </>
+          )}
           <button
             className={'nav-item ' + (page === 'daily' ? 'active' : '')}
             aria-current={page === 'daily' ? 'page' : undefined}
@@ -871,14 +934,6 @@ function App() {
           >
             <Icon name="tasks" size={16} />
             每日批次
-          </button>
-          <button
-            className={'nav-item ' + (page === 'library' ? 'active' : '')}
-            aria-current={page === 'library' ? 'page' : undefined}
-            onClick={() => openPage('library')}
-          >
-            <Icon name="library" size={16} />
-            剧情与资料
           </button>
           <button
             className={'nav-item ' + (page === 'analytics' ? 'active' : '')}
@@ -905,14 +960,21 @@ function App() {
             <Icon name="settings" size={16} />
             设置
           </button>
+          {studio && (
+            <button className="nav-item studio-history" onClick={() => setWorkspaceTab('chat')} title="保留历史对话和旧版报价确认方式">
+              <Icon name="clock" size={16} />
+              会话与旧版
+            </button>
+          )}
           <div className="dispatcher-card statusbar" role="status">
             <div className="svc-row">
               <i className={'dot ' + (connected ? 'ok' : 'error')} />
               {connected ? '业务服务已连接' : '等待连接'}
             </div>
             <div className="svc-row muted">
-              生成中 {overview.counters.cloudActive ?? 0} · 待核对 {overview.counters.unknownReservations ?? 0} ·{' '}
-              {overview.counters.dispatcher === 'RUNNING' ? '派发中' : '派发器已停止'}
+              生成中 {overview.counters.cloudActive ?? 0} · 待核对 {overview.counters.unknownReservations ?? 0}
+              {studio ? '' : ' · '}
+              {!studio && (overview.counters.dispatcher === 'RUNNING' ? '派发中' : '派发器已停止')}
             </div>
             <div className="svc-row muted">关闭窗口退出 · 下次打开继续跟进</div>
           </div>
@@ -920,7 +982,58 @@ function App() {
       </aside>
 
       <main className="workspace">
-        {!settings && (
+        {studio && (
+          <header className="studio-header">
+            {narrow && (
+              <button className="icon-button" aria-label="打开制作导航" onClick={() => setSideDrawer(true)}>
+                <Icon name="panel" />
+              </button>
+            )}
+            <select
+              aria-label="当前制作项目"
+              className="studio-project"
+              disabled={!connected || !projectId}
+              value={projectId}
+              onChange={(event) => {
+                const pid = event.currentTarget.value;
+                const current = page;
+                void perform(async () => {
+                  setLibraryTarget(null);
+                  await activateProject(pid);
+                  if (projectRef.current === pid) setPage(current === 'workspace' ? 'episodes' : current);
+                });
+              }}
+            >
+              {overview.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <span className="studio-divider">/</span>
+            <strong>
+              {page === 'workspace'
+                ? tabs.find((t) => t.id === tab)?.label
+                : {
+                    episodes: '分集制作',
+                    library: '剧情与资料',
+                    workflow: '工作流',
+                    billing: '计费',
+                    daily: '每日批次',
+                    analytics: '数据分析',
+                    settings: '设置',
+                  }[page]}
+            </strong>
+            <button
+              className="icon-button"
+              aria-label="切换明暗主题"
+              onClick={() => setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}
+            >
+              ◐
+            </button>
+          </header>
+        )}
+        {!settings && !studio && (
           <header className="workspace-header">
             {narrow && (
               <button className="icon-button" aria-label="打开项目侧栏" onClick={() => setSideDrawer(true)}>
@@ -1026,14 +1139,18 @@ function App() {
               paths={paths}
               aiView={aiView}
               onAiView={setAiView}
-              onBack={() => setPage('workspace')}
+              onBack={() => setPage(studio ? 'episodes' : 'workspace')}
             />
           </section>
         )}
-        {page === 'episodes' && (
+        {page === 'episodes' && projectId && (
           <section className="workspace-content page-content episodes-content">
             <EpisodesPanel
               key={'episodes-' + projectId}
+              onRead={(id) => {
+                setLibraryTarget(id);
+                openPage('library');
+              }}
               projectId={projectId}
               projects={overview.projects}
               onProject={(id) => {
@@ -1111,7 +1228,7 @@ function App() {
           </section>
         )}
 
-        {page === 'workspace' && (
+        {page === 'workspace' && (!studio || tab !== 'chat') && (
           <section
             id={tab + '-panel'}
             hidden={tab === 'canvas'}
@@ -1137,14 +1254,22 @@ function App() {
                     <h2>这次，想做什么作品？</h2>
                     <p>说说你想做的剧情。剧情、提示词、报价、生成和收片，都在这个项目里完成。</p>
                     <div className="welcome-actions">
-                      <button onClick={() => updateText(sampleRequest)}>
+                      <button
+                        onClick={() =>
+                          updateText(
+                            projectId === FISHING_PROJECT_ID
+                              ? '请先读取钓鱼项目的工作流与剧情模板。围绕鱼线突然绷紧，给我三条不同的钓鱼剧情选题。先不要建集、报价或生成。'
+                              : sampleRequest,
+                          )
+                        }
+                      >
                         <Icon name="chat" />
-                        试做一份制作方案
+                        {projectId === FISHING_PROJECT_ID ? '试拟三条钓鱼选题' : '试做一份制作方案'}
                         <Icon name="chevron" size={14} />
                       </button>
                       <button onClick={() => setPage('library')}>
                         <Icon name="library" />
-                        查看五套剧情
+                        {projectId === FISHING_PROJECT_ID ? '查看四种钓鱼剧情' : '查看五套剧情'}
                         <Icon name="chevron" size={14} />
                       </button>
                       <button onClick={() => setWorkspaceTab('tasks')}>
@@ -1155,9 +1280,11 @@ function App() {
                     </div>
                     <div className="welcome-note">
                       <Icon name="info" size={15} />
-                      {activeAi
-                        ? '当前对话模型：' + modelLabel + '。视频生成通道开发中，现在只会本机模拟。'
-                        : '当前是离线演示模型。到“设置 · 模型与 Key”填写 Key 后即可使用真实对话模型。'}
+                      {projectId === FISHING_PROJECT_ID
+                        ? '选题和分镜可在分集制作中管理，视频须另行核对报价。'
+                        : activeAi
+                          ? '当前对话模型：' + modelLabel + '。视频生成通道开发中，现在只会本机模拟。'
+                          : '当前是离线演示模型。到“设置 · 模型与 Key”填写 Key 后即可使用真实对话模型。'}
                     </div>
                   </div>
                 ) : (
@@ -1301,7 +1428,7 @@ function App() {
             )}
           </section>
         )}
-        {page === 'workspace' && tab === 'chat' && (
+        {!studio && page === 'workspace' && tab === 'chat' && (
           <div className="composer-area">
             {replies.length > 0 && !chatBusy && (
               <div className="quick-replies" aria-label="快捷回复">
@@ -1402,7 +1529,7 @@ function App() {
                 </li>
               ))}
             </ol>
-            <h3>角色参考</h3>
+            {projectId === FISHING_PROJECT_ID ? <p>在分集制作中导入钓鱼角色图和配音。</p> : <h3>角色参考</h3>}
             <div className="roles">
               {materials
                 .filter((role) => role.kind === 'image' && !role.id.endsWith('-views'))
@@ -1420,7 +1547,7 @@ function App() {
                 setStatusDrawer(false);
               }}
             >
-              查看五套剧情与规则
+              {projectId === FISHING_PROJECT_ID ? '钓鱼剧情与规则' : '查看五套剧情与规则'}
               <Icon name="chevron" size={13} />
             </button>
             <h3>当前项目</h3>

@@ -5,7 +5,12 @@ import { analyticsService } from '../../services/workflow/src/analytics.js';
 import { Ledger } from '../../services/workflow/src/db/client.js';
 import { materialLibrary } from '../../services/workflow/src/materials.js';
 import { blankQuery, type WorkbookData } from '../../packages/contracts/src/analytics.js';
-import { FANYING_PROJECT_ID, FANYING_QIYI_PROJECT_ID, GUGA_PROJECT_ID } from '../../packages/contracts/src/project-library.js';
+import {
+  FANYING_PROJECT_ID,
+  FANYING_QIYI_PROJECT_ID,
+  GUGA_PROJECT_ID,
+  FISHING_PROJECT_ID,
+} from '../../packages/contracts/src/project-library.js';
 import { fixture, workerFile } from '../helpers.js';
 
 function workbook(rows: unknown[][]) {
@@ -50,6 +55,7 @@ test('project libraries share the confirmed Guga image while isolating stories a
       [GUGA_PROJECT_ID, '咕嘎噜咪'],
       [FANYING_PROJECT_ID, '凡应'],
       [FANYING_QIYI_PROJECT_ID, '凡应-奇异'],
+      [FISHING_PROJECT_ID, '钓鱼：巨物猎手'],
     ]);
   } finally {
     await ledger.close();

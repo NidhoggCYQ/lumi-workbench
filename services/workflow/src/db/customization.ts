@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { FISHING_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
+import { fishingWorkflow } from '../../../../packages/contracts/src/fishing-workflow.js';
 import { defaultWorkflowGraph, WorkflowGraph, type WorkflowMetrics } from '../../../../packages/contracts/src/workflow-graph.js';
+
+function projectWorkflow(projectId: string) {
+  return projectId === FISHING_PROJECT_ID ? fishingWorkflow() : defaultWorkflowGraph();
+}
 
 type Row = Record<string, unknown>;
 
@@ -96,7 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_material_revisions_lookup
         const projectId = String(p.projectId);
         const row = db.prepare('SELECT graphJson, updatedAt FROM workflow_graphs WHERE projectId=?').get(projectId) as
           { graphJson: string; updatedAt: number } | undefined;
-        let graph: WorkflowGraph = defaultWorkflowGraph();
+        let graph: WorkflowGraph = projectWorkflow(projectId);
         let customized = false;
         let updatedAt: number | null = null;
         if (row) {
@@ -105,7 +111,7 @@ CREATE INDEX IF NOT EXISTS idx_material_revisions_lookup
             customized = true;
             updatedAt = row.updatedAt;
           } catch {
-            graph = defaultWorkflowGraph();
+            graph = projectWorkflow(projectId);
           }
         }
         return { projectId, graph, customized, updatedAt, metrics: metricsFor(projectId) };
@@ -124,7 +130,7 @@ CREATE INDEX IF NOT EXISTS idx_material_revisions_lookup
       case 'custom.resetWorkflow': {
         const projectId = String(p.projectId);
         db.prepare('DELETE FROM workflow_graphs WHERE projectId=?').run(projectId);
-        return { projectId, graph: defaultWorkflowGraph(), customized: false, updatedAt: null, metrics: metricsFor(projectId) };
+        return { projectId, graph: projectWorkflow(projectId), customized: false, updatedAt: null, metrics: metricsFor(projectId) };
       }
 
       case 'custom.listMaterialOverrides': {

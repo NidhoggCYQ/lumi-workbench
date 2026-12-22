@@ -5,6 +5,7 @@ import { createConnection } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { FakeVideoPlatforms } from '../tests/fakes/video-platforms.ts';
 import { buildRoot, cacheRoot, devEnv, evidenceRoot, root } from './paths.mjs';
@@ -128,6 +129,7 @@ try {
     });
   app = await launch();
   let page = await app.firstWindow();
+  await openArchive(page);
   if (withCut) video = await recordCutFixture(page);
   platforms = await new FakeVideoPlatforms(fakeKey, video).start();
   if (closeAndRecover) platforms.succeedAfterPolls = Number.POSITIVE_INFINITY;
@@ -150,6 +152,10 @@ try {
     'lumi_video_title_set',
     'lumi_video_cover_set',
     'lumi_publish_strategy',
+    'lumi_episodes_list',
+    'lumi_episode_upsert',
+    'lumi_episode_quote',
+    'lumi_episode_compose',
   ]);
   const { properties } = list.result.tools.find(({ name }) => name === 'lumi_quote_create').inputSchema;
   expect(properties.modelId.enum).toEqual(['wan-3.0', 'happywan']);
@@ -239,6 +245,7 @@ try {
     platforms.succeedAfterPolls = 0;
     app = await launch();
     page = await app.firstWindow();
+    await openArchive(page);
     await page.getByRole('button', { name: 'Codex · 外部 AI', exact: true }).click();
     card = page.getByRole('article', { name: '报价' });
   }
@@ -291,11 +298,14 @@ try {
 
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '存放与资料' }).click();
-  await expect(page.getByRole('textbox', { name: '账号名称 1' })).toHaveValue('汐奈汐奈奈');
-  await expect(page.getByRole('textbox', { name: '账号名称 6' })).toHaveValue('有逻辑的华华');
+  await expect(page.getByRole('textbox', { name: '账号名称 1', exact: true })).toHaveValue('汐奈汐奈奈');
+  await expect(page.getByRole('textbox', { name: '账号名称 6', exact: true })).toHaveValue('有逻辑的华华');
+  const accounts = page.getByRole('textbox', { name: /^账号名称 \d+$/ });
+  await expect(accounts).toHaveCount(13);
+  const next = (await accounts.count()) + 1;
   await page.getByRole('button', { name: '添加账号' }).click();
-  await page.getByRole('textbox', { name: '账号名称 7' }).fill('审核测试账号');
-  await page.getByRole('textbox', { name: '文件名后缀 7' }).fill('质检');
+  await page.getByRole('textbox', { name: '账号名称 ' + next, exact: true }).fill('审核测试账号');
+  await page.getByRole('textbox', { name: '文件名后缀 ' + next, exact: true }).fill('质检');
   await page.getByRole('button', { name: '保存账号' }).click();
   await expect(page.getByRole('status').filter({ hasText: '发布账号已保存' })).toBeVisible();
   await page.getByRole('button', { name: '← 返回工作区' }).click();

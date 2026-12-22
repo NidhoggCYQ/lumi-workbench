@@ -87,7 +87,13 @@ export const VideoSettings = z.strictObject({
 });
 export type VideoSettings = z.infer<typeof VideoSettings>;
 
-import { FANYING_PROJECT_ID, FANYING_QIYI_PROJECT_ID, roleAssets } from '../../../../packages/contracts/src/project-library.js';
+import {
+  FANYING_PROJECT_ID,
+  FANYING_QIYI_PROJECT_ID,
+  FISHING_PROJECT_ID,
+  fishingStories,
+  roleAssets,
+} from '../../../../packages/contracts/src/project-library.js';
 import { materialLibrary } from '../materials.js';
 import { customReferences, CUSTOM_REFERENCE_ID } from './custom-references.js';
 import { customAudios, CUSTOM_AUDIO_ID } from './custom-audios.js';
@@ -252,6 +258,11 @@ export function productionService(deps: ProductionDeps) {
     });
   }
   function videoRoot(s: VideoSettings, projectId: string): string {
+    if (projectId === FISHING_PROJECT_ID) {
+      if (s.videoRoot) return path.join(s.videoRoot, '巨物猎手');
+      if (!deps.desktopDir) throw new Error('VIDEO_ROOT_NOT_CONFIGURED');
+      return path.join(deps.desktopDir, '钓鱼', '巨物猎手-视频');
+    }
     const fan = projectId === FANYING_PROJECT_ID;
     const qiyi = projectId === FANYING_QIYI_PROJECT_ID;
     if (s.videoRoot) {
@@ -392,6 +403,9 @@ export function productionService(deps: ProductionDeps) {
     const s = await settings();
     const table = prices(s);
     for (const item of args.items) {
+      if (fishingStories.some((story) => story.id === item.storyId) !== (scope.projectId === FISHING_PROJECT_ID)) {
+        throw new Error('钓鱼剧情与当前项目不匹配，请重新选择模板。');
+      }
       if (item.roles.length > target.maxReferenceImages) throw new Error('VIDEO_TOO_MANY_REFERENCES');
       if (item.replaces && item.newVideo) throw new Error('VIDEO_QUOTE_REPLACEMENT_CONFLICT');
     }
@@ -833,6 +847,7 @@ export function productionService(deps: ProductionDeps) {
   return {
     models,
     customReferences: custom,
+    projectVideoRoot: async (projectId: string) => videoRoot(await settings(), projectId),
     quote,
     confirm,
     confirmExternal,

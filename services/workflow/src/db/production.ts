@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { FISHING_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { videoNameParts } from '../production/naming.js';
@@ -460,6 +461,24 @@ export function productionCommands(db: Database.Database, workspace: ReturnType<
             const numbers: number[] = p.itemNumbers;
             if (!numbers.length || q.closedItems.some((item: ClosedDraft) => numbers.includes(item.itemNo))) {
               throw new Error('VIDEO_QUOTE_DRAFT_CLOSED');
+            }
+            if (q.projectId === FISHING_PROJECT_ID) {
+              for (const no of numbers) {
+                const row = db
+                  .prepare(
+                    'SELECT l.shotId, e.shotsJson FROM fishing_episode_quotes l LEFT JOIN episodes e ON l.episodeId=e.id AND e.projectId=? WHERE l.quoteId=? AND l.itemNo=?',
+                  )
+                  .get(q.projectId, q.id, no) as { shotId: string; shotsJson: string | null } | undefined;
+                if (!row && String(q.assistantId).startsWith('episodes-')) {
+                  throw new Error('该报价未能关联到钓鱼分集，请重新核对镜头并报价。');
+                }
+                if (
+                  row &&
+                  !JSON.parse(row.shotsJson ?? '[]').some((s: Params) => s.id === row.shotId && s.quoteId === q.id && s.quoteItemNo === no)
+                ) {
+                  throw new Error('该钓鱼分集已更新或删除，请重新核对镜头并报价。');
+                }
+              }
             }
             const taken = db
               .prepare(`SELECT itemNo FROM video_jobs WHERE quoteId = ? AND itemNo IN (${numbers.map(() => '?').join(',')})`)

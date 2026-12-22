@@ -2,6 +2,8 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {
+  FISHING_PROJECT_ID,
+  fishingRules,
   FANYING_PROJECT_ID,
   FANYING_QIYI_PROJECT_ID,
   GUGA_PROJECT_ID,
@@ -57,6 +59,22 @@ export function materialLibrary(sourceRoot: string) {
   const overrideKey = (projectId: string, id: string) => projectId + ':' + id;
 
   function catalog(projectId = GUGA_PROJECT_ID): Entry[] {
+    if (projectId === FISHING_PROJECT_ID) {
+      return [
+        ...projectStories(projectId).map((story): Entry => ({
+          ...story,
+          kind: 'story',
+          file: 'fishing/stories/' + story.id + '.md',
+        })),
+        ...fishingRules.map(([id, title, summary]): Entry => ({
+          id,
+          title,
+          summary,
+          kind: 'rules',
+          file: 'fishing/' + title + '.md',
+        })),
+      ];
+    }
     const fan = projectId === FANYING_PROJECT_ID;
     const qiyi = projectId === FANYING_QIYI_PROJECT_ID;
     const guga = projectId === GUGA_PROJECT_ID;

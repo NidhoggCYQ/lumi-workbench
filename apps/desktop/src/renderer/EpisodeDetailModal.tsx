@@ -6,17 +6,19 @@ import type {
   EpisodeView,
   EpisodeVoiceView,
 } from '../../../../packages/contracts/src/episodes.js';
+import { FishingFields, FishingHandoff, FishingInherit, fishingStatus, fishingCosts } from './FishingFields.js';
 import { Icon } from './ui.js';
 
 type Props = {
   projectId: string;
   episode: EpisodeView;
+  episodes:EpisodeView[];
   assets: EpisodeAssetView[];
   voices: EpisodeVoiceView[];
   onClose: () => void;
   onSaved: (ep: EpisodeView) => void;
   onDeleted: () => void;
-  onRequestQuote: (episodeIds: string[], shotFilter?: { episodeId: string; shotId: string }[], modelId?: 'happywan' | 'wan-3.0') => void;
+  onRequestQuote: (episodeIds: string[], shotFilter?: { episodeId: string; shotId: string }[], modelId?: 'happywan' | 'wan-3.0', saved?:EpisodeView) => Promise<void>;
 };
 
 type DetailTab = 'script' | 'assets' | 'shots' | 'compose';
@@ -48,6 +50,7 @@ const SHOT_STATE_TEXT: Record<string, string> = {
 export function EpisodeDetailModal({
   projectId,
   episode,
+  episodes,
   assets,
   voices,
   onClose,
@@ -55,6 +58,8 @@ export function EpisodeDetailModal({
   onDeleted,
   onRequestQuote,
 }: Props) {
+  const [fishing, setFishing] = useState(episode.fishing);
+  const [sourceId, setSource] = useState(episode.linkedPrevEpisodeId);
   const [tab, setTab] = useState<DetailTab>('script');
   const [episodeNo, setEpisodeNo] = useState(episode.episodeNo);
   const [title, setTitle] = useState(episode.title);
@@ -75,8 +80,31 @@ export function EpisodeDetailModal({
   const [err, setErr] = useState('');
   const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [composeStamp, setComposeStamp] = useState(0);
+  const [selectedShots, setSelectedShots] = useState<string[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const changed = Boolean(
+    fishing &&
+    (episodeNo !== episode.episodeNo ||
+      title !== episode.title ||
+      openingLine !== episode.openingLine ||
+      summary !== episode.summary ||
+      seriesMode !== episode.seriesMode ||
+      modelId !== episode.modelId ||
+      scriptText !== episode.scriptText ||
+      sourceId !== episode.linkedPrevEpisodeId ||
+      JSON.stringify([assetIds, voiceAudioIds, shots, subtitles, fishing]) !==
+        JSON.stringify([episode.assetIds, episode.voiceAudioIds, episode.shots, episode.subtitles, episode.fishing])),
+  );
+  function closeEditor() {
+    setConfirmDelete(false);
+    if (changed) setConfirmClose(true);
+    else onClose();
+  }
 
   useEffect(() => {
+    setFishing(episode.fishing);
+    setSource(episode.linkedPrevEpisodeId);
     setEpisodeNo(episode.episodeNo);
     setTitle(episode.title);
     setOpeningLine(episode.openingLine);
@@ -92,7 +120,7 @@ export function EpisodeDetailModal({
     setSubtitles(episode.subtitles);
   }, [episode]);
 
-  const defaultVoice = voices.find((v) => v.isDefault) ?? null;
+  const defaultVoice = fishing ? null : (voices.find((v) => v.isDefault) ?? null);
   const effectiveEpisodeVoices = voiceAudioIds.length ? voiceAudioIds : defaultVoice ? [defaultVoice.id] : [];
   const selectedVoiceTotalSec = voiceAudioIds.reduce(
     (sum, id) => sum + (voices.find((v) => v.id === id)?.durationSec ?? 0),
@@ -136,6 +164,7 @@ export function EpisodeDetailModal({
         openingLine: openingLine.trim(),
         summary: summary.trim(),
         seriesMode,
+        ...(fishing ? { fishing, linkedPrevEpisodeId: sourceId } : {}),
         modelId,
         scriptText,
         assetIds,
@@ -158,6 +187,8 @@ export function EpisodeDetailModal({
         })),
         subtitles: subtitles.filter((line) => line.text.trim().length > 0),
       })) as EpisodeView;
+      setConfirmClose(false);
+      setConfirmDelete(false);
       onSaved(saved);
       if (!silent) setMsg('已保存本集配置');
       return saved;
@@ -206,6 +237,7 @@ export function EpisodeDetailModal({
   }
 
   function removeShot(idx: number) {
+    if (fishing) setSelectedShots((ids) => ids.filter((id) => id !== shots[idx]?.id));
     setShots((prev) => prev.filter((_, i) => i !== idx).map((s, i) => ({ ...s, shotNo: i + 1 })));
   }
 
@@ -229,7 +261,7 @@ export function EpisodeDetailModal({
         endSec: Number((lastEnd + 2.5).toFixed(1)),
         text: style === 'paren' ? '(不会啦不会啦)' : '',
         style,
-        speaker: style === 'paren' ? '玩偶心声' : '我',
+        speaker: fishing ? (style === 'paren' ? '角色心声' : '对白') : style === 'paren' ? '玩偶心声' : '我',
       },
     ]);
   }
@@ -266,16 +298,23 @@ export function EpisodeDetailModal({
     }
   }
 
-  async function handleQuoteSingleShot(shotId: string) {
+  async function quoteShots(ids?: string[]) {
+    if (fishing && ids && !ids.length) return;
     const saved = await save(true);
     if (!saved) return;
-    onRequestQuote([saved.id], [{ episodeId: saved.id, shotId }], modelId);
-  }
-
-  async function handleQuoteAllPending() {
-    const saved = await save(true);
-    if (!saved) return;
-    onRequestQuote([saved.id], undefined, modelId);
+    setBusy(true);
+    try {
+      await onRequestQuote(
+        [saved.id],
+        ids?.map((shotId) => ({ episodeId: saved.id, shotId })),
+        saved.modelId,
+        fishing ? saved : undefined,
+      );
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleDelete() {
@@ -295,7 +334,7 @@ export function EpisodeDetailModal({
     <div
       className="modal-backdrop ep-modal-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
+        if (!fishing && e.target === e.currentTarget && !busy) onClose();
       }}
     >
       <div className="ep-detail-modal" role="dialog" aria-modal="true" aria-label="单集制作详情">
@@ -304,7 +343,7 @@ export function EpisodeDetailModal({
             <div className="ep-detail-kicker">
               <span className="ep-no-badge">第 {String(episodeNo).padStart(2, '0')} 集</span>
               <span className={'ep-status-pill ' + episode.status}>
-                {episode.status === 'ready'
+                {fishing?fishingStatus(episode):episode.status === 'ready'
                   ? '● 已成片'
                   : episode.status === 'failed'
                     ? '● 有失败镜头'
@@ -312,7 +351,7 @@ export function EpisodeDetailModal({
                       ? '● 生产中'
                       : '● 待生产'}
               </span>
-              <span className="ep-cost-badge">累计费用 {fmtYuan(episode.costFen)}</span>
+              <span className="ep-cost-badge">{fishing?fishingCosts(episode):'累计费用 '+fmtYuan(episode.costFen)}</span>
               {episode.composedDurationSec ? <span className="ep-cost-badge">成片 {fmtDuration(episode.composedDurationSec)}</span> : null}
             </div>
             <h3>{title || '未命名分集'}</h3>
@@ -321,15 +360,26 @@ export function EpisodeDetailModal({
             <button className="ep-btn ghost" onClick={() => void save()} disabled={busy}>
               {busy ? '处理中…' : '保存改动'}
             </button>
-            <button className="ep-btn danger-ghost" onClick={() => void handleDelete()} disabled={busy}>
+            <button className="ep-btn danger-ghost" onClick={()=>{if(fishing){setConfirmClose(false);setConfirmDelete(true)}else void handleDelete()}} disabled={busy}>
               删除分集
             </button>
-            <button className="icon-button" aria-label="关闭详情" onClick={onClose} disabled={busy}>
+            <button className="icon-button" aria-label="关闭详情" onClick={closeEditor} disabled={busy}>
               <Icon name="close" />
             </button>
           </div>
         </header>
 
+        {confirmDelete&&<div className="fish-action-check" role="alert">
+          <span>删除「{episode.title}」的分集记录和分镜？此操作无法撤销，已保存的原片仍保留。</span>
+          <button className="ep-btn ghost" disabled={busy} onClick={()=>setConfirmDelete(false)}>保留分集</button>
+          <button className="ep-btn danger-ghost" disabled={busy} onClick={()=>void handleDelete()}>确认删除本集</button>
+        </div>}
+        {confirmClose&&<div className="fish-action-check" role="alert">
+          <span>本集有未保存的改动。</span>
+          <button className="ep-btn ghost" disabled={busy} onClick={()=>setConfirmClose(false)}>继续编辑</button>
+          <button className="ep-btn ghost" disabled={busy} onClick={onClose}>放弃改动</button>
+          <button className="ep-btn teal" disabled={busy} onClick={async()=>{if(await save())onClose()}}>保存并关闭</button>
+        </div>}
         <nav className="ep-detail-tabs">
           {(
             [
@@ -359,14 +409,14 @@ export function EpisodeDetailModal({
                 </label>
                 <label className="ep-field">
                   <span>单集标题</span>
-                  <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="例如：后山撞见长颈鹿？" />
+                  <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={fishing?'如，钓鱼怎么还带叫家长的？':'例如：后山撞见长颈鹿？'} />
                 </label>
               </div>
               <div className="ep-row-2">
                 <label className="ep-field">
                   <span>视频模式</span>
                   <select value={seriesMode} onChange={(e) => setSeriesMode(e.target.value as 'standalone' | 'serial')}>
-                    <option value="standalone">单集独立奇遇（靠开头一句展开）</option>
+                    <option value="standalone">{fishing?'独立短片':'单集独立奇遇（靠开头一句展开）'}</option>
                     <option value="serial">系列连载（衔接上一集伏笔/老熟人）</option>
                   </select>
                 </label>
@@ -374,17 +424,19 @@ export function EpisodeDetailModal({
                   <span>默认生成模型</span>
                   <select value={modelId} onChange={(e) => setModelId(e.target.value as 'happywan' | 'wan-3.0')}>
                     <option value="happywan">HappyWan（480p · 支持多图 + 多参考音频 Audio 1~5）</option>
-                    <option value="wan-3.0">Wan 3.0（30秒）</option>
+                    <option value="wan-3.0">{fishing?'Wan 3.0（480p · 不传参考配音）':'Wan 3.0（30秒）'}</option>
                   </select>
                 </label>
               </div>
+              {fishing&&<FishingFields serial={seriesMode==='serial'} value={fishing} onChange={setFishing}/>}
+              {fishing&&modelId==='wan-3.0'&&(voiceAudioIds.length>0||shots.some(s=>s.useEpisodeVoice&&s.voiceAudioIds?.length))&&<div className="ep-alert error">Wan 3.0 不传入参考配音。请在「资产与配音」和分镜中核对绑定，或切换至 HappyWan。</div>}
               <label className="ep-field highlight">
-                <span>开头 0–3 秒“我”的铺垫句（整集剧情总开关）</span>
+                <span>{fishing?'前 3 秒 · 第一眼看见什么':'开头 0–3 秒“我”的铺垫句（整集剧情总开关）'}</span>
                 <input
                   value={openingLine}
                   maxLength={240}
                   onChange={(e) => setOpeningLine(e.target.value)}
-                  placeholder="例如：不是吧一点吃的都没有了 / 蕾娜，这野生动物多"
+                  placeholder={fishing?'一只空鱼桶正往河中央游去':'例如：不是吧一点吃的都没有了 / 蕾娜，这野生动物多'}
                 />
               </label>
               <label className="ep-field">
@@ -397,12 +449,12 @@ export function EpisodeDetailModal({
                 />
               </label>
               <label className="ep-field">
-                <span>完整剧本（与 AI 讨论定稿后的分拍剧情与台词）</span>
+                <span>{fishing?'读本草稿（改完后请同步核对分镜提示词）':'完整剧本（与 AI 讨论定稿后的分拍剧情与台词）'}</span>
                 <textarea
                   rows={7}
                   value={scriptText}
                   onChange={(e) => setScriptText(e.target.value)}
-                  placeholder="Beat 1 开场铺垫 → Beat 2 异常征兆 → Beat 3 贴脸交互 → Beat 4 尾杀/反转收尾"
+                  placeholder={fishing?'第一眼 → 观众误判 → 新证据 → 动作回报':'Beat 1 开场铺垫 → Beat 2 异常征兆 → Beat 3 贴脸交互 → Beat 4 尾杀/反转收尾'}
                 />
               </label>
 
@@ -410,7 +462,7 @@ export function EpisodeDetailModal({
                 <div className="ep-sub-head">
                   <div>
                     <strong>极简白字 & 括号心声字幕时间轴（供 ffmpeg 合成压制）</strong>
-                    <span className="ep-muted">居中白字微黑边，不破坏实拍感；玩偶潜台词选「括号心声」</span>
+                    <span className="ep-muted">{fishing?'对白对准说话时间，避开鱼眼、竿尖和游戏操作区。角色潜台词可选「括号心声」。':'居中白字微黑边，不破坏实拍感；玩偶潜台词选「括号心声」'}</span>
                   </div>
                   <div className="ep-inline-btns">
                     <button type="button" className="ep-btn small" onClick={() => addSubtitle('normal')}>
@@ -488,6 +540,17 @@ export function EpisodeDetailModal({
 
           {tab === 'assets' && (
             <div className="ep-assets-tab">
+              {fishing&&<FishingInherit sourceId={sourceId} episodes={episodes} episodeId={episode.id} assets={assets} voices={voices} onSource={setSource}
+              onApply={(a,v,next)=>{
+                const newArt=[...new Set([...assetIds,...a])];
+                const newAudio=[...new Set([...voiceAudioIds,...v])];
+                if(newArt.length>20||newAudio.length>5){
+                  setErr('引用后超出本集 20 张图或 5 条配音的限制，请减少所选内容。');return false;
+                }
+                setErr(''); setAssetIds(newArt);setVoiceAudioIds(newAudio);
+                if(next){setFishing({...fishing,previous:next});setSeriesMode('serial')}
+                return true;
+              }}/>}
               <div className="ep-voice-select-box" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                 <div className="ep-sub-head">
                   <div>
@@ -563,7 +626,7 @@ export function EpisodeDetailModal({
                 <div>
                   <strong>勾选本集出场角色与动物资产（已选 {assetIds.length} 项）</strong>
                   <span className={assetIds.length > 3 ? 'ep-warn-text' : 'ep-muted'}>
-                    {assetIds.length > 3
+                    {fishing?'按照绑定顺序使用。分镜留空会沿用本集所选图。':assetIds.length > 3
                       ? '建议单镜严控“2+1”同框上限（1位原样角色 + 1–2只动物）防画面拥挤！'
                       : '选好后将作为新建分镜的默认绑定图，可在各分镜内单独微调顺序。'}
                   </span>
@@ -600,20 +663,20 @@ export function EpisodeDetailModal({
             <div className="ep-shots-tab">
               <div className="ep-sub-head">
                 <div>
-                  <strong>分镜与视频生成（HappyWan 480p · 建议 20 秒以内，支持多角色参考音频与单镜重抽）</strong>
-                  <span className="ep-muted">严格走工作台业务账本与报价确认流程，绝不静默扣费。</span>
+                  <strong>{fishing?'AI 分镜 · '+(modelId==='happywan'?'HappyWan':'Wan 3.0')+' 480p · 录屏另剪，不计入报价':'分镜与视频生成（HappyWan 480p · 建议 20 秒以内，支持多角色参考音频与单镜重抽）'}</strong>
+                  <span className="ep-muted">{fishing?'只核算已选镜头。查看报价会保存本集，不会提交生成。':'严格走工作台业务账本与报价确认流程，绝不静默扣费。'}</span>
                 </div>
                 <div className="ep-inline-btns">
-                  <button type="button" className="ep-btn small" onClick={addShot}>
+                  <button type="button" className="ep-btn small" onClick={addShot} disabled={Boolean(fishing&&shots.length>=20)}>
                     + 新增分镜
                   </button>
                   <button
                     type="button"
                     className="ep-btn coral small"
-                    onClick={() => void handleQuoteAllPending()}
-                    disabled={busy || shots.length === 0}
+                    onClick={() => void quoteShots(fishing?selectedShots:undefined)}
+                    disabled={busy || shots.length === 0 || Boolean(fishing&&!selectedShots.length)}
                   >
-                    ▷ 本集待产镜头汇总报价
+                    {fishing?'查看所选报价 · '+selectedShots.length+' 镜':'▷ 本集待产镜头汇总报价'}
                   </button>
                 </div>
               </div>
@@ -626,6 +689,9 @@ export function EpisodeDetailModal({
                     <div key={shot.id} className="ep-shot-card">
                       <div className="ep-shot-head">
                         <div className="ep-shot-head-left">
+                          {fishing&&<input type="checkbox" aria-label={'选取镜头 '+shot.shotNo} checked={selectedShots.includes(shot.id)}
+                            disabled={!!shot.jobState&&['SAVED','APPROVED','SENDING','ACCEPTED','RUNNING','SUCCEEDED','UNKNOWN'].includes(shot.jobState)}
+                            onChange={e=>setSelectedShots(e.target.checked?[...selectedShots,shot.id]:selectedShots.filter(id=>id!==shot.id))}/>}
                           <span className="ep-no-badge">镜头 {shot.shotNo}</span>
                           <input
                             className="ep-shot-title-in"
@@ -666,16 +732,17 @@ export function EpisodeDetailModal({
                             />
                             {(() => {
                               const eff = (shot.voiceAudioIds?.length ? shot.voiceAudioIds : effectiveEpisodeVoices).length;
+                              if (fishing && !eff) return '配音可选';
                               return eff > 1 ? `带 Audio 1~${eff}` : eff === 1 ? '带 Audio 1' : '带参考配音';
                             })()}
                           </label>
                           <button
                             type="button"
                             className="ep-btn small teal"
-                            onClick={() => void handleQuoteSingleShot(shot.id)}
+                            onClick={() => void quoteShots([shot.id])}
                             disabled={busy || !shot.prompt.trim()}
                           >
-                            {shot.jobState ? '重抽此镜(报价)' : '单镜报价'}
+                            {fishing?(shot.jobState==='SAVED'?'单镜重做报价':'单镜报价'):shot.jobState ? '重抽此镜(报价)' : '单镜报价'}
                           </button>
                           <button type="button" className="icon-button small" onClick={() => removeShot(idx)} aria-label="删除镜头">
                             <Icon name="trash" size={14} />
@@ -729,7 +796,7 @@ export function EpisodeDetailModal({
                         className="ep-shot-prompt"
                         value={shot.prompt}
                         onChange={(e) => updateShot(idx, { prompt: e.target.value })}
-                        placeholder="编写本镜 HappyWan 提示词：写清现实场景、Image 1 / Image 2 站位与动作、Audio 1 / Audio 2 / Audio 3 角色音色与台词拖音，无字幕无水印……"
+                        placeholder={fishing?'交代首帧与光向、角色位置、拉力与动作、镜尾衔接、环境音或实际绑定的对白。':'编写本镜 HappyWan 提示词：写清现实场景、Image 1 / Image 2 站位与动作、Audio 1 / Audio 2 / Audio 3 角色音色与台词拖音，无字幕无水印……'}
                       />
 
                       {shot.errorMessage && <div className="ep-alert error">{shot.errorCode}: {shot.errorMessage}</div>}
@@ -757,11 +824,12 @@ export function EpisodeDetailModal({
 
           {tab === 'compose' && (
             <div className="ep-compose-tab">
+              {fishing&&<FishingHandoff value={fishing} onChange={setFishing}/>}
               <div className="ep-compose-bar">
                 <div>
-                  <strong>ffmpeg 单集自动拼接 & 极简字幕压制</strong>
+                  <strong>{fishing?'拼接 AI 镜头并导出剪辑单':'ffmpeg 单集自动拼接 & 极简字幕压制'}</strong>
                   <p className="ep-muted">
-                    {allShotsSaved
+                    {fishing?'已收片 '+shots.filter(s=>s.jobState==='SAVED').length+'/'+shots.length+' 镜。'+(fishing.ending==='gameplay'?'这里只导出 AI 段，真实录屏请按剪辑单接入。':'收齐所有镜头后可合成，导出后需人工核对。'):allShotsSaved
                       ? `全部分镜 (${shots.length}/${shots.length}) 已成片，可立即合成纯净版与 CAICAI 同款极简白字/括号字幕版。`
                       : `当前仅有 ${shots.filter((s) => s.jobState === 'SAVED').length}/${shots.length} 段分镜成片，全部生成完成后即可一键合成。`}
                   </p>
@@ -777,7 +845,7 @@ export function EpisodeDetailModal({
                     onClick={() => void handleCompose()}
                     disabled={busy || !allShotsSaved}
                   >
-                    {busy ? '合成中…' : '▶ 一键合成单集成片'}
+                    {busy ? '合成中…' : fishing?.ending==='gameplay'?'合成 AI 段与剪辑单':'▶ 一键合成单集成片'}
                   </button>
                 </div>
               </div>

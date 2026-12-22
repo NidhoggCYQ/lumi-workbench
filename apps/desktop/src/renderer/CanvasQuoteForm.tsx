@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { projectRoles, stories } from '../../../../packages/contracts/src/project-library.js';
+import {
+  FISHING_PROJECT_ID,
+  fishingStories,
+  projectRoles,
+  stories as originalStories,
+} from '../../../../packages/contracts/src/project-library.js';
 import {
   MAX_REFERENCE_BYTES,
   VIDEO_GENERATION,
@@ -38,7 +43,8 @@ export function CanvasQuoteForm({
   const [models, setModels] = useState<Model[]>([]);
   const [modelId, setModelId] = useState<AllowedVideoModelId>(VIDEO_GENERATION.modelId);
   const { resolution } = VIDEO_GENERATION;
-  const [storyId, setStoryId] = useState('tool-replace');
+  const stories = projectId === FISHING_PROJECT_ID ? fishingStories : originalStories;
+  const [storyId, setStoryId] = useState<string>(stories[0].id);
   const [ratio, setRatio] = useState(['9:16', '16:9', '1:1'].includes(draft.ratio ?? '') ? draft.ratio! : '9:16');
   const [seconds, setSeconds] = useState(String(Number.parseInt(String(draft.duration ?? ''), 10) || 5));
   const [roles, setRoles] = useState<string[]>([]);

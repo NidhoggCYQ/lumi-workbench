@@ -113,7 +113,7 @@ export function readBridge(
           workflowSteps: summarizeWorkflowForAi(workflow.graph),
           production: false,
         };
-        label = '已读取当前项目、5 套剧情与角色要求版本';
+        label = `已读取当前项目、${allMaterials.filter((item) => item.kind === 'story').length} 套剧情与角色要求版本`;
       } else if (request.tool === 'lumi_context_read') {
         const args = argumentsByTool.lumi_context_read.parse(request.args),
           item = library.get(args.storyId, scope.projectId);

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { ScriptedModel } from '../tests/fakes/scripted-model.ts';
 import { FakeVideoPlatforms } from '../tests/fakes/video-platforms.ts';
@@ -28,6 +29,7 @@ try {
     env: { ...devEnv(), LUMI_SOURCE_ROOT: root, LUMI_TEST_PROFILE: profile, LUMI_BACKGROUND_TEST: '1' },
   });
   const page = await app.firstWindow();
+  await openArchive(page);
   page.setDefaultTimeout(10000);
   page.on('pageerror', (error) => console.error(error.stack));
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
@@ -53,7 +55,9 @@ try {
   await frame.locator('textarea').first().fill('15秒，竖屏。咕嘎和筋肉狗从小扫帚换到清扫车。');
   await frame.getByRole('button', { name: '开始生成', exact: true }).click();
   const form = page.getByRole('dialog', { name: '画布视频报价' });
-  await expect(form).toContainText('视频规格 Wan 3.0 · 480P');
+  await expect(form.getByLabel('视频模型（480P）')).toHaveValue('wan-3.0');
+  await expect(form.getByRole('option', { name: 'Wan 3.0 · 480P' })).toHaveCount(1);
+  await expect(form.getByRole('option', { name: 'HappyWan · 480P' })).toHaveCount(1);
   await form.getByLabel('成片名').fill('画布测试片');
   await form.getByLabel('时长（秒）').fill('5');
   await form.getByRole('checkbox', { name: '咕嘎' }).check();

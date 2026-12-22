@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fishingStoryIds } from './project-library.js';
 import { WorkspaceId } from './workspace.js';
 
 export const EpisodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'EPISODE_ID_INVALID');
@@ -47,6 +48,22 @@ export type EpisodeShot = z.infer<typeof EpisodeShot>;
 export const EpisodeSeriesMode = z.enum(['standalone', 'serial']);
 export type EpisodeSeriesMode = z.infer<typeof EpisodeSeriesMode>;
 
+export const FishingBrief = z.strictObject({
+  storyId: z.enum(fishingStoryIds).default('fish-relay'),
+  ending: z.enum(['story', 'gameplay']).default('story'),
+  code: z.string().trim().max(48).default(''),
+  tags: z.string().trim().max(100).default(''),
+  previous: z.string().trim().max(500).default(''),
+  payoff: z.string().trim().max(500).default(''),
+  next: z.string().trim().max(500).default(''),
+  recording: z.string().trim().max(260).default(''),
+  timeRange: z.string().trim().max(90).default(''),
+  transition: z.string().trim().max(500).default(''),
+  action: z.string().trim().max(160).default(''),
+  review: z.string().trim().max(1600).default(''),
+});
+export type FishingBrief = z.infer<typeof FishingBrief>;
+
 export const EpisodeUpsertInput = z.strictObject({
   projectId: WorkspaceId,
   id: EpisodeId.optional(),
@@ -54,6 +71,7 @@ export const EpisodeUpsertInput = z.strictObject({
   title: z.string().trim().min(1).max(80),
   openingLine: z.string().trim().max(240).default(''),
   summary: z.string().trim().max(400).default(''),
+  fishing: FishingBrief.optional(),
   seriesMode: EpisodeSeriesMode.default('standalone'),
   linkedPrevEpisodeId: EpisodeId.nullable().optional(),
   modelId: z.enum(['happywan', 'wan-3.0']).default('happywan'),
@@ -135,6 +153,7 @@ export type EpisodeView = {
   title: string;
   openingLine: string;
   summary: string;
+  fishing?: FishingBrief;
   seriesMode: EpisodeSeriesMode;
   linkedPrevEpisodeId: string | null;
   modelId: 'happywan' | 'wan-3.0';

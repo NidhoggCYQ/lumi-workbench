@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-import type { EpisodeShot, EpisodeSubtitleLine } from '../../../../packages/contracts/src/episodes.js';
+import { FISHING_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
+import { FishingBrief, type EpisodeShot, type EpisodeSubtitleLine } from '../../../../packages/contracts/src/episodes.js';
 
 type Params = Record<string, any>;
 
@@ -13,6 +14,7 @@ type EpisodeRow = {
   summary: string;
   seriesMode: 'standalone' | 'serial';
   linkedPrevEpisodeId: string | null;
+  fishingJson: string | null;
   modelId: 'happywan' | 'wan-3.0';
   scriptText: string;
   assetIdsJson: string;
@@ -80,6 +82,10 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
     );
     CREATE INDEX IF NOT EXISTS episodes_by_project ON episodes(projectId, episodeNo, createdAt);
 
+    CREATE TABLE IF NOT EXISTS fishing_episode_quotes (
+      quoteId TEXT NOT NULL, itemNo INTEGER NOT NULL, episodeId TEXT NOT NULL, shotId TEXT NOT NULL,
+      PRIMARY KEY (quoteId,itemNo)
+    );
     CREATE TABLE IF NOT EXISTS episode_assets (
       projectId TEXT NOT NULL REFERENCES workspace_projects(id),
       assetId TEXT NOT NULL,
@@ -122,6 +128,10 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
   );
   if (!episodeCols.has('voiceAudioIdsJson')) {
     db.exec("ALTER TABLE episodes ADD COLUMN voiceAudioIdsJson TEXT NOT NULL DEFAULT '[]'");
+  }
+
+  if (!episodeCols.has('fishingJson')) {
+    db.exec('ALTER TABLE episodes ADD COLUMN fishingJson TEXT');
   }
 
   function normalizeVoiceIds(ids: unknown, fallbackSingle?: string | null): string[] {
@@ -182,7 +192,10 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
     });
 
     const scriptDone = Boolean(row.title.trim() && (row.openingLine.trim() || row.scriptText.trim()));
-    const assetsDone = assetIds.length > 0 || shotViews.some((s) => s.roles.length > 0);
+    const assetsDone =
+      assetIds.length > 0 ||
+      shotViews.some((s) => s.roles.length > 0) ||
+      (row.projectId === FISHING_PROJECT_ID && (voiceAudioIds.length > 0 || shotViews.length > 0));
     const storyboardDone = shotViews.length > 0 && shotViews.every((s) => s.prompt.trim().length > 0);
 
     const terminalFailStates = new Set(['FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'VOID_NOT_CREATED']);
@@ -235,6 +248,7 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
       summary: row.summary,
       seriesMode: row.seriesMode,
       linkedPrevEpisodeId: row.linkedPrevEpisodeId,
+      ...(row.projectId === FISHING_PROJECT_ID ? { fishing: FishingBrief.parse(JSON.parse(row.fishingJson ?? '{}')) } : {}),
       modelId: row.modelId,
       scriptText: row.scriptText,
       assetIds,
@@ -281,6 +295,86 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
             const existing = p.id
               ? (db.prepare('SELECT * FROM episodes WHERE id=? AND projectId=?').get(p.id, p.projectId) as EpisodeRow | undefined)
               : undefined;
+            const fishing = p.projectId === FISHING_PROJECT_ID;
+            if (fishing && existing) {
+              p = {
+                openingLine: existing.openingLine,
+                summary: existing.summary,
+                seriesMode: existing.seriesMode,
+                modelId: existing.modelId,
+                scriptText: existing.scriptText,
+                assetIds: JSON.parse(existing.assetIdsJson),
+                shots: JSON.parse(existing.shotsJson),
+                subtitles: JSON.parse(existing.subtitlesJson),
+                ...p,
+              };
+            }
+            const sourceId =
+              p.linkedPrevEpisodeId === undefined && fishing ? (existing?.linkedPrevEpisodeId ?? null) : (p.linkedPrevEpisodeId ?? null);
+            if (fishing && sourceId) {
+              const seen = new Set<string>(p.id ? [p.id] : []);
+              let ancestor: string | null = sourceId;
+              while (ancestor) {
+                if (seen.has(ancestor)) throw new Error('不能把本集或它的后续集设为来源。');
+                seen.add(ancestor);
+                ancestor = getRow(p.projectId, ancestor).linkedPrevEpisodeId;
+              }
+            }
+            const brief = fishing ? FishingBrief.parse({ ...JSON.parse(existing?.fishingJson ?? '{}'), ...p.fishing }) : null;
+            let invalidateComposition = false;
+            if (fishing) {
+              const previous = existing ? hydrateEpisode(existing) : null;
+              const episodeVoices =
+                p.voiceAudioIds !== undefined || p.voiceAudioId !== undefined
+                  ? normalizeVoiceIds(p.voiceAudioIds, p.voiceAudioIds === undefined ? p.voiceAudioId : null)
+                  : (previous?.voiceAudioIds ?? []);
+              const ids = new Set<string>();
+              const nextShots = (p.shots ?? []) as EpisodeShot[];
+              p.shots = nextShots.map((shot) => {
+                if (ids.has(shot.id)) throw new Error('请使用不同的镜头编号。');
+                ids.add(shot.id);
+                const old = previous?.shots.find((s) => s.id === shot.id);
+                const signature = (s: EpisodeShot, model: string, assets: string[], voices: string[], story: string) =>
+                  JSON.stringify([
+                    model,
+                    story,
+                    s.prompt,
+                    s.durationSeconds,
+                    s.aspectRatio,
+                    s.roles.length ? s.roles : assets,
+                    s.useEpisodeVoice ? (s.voiceAudioIds?.length ? s.voiceAudioIds : s.voiceAudioId ? [s.voiceAudioId] : voices) : [],
+                  ]);
+                const same =
+                  previous &&
+                  old &&
+                  signature(old, previous.modelId, previous.assetIds, previous.voiceAudioIds, previous.fishing!.storyId) ===
+                    signature(shot, p.modelId, p.assetIds ?? [], episodeVoices, brief!.storyId);
+                if (!same) invalidateComposition = true;
+                return {
+                  ...shot,
+                  quoteId: same ? old?.quoteId : null,
+                  quoteItemNo: same ? old?.quoteItemNo : null,
+                  jobId: same ? old?.jobId : null,
+                };
+              });
+              if (
+                previous &&
+                (previous.shots.map((s) => s.id).join(',') !== nextShots.map((s) => s.id).join(',') ||
+                  JSON.stringify(previous.subtitles) !== JSON.stringify(p.subtitles))
+              )
+                invalidateComposition = true;
+              if (previous) {
+                for (const old of previous.shots) {
+                  if (
+                    old.jobState &&
+                    ['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN'].includes(old.jobState) &&
+                    !(p.shots as EpisodeShot[]).some((s) => s.id === old.id && s.quoteId === old.quoteId)
+                  ) {
+                    throw new Error('该镜头仍在处理或状态待核对，请先查原任务。');
+                  }
+                }
+              }
+            }
             if (existing) {
               const existingVoiceIds = normalizeVoiceIds(
                 existing.voiceAudioIdsJson ? JSON.parse(existing.voiceAudioIdsJson) : [],
@@ -300,7 +394,7 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
                 p.openingLine ?? '',
                 p.summary ?? '',
                 p.seriesMode ?? 'standalone',
-                p.linkedPrevEpisodeId ?? null,
+                sourceId,
                 p.modelId ?? 'happywan',
                 p.scriptText ?? '',
                 JSON.stringify(p.assetIds ?? []),
@@ -308,10 +402,21 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
                 JSON.stringify(nextVoiceIds),
                 JSON.stringify(p.shots ?? []),
                 JSON.stringify(p.subtitles ?? []),
-                now,
+                fishing ? Math.max(now, existing.updatedAt + 1) : now,
                 existing.id,
                 p.projectId,
               );
+              if (brief) {
+                db.prepare('UPDATE episodes SET fishingJson=? WHERE id=? AND projectId=?').run(
+                  JSON.stringify(brief),
+                  existing.id,
+                  p.projectId,
+                );
+                if (invalidateComposition)
+                  db.prepare(
+                    'UPDATE episodes SET composedPath=NULL, composedSubtitledPath=NULL, composedDurationSec=NULL WHERE id=? AND projectId=?',
+                  ).run(existing.id, p.projectId);
+              }
               return hydrateEpisode(getRow(p.projectId, existing.id));
             }
             const maxNo =
@@ -328,7 +433,7 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
                 ? normalizeVoiceIds(p.voiceAudioIds)
                 : p.voiceAudioId !== undefined
                   ? normalizeVoiceIds([], p.voiceAudioId)
-                  : normalizeVoiceIds([], defaultVoice);
+                  : normalizeVoiceIds([], fishing ? null : defaultVoice);
             db.prepare(
               'INSERT INTO episodes (id, projectId, episodeNo, title, openingLine, summary, seriesMode, linkedPrevEpisodeId, modelId, scriptText, assetIdsJson, voiceAudioId, voiceAudioIdsJson, shotsJson, subtitlesJson, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             ).run(
@@ -339,7 +444,7 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
               p.openingLine ?? '',
               p.summary ?? '',
               p.seriesMode ?? 'standalone',
-              p.linkedPrevEpisodeId ?? null,
+              sourceId,
               p.modelId ?? 'happywan',
               p.scriptText ?? '',
               JSON.stringify(p.assetIds ?? []),
@@ -350,13 +455,30 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
               now,
               now,
             );
+            if (brief) {
+              db.prepare('UPDATE episodes SET fishingJson=? WHERE id=? AND projectId=?').run(JSON.stringify(brief), id, p.projectId);
+            }
             return hydrateEpisode(getRow(p.projectId, id));
           })
           .immediate();
       }
       case 'episodes.delete': {
         workspace('workspace.project', { projectId: p.projectId });
-        getRow(p.projectId, p.episodeId);
+        const target = getRow(p.projectId, p.episodeId);
+        if (p.projectId === FISHING_PROJECT_ID) {
+          if (
+            hydrateEpisode(target).shots.some(
+              (s) => s.jobState && ['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN'].includes(s.jobState),
+            )
+          ) {
+            throw new Error('该集有未完成或待核对的任务，请先查原任务。');
+          }
+          db.prepare('UPDATE episodes SET linkedPrevEpisodeId=NULL, updatedAt=? WHERE projectId=? AND linkedPrevEpisodeId=?').run(
+            Date.now(),
+            p.projectId,
+            p.episodeId,
+          );
+        }
         db.prepare('DELETE FROM episodes WHERE id=? AND projectId=?').run(p.episodeId, p.projectId);
         return { deleted: true, id: p.episodeId };
       }
@@ -375,14 +497,40 @@ export function episodeCommands(db: Database.Database, workspace: ReturnType<typ
             for (const [epId, list] of byEp) {
               const row = getRow(p.projectId, epId);
               const shots = JSON.parse(row.shotsJson) as EpisodeShot[];
+              if (p.projectId === FISHING_PROJECT_ID) {
+                if (p.revisions?.[epId] !== row.updatedAt || list.some((ref) => !shots.some((s) => s.id === ref.shotId))) {
+                  throw new Error('报价过程中分集已被修改，重新打开核对后再报价。');
+                }
+                if (
+                  hydrateEpisode(row).shots.some(
+                    (s) =>
+                      list.some((ref) => ref.shotId === s.id) &&
+                      s.jobState &&
+                      ['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN'].includes(s.jobState),
+                  )
+                ) {
+                  throw new Error('该镜头正在处理，请先查原任务。');
+                }
+                db.prepare(
+                  'UPDATE episodes SET composedPath=NULL,composedSubtitledPath=NULL,composedDurationSec=NULL WHERE id=? AND projectId=?',
+                ).run(epId, p.projectId);
+              }
               const next = shots.map((shot) => {
                 const hit = list.find((b) => b.shotId === shot.id);
                 if (!hit) return shot;
+                if (p.projectId === FISHING_PROJECT_ID) {
+                  db.prepare('INSERT INTO fishing_episode_quotes (quoteId,itemNo,episodeId,shotId) VALUES (?,?,?,?)').run(
+                    hit.quoteId,
+                    hit.quoteItemNo,
+                    epId,
+                    shot.id,
+                  );
+                }
                 return { ...shot, quoteId: hit.quoteId, quoteItemNo: hit.quoteItemNo, jobId: null };
               });
               db.prepare('UPDATE episodes SET shotsJson=?, updatedAt=? WHERE id=? AND projectId=?').run(
                 JSON.stringify(next),
-                now,
+                p.projectId === FISHING_PROJECT_ID ? Math.max(now, row.updatedAt + 1) : now,
                 epId,
                 p.projectId,
               );

@@ -5,7 +5,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { roleAssets } from '../../../../packages/contracts/src/project-library.js';
+import { fishingGuide } from '../../../../packages/contracts/src/fishing-workflow.js';
+import { FISHING_PROJECT_ID, fishingStoryIds, roleAssets } from '../../../../packages/contracts/src/project-library.js';
 import {
   canGenerateVideo,
   VIDEO_ALLOWED_MODEL_IDS,
@@ -33,7 +34,7 @@ const item = {
       maxLength: 120,
       description: 'AI 构思的简短活人口语抖音发布标题（6—12字、单行利落、有梗留悬念、不含内部编号，严禁20—35字复述全剧情的AI总结腔；凡应项目标题须围绕出场凡应角色铠/蕾娜/逻华，或一起写凡应角色和咕嘎，尽量不单写咕嘎）。',
     },
-    storyId: { type: 'string', enum: ['tool-replace', 'door-reveal', 'milk-tea-prank', 'mischief', 'giant-chase', 'guga-singing', 'qiyi-adventure'] },
+    storyId: { type: 'string', enum: ['tool-replace', 'door-reveal', 'milk-tea-prank', 'mischief', 'giant-chase', 'guga-singing', 'qiyi-adventure', ...fishingStoryIds] },
     prompt: { type: 'string', minLength: 1, maxLength: 12000, description: '已自查、修正、复查的完整纯提示词' },
     replaces: {
       type: 'object',
@@ -253,6 +254,20 @@ export const EXTERNAL_TOOLS = [
         openingLine: { type: 'string', maxLength: 240, description: '视频开头 0-3 秒“我”的铺垫句' },
         summary: { type: 'string', maxLength: 400 },
         seriesMode: { type: 'string', enum: ['standalone', 'serial'] },
+        linkedPrevEpisodeId: { type: ['string','null'], maxLength:64 },
+        fishing: {
+          type: 'object', additionalProperties:false,
+          description: '仅钓鱼项目。传 id 更新时保留未提供的字段，传数组替换整组。实机段写入 recording、timeRange、transition、action，绝不放进 shots。',
+          properties: {
+            storyId: { type:'string', enum:[...fishingStoryIds] },
+            ending: { type:'string', enum:['story','gameplay'] },
+            code:{type:'string',maxLength:48}, tags:{type:'string',maxLength:100},
+            previous:{type:'string',maxLength:500},payoff:{type:'string',maxLength:500},next:{type:'string',maxLength:500},
+            recording:{type:'string',maxLength:260},timeRange:{type:'string',maxLength:90},
+            transition:{type:'string',maxLength:500},action:{type:'string',maxLength:160},
+            review:{type:'string',maxLength:1600},
+          },
+        },
         modelId: { type: 'string', enum: ['happywan', 'wan-3.0'] },
         scriptText: { type: 'string', maxLength: 24000 },
         assetIds: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 120 } },
@@ -402,7 +417,7 @@ export function externalTools(deps: {
           projectId: project.id,
         });
         return {
-          guide: GUIDE,
+          guide: project.id === FISHING_PROJECT_ID ? fishingGuide : GUIDE,
           workflowCustomized: workflow.customized,
           workflowSteps: summarizeWorkflowForAi(workflow.graph),
           referenceFolder: deps.production().customReferences.inbox,

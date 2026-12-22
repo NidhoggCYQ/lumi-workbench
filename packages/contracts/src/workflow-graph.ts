@@ -4,7 +4,19 @@ import { WorkspaceId } from './workspace.js';
 export const WorkflowActor = z.enum(['user', 'ai', 'tool', 'model']);
 export type WorkflowActor = z.infer<typeof WorkflowActor>;
 
-export const WorkflowTargetPage = z.enum(['', 'chat', 'canvas', 'library', 'daily', 'analytics', 'billing', 'settings', 'tasks', 'review']);
+export const WorkflowTargetPage = z.enum([
+  '',
+  'chat',
+  'canvas',
+  'library',
+  'episodes',
+  'daily',
+  'analytics',
+  'billing',
+  'settings',
+  'tasks',
+  'review',
+]);
 export type WorkflowTargetPage = z.infer<typeof WorkflowTargetPage>;
 
 export const WorkflowMetricKey = z.enum(['', 'pendingQuotes', 'activeJobs', 'unknownJobs', 'savedJobs', 'reviewedJobs']);
@@ -301,7 +313,7 @@ const ACTOR_LABEL: Record<WorkflowActor, string> = {
 };
 
 /** Converts the active workflow graph into concise ordered instructions for AI/MCP. */
-export function summarizeWorkflowForAi(graph: WorkflowGraph): string {
+export function workflowOrder(graph: WorkflowGraph) {
   const active = graph.nodes.filter((node) => node.enabled);
   const byId = new Map(active.map((node) => [node.id, node]));
   const inDegree = new Map<string, number>(active.map((node) => [node.id, 0]));
@@ -336,6 +348,11 @@ export function summarizeWorkflowForAi(graph: WorkflowGraph): string {
     if (!visited.has(node.id)) ordered.push(node);
   }
 
+  return { ordered, loops };
+}
+
+export function summarizeWorkflowForAi(graph: WorkflowGraph): string {
+  const { ordered, loops } = workflowOrder(graph);
   const lines = ordered.map((node, index) => {
     const refs = node.materialIds.length ? `；参考资料：${node.materialIds.join('、')}` : '';
     const detail = node.instruction.trim() || node.summary;

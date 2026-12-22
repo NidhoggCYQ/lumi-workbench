@@ -2,6 +2,7 @@
 // platform (both loopback). Keys are entered through the settings UI (encrypted store path),
 // the quote is confirmed by tapping a quick reply, and the saved file is checked on disk.
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { cacheRoot, buildRoot, root, evidenceRoot, devEnv } from './paths.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -57,6 +58,7 @@ const app = await launchElectronTest({
 const checks = [];
 try {
   const page = await app.firstWindow();
+  await openArchive(page);
   page.setDefaultTimeout(30000);
   await page.setViewportSize({ width: 1280, height: 800 });
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
@@ -152,7 +154,7 @@ try {
   const progress = daily.getByLabel('筛选当前进度');
   await expect(dailyRows).toHaveCount(1);
   await expect(dailyRows.first()).toContainText('满院落叶清扫');
-  await expect(dailyRows.first().getByRole('button', { name: '删除未确认报价 满院落叶清扫' })).toBeDisabled();
+  await expect(dailyRows.first().getByRole('button', { name: '删除未确认报价 1-满院落叶清扫', exact: true })).toBeDisabled();
   await expect(daily.locator('.batch-summary > div').first()).toHaveText(/1\s*制作任务/);
   await progress.selectOption('quote');
   await expect(dailyRows).toHaveCount(1);
@@ -164,7 +166,9 @@ try {
   checks.push('Daily batches count confirmed jobs only, and unconfirmed items remain accessible separately');
 
   await page.getByRole('button', { name: '计费', exact: true }).click();
-  await expect(page.getByRole('region', { name: '视频生成费用' })).toContainText('¥4.50');
+  for (const section of ['今日视频费用', '区间视频费用', '费用明细']) {
+    await expect(page.getByRole('region', { name: section, exact: true })).toContainText('¥4.50');
+  }
   await shot('14-billing-real');
   checks.push('Task list and billing show the real job and confirmed amount');
 

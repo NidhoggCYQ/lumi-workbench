@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,7 @@ async function attach() {
     timeout: 30000,
   });
   page = await app.firstWindow();
+  await openArchive(page);
   page.setDefaultTimeout(10000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (req) => {
@@ -29,7 +31,7 @@ const tab = (name) => page.getByRole('tab', { name, exact: false });
 const openCanvas = async () => {
   await tab('画布').click();
   frame = page.frameLocator('iframe[title="BeatDesign 媒体画布"]');
-  await expect(frame.locator('.react-flow')).toBeVisible();
+  await expect(frame.locator('.react-flow')).toBeVisible({ timeout: 20000 });
   await expect(frame.locator('.lumi-canvas-bar')).toContainText('修改已保存');
 };
 const currentView = async () => ({

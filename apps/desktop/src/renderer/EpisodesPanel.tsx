@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   EpisodeAssetView,
   EpisodeView,
@@ -6,12 +6,16 @@ import type {
 } from '../../../../packages/contracts/src/episodes.js';
 import type { Project } from './ui.js';
 import { Icon } from './ui.js';
+import { FISHING_PROJECT_ID, fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
+import { FishingStart, FishingDraft, FishingIdeas, type NewFishingEpisode } from './FishingStudio.js';
+import { fishingStatus, fishingCosts } from './FishingFields.js';
 import { EpisodeDetailModal } from './EpisodeDetailModal.js';
 
 type Props = {
   projectId: string;
   projects: Project[];
   onProject: (projectId: string) => void;
+  onRead: (id: string) => void;
 };
 
 type PendingQuoteState = {
@@ -25,7 +29,18 @@ type PendingQuoteState = {
     notReadyReason: string | null;
     items: { no: number; title: string; durationSeconds: number; amount: string; basis: string }[];
   };
-  boundShots: { itemNo: number; episodeId: string; shotId: string; title: string; hasVoiceAudio: boolean; voiceAudioCount?: number }[];
+  boundShots: {
+    itemNo: number;
+    episodeId: string;
+    shotId: string;
+    title: string;
+    hasVoiceAudio: boolean;
+    voiceAudioCount?: number;
+    storyId?: string;
+    roleIds?: string[];
+    voiceIds?: string[];
+    prompt?: string;
+  }[];
 };
 
 const STAGE_LABELS: { key: keyof EpisodeView['stages']; label: string }[] = [
@@ -60,7 +75,10 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export function EpisodesPanel({ projectId, projects, onProject }: Props) {
+export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props) {
+  const fishing=projectId===FISHING_PROJECT_ID;
+  const [template,setTemplate]=useState<FishingStoryId|null>(null);
+  const [ideas,setIdeas]=useState(false);
   const [episodes, setEpisodes] = useState<EpisodeView[]>([]);
   const [assets, setAssets] = useState<EpisodeAssetView[]>([]);
   const [voices, setVoices] = useState<EpisodeVoiceView[]>([]);
@@ -71,6 +89,10 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
   const [pendingQuote, setPendingQuote] = useState<PendingQuoteState | null>(null);
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
+  const quoteBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (pendingQuote && fishing) quoteBar.current?.scrollIntoView({ block: 'nearest' });
+  }, [pendingQuote, fishing]);
   const [banner, setBanner] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   // Asset/Voice drawer state
@@ -108,17 +130,61 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
   useEffect(() => {
     const running = episodes.some((ep) => ep.stages.video === 'active');
     if (!running) return;
-    const timer = setInterval(() => void loadAll(), 4000);
-    return () => clearInterval(timer);
-  }, [episodes, loadAll]);
+    if (
+      fishing &&
+      (activeEpisodeId ||
+        !episodes.some((ep) =>
+          ep.shots.some((s) => s.jobState && ['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED'].includes(s.jobState)),
+        ))
+    )
+      return;
+    let stopped = false;
+    let loading = false;
+    const timer = setInterval(async () => {
+      if (!fishing) {
+        void loadAll();
+        return;
+      }
+      if (loading) return;
+      loading = true;
+      try {
+        const fresh = await window.lumi.call('episodesList', { projectId });
+        if (!stopped) setEpisodes(fresh);
+      } catch (err) {
+        if (!stopped) setBanner({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        loading = false;
+      }
+    }, 4000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [episodes, loadAll, activeEpisodeId, fishing, projectId]);
 
   const readyCount = useMemo(() => episodes.filter((e) => e.status === 'ready').length, [episodes]);
-  const pendingEpisodes = useMemo(() => episodes.filter((e) => e.status !== 'ready'), [episodes]);
+  const pendingEpisodes = useMemo(
+    () =>
+      episodes.filter((e) =>
+        fishing
+          ? e.shots.some((s) => s.prompt.trim() && s.jobState !== 'SAVED') &&
+            !e.shots.some((s) => s.jobState && ['APPROVED', 'SENDING', 'ACCEPTED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN'].includes(s.jobState))
+          : e.status !== 'ready',
+      ),
+    [episodes, fishing],
+  );
   const allPendingSelected = pendingEpisodes.length > 0 && pendingEpisodes.every((e) => selectedIds.has(e.id));
   const activeEpisode = useMemo(() => episodes.find((e) => e.id === activeEpisodeId) ?? null, [episodes, activeEpisodeId]);
   const defaultVoice = useMemo(() => voices.find((v) => v.isDefault) ?? null, [voices]);
 
+  function clearPendingFishingQuote() {
+    if (!fishing) return;
+    setPendingQuote(null);
+    setConfirmText('');
+  }
+
   function toggleSelect(id: string) {
+    clearPendingFishingQuote();
     setSelectedIds((prev) => {
       const next = new Set(prev);
       next.has(id) ? next.delete(id) : next.add(id);
@@ -127,7 +193,8 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
   }
 
   function toggleSelectAllPending() {
-    if (allPendingSelected) {
+    clearPendingFishingQuote();
+    if (allPendingSelected || (fishing && !pendingEpisodes.length)) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(pendingEpisodes.map((e) => e.id)));
@@ -148,7 +215,8 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
     }
   }
 
-  async function createEpisode() {
+  async function createEpisode(draft?:NewFishingEpisode) {
+    if(fishing && !draft) {setTemplate('fish-relay');return;}
     setBusy(true);
     setBanner(null);
     try {
@@ -156,17 +224,23 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
       const created = (await window.lumi.call('episodeUpsert', {
         projectId,
         episodeNo: nextNo,
-        title: `第 ${String(nextNo).padStart(2, '0')} 集 · 新奇遇`,
-        openingLine: '',
-        summary: '待与 AI 讨论开场铺垫句与分镜剧本',
-        seriesMode: 'standalone',
+        title: draft?.title ?? `第 ${String(nextNo).padStart(2, '0')} 集 · 新奇遇`,
+        openingLine: draft?.openingLine??'',
+        summary: draft?.summary??'待与 AI 讨论开场铺垫句与分镜剧本',
+        seriesMode: draft?.seriesMode??'standalone',
         modelId: 'happywan',
-        scriptText: '',
+        scriptText: draft?.scriptText??'',
+        ...(draft?{voiceAudioIds:[], fishing:{
+          storyId:draft.storyId,ending:draft.ending,transition:draft.transition,next:draft.next,
+          code:'DY-'+String(nextNo).padStart(3,'0')+'-A',
+          tags:draft.storyId==='fish-lab'?'实验':'',
+        }}:{}),
         assetIds: [],
-        shots: [],
+        shots: draft?.shots??[],
         subtitles: [],
       })) as EpisodeView;
       await loadAll();
+      setTemplate(null);
       setActiveEpisodeId(created.id);
     } catch (e) {
       setBanner({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
@@ -179,10 +253,22 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
     episodeIds: string[],
     shotFilter?: { episodeId: string; shotId: string }[],
     modelId: 'happywan' | 'wan-3.0' = 'happywan',
+    saved?: EpisodeView,
   ) {
     setBusy(true);
     setBanner(null);
     try {
+      if (fishing) {
+        setPendingQuote(null);
+        setConfirmText('');
+        const choices = saved ? [saved] : episodes.filter((e) => episodeIds.includes(e.id));
+        if (!choices.length) throw new Error('请先勾选分集。');
+        if (!shotFilter) {
+          if (choices.some((e) => !e.shots.length)) throw new Error('所选草稿缺少分镜，请先补好再报价。');
+          if (choices.some((e) => e.modelId !== choices[0]!.modelId)) throw new Error('选中了不同模型，请按模型分别报价。');
+          modelId = choices[0]!.modelId;
+        }
+      }
       const res = (await window.lumi.call('episodeQuoteBatch', {
         projectId,
         episodeIds,
@@ -190,10 +276,11 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
         modelId,
       })) as PendingQuoteState;
       setPendingQuote(res);
-      setConfirmText(`费用 ${res.quote.total} 我确认，开始生成`);
+      setConfirmText(fishing ? '' : `费用 ${res.quote.total} 我确认，开始生成`);
       setActiveEpisodeId(null);
       await loadAll();
     } catch (e) {
+      if (fishing && saved) throw e;
       setBanner({ kind: 'error', text: '生成报价失败：' + (e instanceof Error ? e.message : String(e)) });
     } finally {
       setBusy(false);
@@ -223,7 +310,11 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
 
   async function handleCompileSelected() {
     const readySelected = episodes.filter((e) => selectedIds.has(e.id) && (e.composedSubtitledPath || e.composedPath));
-    const target = readySelected.length >= 2 ? readySelected : episodes.filter((e) => e.composedSubtitledPath || e.composedPath);
+    if (fishing && readySelected.length !== selectedIds.size) {
+      setBanner({ kind: 'error', text: '请只勾选已合成的分集。合并只包含 AI 画面，游戏录屏需要另剪。' });
+      return;
+    }
+    const target = fishing || readySelected.length >= 2 ? readySelected : episodes.filter((e) => e.composedSubtitledPath || e.composedPath);
     if (target.length < 2) {
       setBanner({ kind: 'error', text: '合并大合集至少需要 2 集已完成「合成」的单集成片。' });
       return;
@@ -234,7 +325,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
       const res = (await window.lumi.call('episodeCompile', {
         projectId,
         episodeIds: target.map((e) => e.id),
-        title: `凡应奇异大合集(1-${target.length}集)`,
+        title: fishing ? `巨物猎手-AI合集-${target.length}集` : `凡应奇异大合集(1-${target.length}集)`,
         useSubtitled: true,
       })) as { filePath: string; durationSec: number | null };
       setBanner({
@@ -260,15 +351,15 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
         fileName: file.name,
         base64,
         displayName: newAssetName.trim() || file.name.replace(/\.[^.]+$/, ''),
-        category: '自定义动物',
+        category: fishing?'钓鱼角色':'自定义动物',
         scaleHint: newAssetScale.trim(),
-        notes: newAssetNotes.trim() || '自定义导入动物资产图',
+        notes: newAssetNotes.trim() || (fishing?'本项目参考图':'自定义导入动物资产图'),
       })) as EpisodeAssetView[];
       setAssets(updated);
       setNewAssetName('');
       setNewAssetScale('');
       setNewAssetNotes('');
-      setBanner({ kind: 'ok', text: `已导入新动物资产图：${file.name}` });
+      setBanner({ kind: 'ok', text: fishing ? '已导入参考图 ' + file.name : `已导入新动物资产图：${file.name}` });
     } catch (err) {
       setBanner({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -314,7 +405,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
       });
       setNewVoiceName('');
       await loadAll();
-      setBanner({ kind: 'ok', text: `已导入主角参考配音：${file.name}` });
+      setBanner({ kind: 'ok', text: fishing ? '已导入角色声音 ' + file.name : `已导入主角参考配音：${file.name}` });
     } catch (err) {
       setBanner({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -331,23 +422,28 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
     }
   }
 
-  const batchTargetIds = selectedIds.size > 0 ? [...selectedIds] : pendingEpisodes.map((e) => e.id);
+  const batchTargetIds = fishing || selectedIds.size > 0 ? [...selectedIds] : pendingEpisodes.map((e) => e.id);
 
   const assetLabel = projectId === 'fanying-qiyi' ? '动物资产' : '角色资产';
 
   return (
-    <div className="ep-board-shell">
+    <div className={'ep-board-shell'+(fishing?' fishing-board':'')}>
+      {fishing&&<>
+        <FishingStart episodes={episodes} active={template??'fish-relay'} onRead={onRead} onSelect={setTemplate} onIdeas={()=>setIdeas(true)}/>
+        {template&&<FishingDraft template={template} episodes={episodes} busy={busy} onClose={()=>setTemplate(null)} onCreate={d=>void createEpisode(d)}/>}
+        {ideas&&<FishingIdeas episodes={episodes} onClose={()=>setIdeas(false)}/>}
+      </>}
       {/* Top Bar */}
       <header className="ep-topbar">
         <div className="ep-topbar-left">
           <label className="ep-select-all">
-            <input type="checkbox" checked={allPendingSelected} onChange={toggleSelectAllPending} />
+            <input type="checkbox" disabled={fishing&&!pendingEpisodes.length&&!selectedIds.size} checked={allPendingSelected} onChange={toggleSelectAllPending} />
             <span>
-              全选待生产分集 ({selectedIds.size}/{pendingEpisodes.length || episodes.length})
+              {fishing?'全选待制作分集（'+pendingEpisodes.length+'）':'全选待生产分集 ('+selectedIds.size+'/'+(pendingEpisodes.length || episodes.length)+')'}
             </span>
           </label>
           <span className="ep-topbar-meta">
-            已成片 {readyCount}/{episodes.length} 集 · 点击任意宫格直接进入单集详情
+            {fishing?'已合成':'已成片'} {readyCount}/{episodes.length} 集
           </span>
           <select
             className="ep-project-select"
@@ -370,10 +466,10 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
           <button type="button" className="ep-btn ghost" onClick={() => void createEpisode()} disabled={busy}>
             + 新增分集
           </button>
-          <button type="button" className="ep-btn ghost" onClick={() => void handleCompileSelected()} disabled={busy}>
-            合并大合集
+          <button type="button" className="ep-btn ghost" onClick={() => void handleCompileSelected()} disabled={busy || (fishing&&selectedIds.size<2)}>
+            {fishing?'合并所选 AI 片段':'合并大合集'}
           </button>
-          <label className="ep-concurrency">
+          {!fishing&&<label className="ep-concurrency">
             <span>并发 ·</span>
             <select value={concurrency} onChange={(e) => void handleConcurrencyChange(Number(e.target.value))}>
               {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -382,14 +478,14 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
           <button
             type="button"
             className="ep-btn coral"
             onClick={() => void requestQuote(batchTargetIds)}
             disabled={busy || batchTargetIds.length === 0}
           >
-            ▷ 一键批量报价制作
+            {fishing?'查看报价 · 已选 '+selectedIds.size+' 集':'▷ 一键批量报价制作'}
           </button>
         </div>
       </header>
@@ -407,7 +503,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
           </strong>
         </span>
         <button type="button" className="ep-link-btn" onClick={() => setAssetManagerOpen(true)}>
-          管理 / 试听配音与动物资产 →
+          {fishing?'导入角色图与配音 →':'管理 / 试听配音与动物资产 →'}
         </button>
       </div>
 
@@ -415,16 +511,17 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
 
       {/* Explicit Quote Confirmation Strip (preserves AGENTS.md ledger approval invariant) */}
       {pendingQuote && (
-        <section className="ep-quote-confirm-card" role="region" aria-label="分集批量报价确认">
+        <section ref={quoteBar} className="ep-quote-confirm-card" role="region" aria-label="分集批量报价确认">
           <div className="ep-quote-head">
             <div>
               <strong>
                 待确认报价单 {pendingQuote.quote.quoteId} · {pendingQuote.quote.model} ({pendingQuote.quote.resolution})
               </strong>
               <span>
-                共 {pendingQuote.quote.items.length} 段镜头 · 合计 <b>{pendingQuote.quote.total}</b>
+                {fishing&&<>{new Set(pendingQuote.boundShots.map(s=>s.episodeId)).size} 集 · {pendingQuote.quote.items.reduce((s,it)=>s+it.durationSeconds,0)} 秒 AI 画面 · </>}共 {pendingQuote.quote.items.length} 段镜头 · 合计 <b>{pendingQuote.quote.total}</b>
                 {(() => {
                   const maxVoices = Math.max(0, ...pendingQuote.boundShots.map((s) => s.voiceAudioCount ?? (s.hasVoiceAudio ? 1 : 0)));
+                  if (fishing) return maxVoices > 0 ? ' · 每镜最多 ' + maxVoices + ' 条参考音色' : ' · 无参考音色';
                   if (maxVoices > 1) return ` · 已自动附带 ${maxVoices} 条参考音色 (Audio 1~${maxVoices})`;
                   if (maxVoices === 1) return ' · 已自动附带 1 条参考音色 (Audio 1)';
                   return '';
@@ -445,6 +542,14 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
               </div>
             ))}
           </div>
+          {fishing&&<div className="fish-checklist">
+            {pendingQuote.boundShots.map(b=><details key={b.itemNo}><summary>
+              #{b.itemNo} · {fishingStories.find(s=>s.id===b.storyId)?.title} · {b.roleIds?.length??0} 张图 · {b.voiceIds?.length??0} 条声音 · 查看提示词
+            </summary>
+            {b.roleIds?.map((id,i)=><div key={id}>图 {i+1}　{assets.find(a=>a.assetId===id)?.displayName??'请核对参考图'}</div>)}
+            {b.voiceIds?.map((id,i)=><div key={id}>Audio {i+1}　{voices.find(a=>a.id===id)?.name??'请核对配音'}</div>)}
+            <p>{b.prompt}</p></details>)}
+          </div>}
           {!pendingQuote.quote.readyToGenerate && (
             <div className="ep-alert error">通道未就绪：{pendingQuote.quote.notReadyReason}（请先到「设置」填写阿里云百炼 Key 与业务空间 ID）</div>
           )}
@@ -468,6 +573,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
 
       {/* 4-Column Episode Card Grid */}
       {episodes.length === 0 ? (
+        fishing ? <div className="fish-empty"><strong>还没有分集</strong><p>点击上方模板起稿，或先整理一批选题。只有写入分镜并选中后才会报价。</p></div> :
         <div className="ep-empty-board">
           <h3>还没有创建分集</h3>
           <p>
@@ -504,7 +610,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                     <span>第 {String(ep.episodeNo).padStart(2, '0')} 集</span>
                   </label>
                   <span className={'ep-status-pill ' + ep.status}>
-                    {ep.status === 'ready'
+                    {fishing?fishingStatus(ep):ep.status === 'ready'
                       ? '● 已成片'
                       : ep.status === 'failed'
                         ? '● 有失败'
@@ -514,6 +620,8 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                   </span>
                 </div>
 
+                {ep.fishing&&<div className="fish-meta">{ep.fishing.code||'未编号'} · {fishingStories.find(s=>s.id===ep.fishing!.storyId)?.title} · {ep.seriesMode==='serial'?'连载':'单篇'} · {ep.modelId==='happywan'?'HappyWan':'Wan 3.0'}
+                  <div>{ep.fishing.ending==='gameplay'?(ep.fishing.recording&&ep.fishing.timeRange?'实机待剪辑':'待补实机'):'剧情收尾'} {ep.fishing.tags}</div></div>}
                 <h4 className="ep-card-title" title={ep.title}>
                   {ep.title}
                 </h4>
@@ -522,7 +630,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                 </p>
 
                 <div className="ep-card-progress-meta">
-                  <span>进度 {ep.progressPct}%</span>
+                  <span>{fishing?'已收片 '+ep.shots.filter(s=>s.jobState==='SAVED').length+'/'+ep.shots.length+' 镜':'进度 '+ep.progressPct+'%'}</span>
                   <span>
                     {ep.composedDurationSec ? '成片 ' : '预计 '}
                     {fmtDuration(displayDur)}
@@ -541,7 +649,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                 </div>
 
                 <div className="ep-card-foot">
-                  <span className="ep-card-cost">费用 {fmtYuan(ep.costFen)}</span>
+                  <span className="ep-card-cost">{fishing?fishingCosts(ep):'费用 '+fmtYuan(ep.costFen)}</span>
                   <span className="ep-card-enter">进入详情 ↗</span>
                 </div>
               </article>
@@ -555,15 +663,25 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
         <EpisodeDetailModal
           projectId={projectId}
           episode={activeEpisode}
+          episodes={episodes}
           assets={assets}
           voices={voices}
           onClose={() => setActiveEpisodeId(null)}
-          onSaved={() => void loadAll()}
+          onSaved={() => {if(fishing)setPendingQuote(null);void loadAll()}}
           onDeleted={() => {
+            if (fishing) {
+              setPendingQuote(null);
+              setConfirmText('');
+              setSelectedIds((old) => {
+                const next = new Set(old);
+                next.delete(activeEpisode.id);
+                return next;
+              });
+            }
             setActiveEpisodeId(null);
             void loadAll();
           }}
-          onRequestQuote={(epIds, shotFilter, modelId) => void requestQuote(epIds, shotFilter, modelId)}
+          onRequestQuote={requestQuote}
         />
       )}
 
@@ -575,14 +693,14 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
             if (e.target === e.currentTarget && !busy) setAssetManagerOpen(false);
           }}
         >
-          <div className="ep-detail-modal" role="dialog" aria-modal="true" aria-label="动物资产与主角配音库">
+          <div className="ep-detail-modal" role="dialog" aria-modal="true" aria-label={fishing?'钓鱼参考图库与配音':'动物资产与主角配音库'}>
             <header className="ep-detail-head">
               <div>
                 <div className="ep-detail-kicker">
                   <span className="ep-no-badge">资产与配音中心</span>
-                  <span className="ep-cost-badge">支持随时改名、导入咕嘎动物图与切换主角配音</span>
+                  <span className="ep-cost-badge">{fishing?'按出场顺序选择参考图和音频':'支持随时改名、导入咕嘎动物图与切换主角配音'}</span>
                 </div>
-                <h3>动物资产图库（{assets.length} 张） & 主角参考音频（{voices.length} 条）</h3>
+                <h3>{fishing?'钓鱼参考图库':'动物资产图库'}（{assets.length} 张） & {fishing?'角色配音':'主角参考音频'}（{voices.length} 条）</h3>
               </div>
               <button className="icon-button" onClick={() => setAssetManagerOpen(false)} aria-label="关闭">
                 <Icon name="close" />
@@ -595,7 +713,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                 <div className="ep-sub-head">
                   <div>
                     <strong>角色参考配音库（HappyWan Audio 1~5，合计总时长 ≤ 45 秒）</strong>
-                    <span className="ep-muted">已内置“我 / 糯糯 / 菲比”三常驻配音，也可继续导入新角色试音；在单集「资产与配音」里可多选绑定</span>
+                    <span className="ep-muted">{fishing?'仅使用钓鱼项目内导入的音频。单集可按顺序选择多条。':'已内置“我 / 糯糯 / 菲比”三常驻配音，也可继续导入新角色试音；在单集「资产与配音」里可多选绑定'}</span>
                   </div>
                   <div className="ep-inline-btns">
                     <input
@@ -665,13 +783,13 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
               <section className="ep-sub-block">
                 <div className="ep-sub-head">
                   <div>
-                    <strong>角色与动物资产图库（点任意卡片可修改角色名称与比例说明）</strong>
-                    <span className="ep-muted">后续新增的咕嘎动物图或其他跨界资产图，直接在此上传入库</span>
+                    <strong>{fishing?'角色、道具与场景参考图':'角色与动物资产图库（点任意卡片可修改角色名称与比例说明）'}</strong>
+                    <span className="ep-muted">{fishing?'导入本项目的角色、鱼竿或场景参考图':'后续新增的咕嘎动物图或其他跨界资产图，直接在此上传入库'}</span>
                   </div>
                   <div className="ep-inline-btns">
                     <input
                       className="ep-inline-input"
-                      placeholder="新动物名（如：咕嘎-长颈鹿）"
+                      placeholder={fishing?'参考图名称，如小鱼侧面':'新动物名（如：咕嘎-长颈鹿）'}
                       value={newAssetName}
                       onChange={(e) => setNewAssetName(e.target.value)}
                     />
@@ -682,7 +800,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                       onChange={(e) => setNewAssetScale(e.target.value)}
                     />
                     <label className="ep-btn small coral ep-upload-label">
-                      + 导入新动物图
+                      {fishing?'+ 导入参考图':'+ 导入新动物图'}
                       <input type="file" accept=".png,.jpg,.jpeg,.webp,image/*" onChange={(e) => void handleUploadAsset(e)} />
                     </label>
                   </div>
@@ -713,7 +831,7 @@ export function EpisodesPanel({ projectId, projects, onProject }: Props) {
                         <input
                           value={editingAsset.voiceWhitelist}
                           onChange={(e) => setEditingAsset({ ...editingAsset, voiceWhitelist: e.target.value })}
-                          placeholder="例如：咕嘎 / 啾比 / 闷哼"
+                          placeholder={fishing?'例如小鱼、鱼妈':'例如：咕嘎 / 啾比 / 闷哼'}
                         />
                       </label>
                       <label className="ep-field">

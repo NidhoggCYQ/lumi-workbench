@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  workflowOrder,
   defaultWorkflowGraph,
   type WorkflowActor,
   type WorkflowEdge,
@@ -9,6 +10,8 @@ import {
   type WorkflowNode,
   type WorkflowTargetPage,
 } from '../../../../packages/contracts/src/workflow-graph.js';
+import { FISHING_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
+import { fishingWorkflow } from '../../../../packages/contracts/src/fishing-workflow.js';
 import { dateTime, Icon, type Material, type Overview } from './ui.js';
 
 const NODE_W = 256;
@@ -24,6 +27,7 @@ const ACTOR_META: Record<WorkflowActor, { label: string; tone: string }> = {
 const PAGE_LABELS: Record<WorkflowTargetPage, string> = {
   '': '不跳转',
   chat: '对话工作区',
+  episodes: '分集制作',
   canvas: '画布',
   library: '剧情与资料',
   daily: '每日批次',
@@ -139,7 +143,9 @@ export function WorkflowPanel({
   onNavigate: (page: WorkflowTargetPage) => void;
   onOpenMaterial: (materialId: string) => void;
 }) {
-  const [graph, setGraph] = useState<WorkflowGraph>(() => defaultWorkflowGraph());
+  const fishing = projectId === FISHING_PROJECT_ID;
+  const [reading, setReading] = useState(fishing);
+  const [graph, setGraph] = useState<WorkflowGraph>(() => (fishing ? fishingWorkflow() : defaultWorkflowGraph()));
   const [metrics, setMetrics] = useState<WorkflowMetrics>({
     pendingQuotes: 0,
     activeJobs: 0,
@@ -450,14 +456,96 @@ export function WorkflowPanel({
     return `${METRIC_LABELS[node.metricKey]} ${value}`;
   };
 
+  if (fishing && reading) {
+    const { ordered, loops } = workflowOrder(graph);
+    function edit(id?: string) {
+      setReading(false);
+      setSelectedNodeId(id ?? null);
+      setSelectedEdgeId(null);
+      requestAnimationFrame(() => fitView(graph));
+    }
+    return (
+      <div className="workflow-page fish-guide" aria-label="钓鱼制作工作流">
+        <header className="page-heading">
+          <div>
+            <h2>钓鱼制作工作流</h2>
+            <p>
+              {ordered.length} 个步骤 · {customized ? '自定义流程' : '项目默认流程'} · 点击步骤查看详细要求，浏览不会发起生成。
+            </p>
+          </div>
+          <button className="ep-btn teal" onClick={() => edit()} disabled={loading}>
+            编辑流程图
+          </button>
+        </header>
+        {error && <p className="ep-alert error">{error}</p>}
+        {notice && <p className="feature-notice">{notice}</p>}
+        {dirty && <p className="fish-hint">正在预览未保存的流程，回到编辑流程图即可保存。</p>}
+        {!loading && !error && (
+          <div className="fish-flow-list">
+            {ordered.map((node, i) => (
+              <details className="fish-step" key={node.id} open={i === 0}>
+                <summary>
+                  <span className="fish-step-index">{String(i + 1).padStart(2, '0')}</span>
+                  <strong>{node.title}</strong>
+                  <span className="fish-step-summary">{node.summary}</span>
+                  <span className="fish-step-actor">{ACTOR_META[node.actor].label}</span>
+                  <Icon name="down" size={16} />
+                </summary>
+                <div className="fish-step-body">
+                  <p>{node.instruction || node.summary}</p>
+                  <div>
+                    {node.materialIds.map(
+                      (id) =>
+                        materialMap.has(id) && (
+                          <button className="text-button" key={id} onClick={() => onOpenMaterial(id)}>
+                            {materialMap.get(id)!.title}
+                          </button>
+                        ),
+                    )}
+                  </div>
+                  <div>
+                    {node.targetPage && (
+                      <button className="ep-btn small teal" onClick={() => onNavigate(node.targetPage)}>
+                        前往{PAGE_LABELS[node.targetPage]}
+                      </button>
+                    )}
+                    <button className="ep-btn small ghost" onClick={() => edit(node.id)}>
+                      修改这一步
+                    </button>
+                    <span>{metricBadge(node)}</span>
+                  </div>
+                </div>
+              </details>
+            ))}
+            {ordered.length === 0 && <p>暂无启用步骤。进入流程图可重新启用。</p>}
+            {loops.map((text, i) => (
+              <p key={i} className="fish-hint">
+                {text}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="workflow-page" aria-label="可视化制作工作流">
       <header className="page-heading workflow-header">
         <div>
           <h2>工作流</h2>
-          <p>像 Coze / n8n 一样编排视频从 0 到 1 的制作流程。保存后会自动同步给内置 AI 与外部 MCP。</p>
+          <p>
+            {fishing
+              ? '点击节点编辑制作要求与资料引用。保存只更新当前项目。'
+              : '像 Coze / n8n 一样编排视频从 0 到 1 的制作流程。保存后会自动同步给内置 AI 与外部 MCP。'}
+          </p>
         </div>
         <div className="workflow-top-actions">
+          {fishing && (
+            <button className="ep-btn teal" onClick={() => setReading(true)}>
+              查看步骤
+            </button>
+          )}
           <div className="segments project-library-switch" aria-label="工作流所属项目">
             {projects.map((project) => (
               <button

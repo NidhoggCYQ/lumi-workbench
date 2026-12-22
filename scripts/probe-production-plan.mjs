@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,7 @@ async function launch() {
     timeout: 30000,
   });
   page = await app.firstWindow();
+  await openArchive(page);
   page.on('pageerror', (error) => errors.push(error.message));
   await expect(page.locator('.statusbar')).toContainText('业务服务已连接');
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((window) => !window.isVisible()))).toBe(true);

@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { cacheRoot, buildRoot, root, evidenceRoot, devEnv } from './paths.mjs';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ let app, page;
 async function attach() {
   app = await launch();
   page = await app.firstWindow();
+  await openArchive(page);
   page.setDefaultTimeout(10000);
   page.on('pageerror', (error) => errors.push(error.message));
   await expect(page.getByRole('tab', { name: '对话' })).toBeVisible();
@@ -176,7 +178,7 @@ try {
   await tab('画布').click();
   await expect(composer()).toHaveCount(0);
   const canvas = page.frameLocator('iframe[title="BeatDesign 媒体画布"]');
-  await expect(canvas.locator('.react-flow')).toBeVisible();
+  await expect(canvas.locator('.react-flow')).toBeVisible({ timeout: 20000 });
   await expect(canvas.locator('.lumi-canvas-bar')).toContainText('修改已保存');
   await tab('作品').click();
   await expect(page.getByText('当前 0 份可审核测试片')).toBeVisible();

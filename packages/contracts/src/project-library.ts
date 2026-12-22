@@ -2,6 +2,27 @@ export const GUGA_PROJECT_ID = 'm0-synthetic-project';
 export const FANYING_PROJECT_ID = 'fanying';
 export const FANYING_QIYI_PROJECT_ID = 'fanying-qiyi';
 
+export const FISHING_PROJECT_ID = 'fishing-hunter';
+export const fishingStoryIds = ['fish-relay', 'fish-turn', 'fish-family', 'fish-lab'] as const;
+export type FishingStoryId = (typeof fishingStoryIds)[number];
+export const fishingStories = [
+  { id: 'fish-relay', title: '连锁升级', project: FISHING_PROJECT_ID, summary: '从一记异常拉力开始，动作接力，水下揭晓。' },
+  { id: 'fish-turn', title: '情绪反转', project: FISHING_PROJECT_ID, summary: '用一个能看清的细节，改变鱼或人的决定。' },
+  { id: 'fish-family', title: '鱼家日常', project: FISHING_PROJECT_ID, summary: '固定关系，新麻烦。第一次刷到也能看懂这一集。' },
+  { id: 'fish-lab', title: '自由实验', project: FISHING_PROJECT_ID, summary: '仿监控、巨物或反向视角，一次对照一个变化。' },
+] as const satisfies ReadonlyArray<{ id: FishingStoryId; title: string; project: string; summary: string }>;
+export const fishingRules = [
+  ['baseline-rules', '创作总则', '两条路线、两种结尾与游戏承诺边界'],
+  ['rule-workflow', 'AI制作工作流', '从候选创意到复盘，每一步写清输入、产物与停止点'],
+  ['rule-production', '制作要求', '试拍结构、分镜核对与返工条件'],
+  ['rule-video-prompt', '视频提示词编写规范', '动作、声音、运镜与参考素材的写法'],
+  ['fish-cast', '角色与连载档案', '角色候选、使用条件和前后集关系'],
+  ['fish-footage', '实机素材索引', '游戏动作、录屏切点、证据状态和落地方式'],
+  ['fish-ideas', '选题与去重', '对标观察、创意变量与批量选题表'],
+  ['rule-storage', '存放要求', '素材编号、原片、后期说明与版本'],
+  ['rule-analysis', '投放与复盘', '留存与有效进游分开记录，同一故事一次只改一项'],
+] as const;
+
 export type ProjectGroup = 'guga' | 'fanying' | 'fanying-qiyi';
 
 export type RoleAssetDef = {
@@ -42,6 +63,7 @@ export const stories = [
 ] as const;
 
 export function projectStories(projectId?: string) {
+  if (projectId === FISHING_PROJECT_ID) return [...fishingStories];
   if (projectId === FANYING_QIYI_PROJECT_ID) {
     return stories.filter((story) => story.project === 'fanying-qiyi');
   }
@@ -594,6 +616,7 @@ export const roleAssets: readonly RoleAssetDef[] = [
 ] as const;
 
 export function projectRoles(projectId?: string) {
+  if (projectId === FISHING_PROJECT_ID) return [];
   if (projectId === FANYING_QIYI_PROJECT_ID) {
     return roleAssets.filter((role) => role.project === 'fanying-qiyi' || role.project === 'all' || role.project === 'fanying-both');
   }
@@ -645,6 +668,7 @@ export function projectVoices(projectId?: string) {
 }
 
 export function planSources(projectId: string, storyId: string) {
+  if (projectId === FISHING_PROJECT_ID) return [storyId, 'baseline-rules', 'rule-production', 'rule-video-prompt'];
   return [
     storyId,
     'baseline-rules',

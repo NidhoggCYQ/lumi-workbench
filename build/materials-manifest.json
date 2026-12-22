@@ -352,6 +352,71 @@
       "path": "resources/materials/fanying-qiyi/roles/horse-phoebe-plush.jpg",
       "sha256": "0d61b20e26a84e88ca7ca6cc856c4be976db89ae0fa534e7b494eb3d4c988a92",
       "bytes": 508256
+    },
+    {
+      "path": "resources/materials/fishing/AI制作工作流.md",
+      "sha256": "0d77106bfdac7ca4ac17249729b4ee1250d94a271394dd6d04a50eee3bccdf86",
+      "bytes": 2634
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-family.md",
+      "sha256": "5fd4357d8faae96be6dca6928f8c6bc0fdea2ad74cba612bf1e0a9ed708e6222",
+      "bytes": 4286
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-lab.md",
+      "sha256": "ca498c4349d40da113d931f529f3b1a8ddc5064c07ff079904c161560946cb68",
+      "bytes": 3575
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-relay.md",
+      "sha256": "74066c39e214468b1f84701f48c2391452100defb6ec2b4ac4db1cc0d1071dda",
+      "bytes": 4540
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-turn.md",
+      "sha256": "b9c6449fc4d560c33b5ff974413c994939b188fcc69783a7605fe7e4b1c946aa",
+      "bytes": 4170
+    },
+    {
+      "path": "resources/materials/fishing/创作总则.md",
+      "sha256": "63dc9c79db847077b31a9730a0e91ecf7b81b0a7ae6df8d2f80dd8fbfb264795",
+      "bytes": 1935
+    },
+    {
+      "path": "resources/materials/fishing/制作要求.md",
+      "sha256": "e38b0a2685a2962d68c03cfc3ca414f228d3f9e16c3080d93f48cf4448396492",
+      "bytes": 1730
+    },
+    {
+      "path": "resources/materials/fishing/存放要求.md",
+      "sha256": "193e5d851b43743cf2793b1ec87e436a7c32a4f6f6924c6675e83ec1c5219972",
+      "bytes": 862
+    },
+    {
+      "path": "resources/materials/fishing/实机素材索引.md",
+      "sha256": "cefe48f752ff12276929eab8d17dd6f97c23ff8e77ef51b85c967fdf95c7d1b2",
+      "bytes": 1503
+    },
+    {
+      "path": "resources/materials/fishing/投放与复盘.md",
+      "sha256": "da289a275d2e1578e1f8a9f9a69bd1d5e82ac54ed37f54dedb21fe4bb62cc457",
+      "bytes": 1311
+    },
+    {
+      "path": "resources/materials/fishing/视频提示词编写规范.md",
+      "sha256": "623cb6ddae24fa761488be03d061ba5922476ef5999afd6a2ce3c292fcae37df",
+      "bytes": 2537
+    },
+    {
+      "path": "resources/materials/fishing/角色与连载档案.md",
+      "sha256": "b04ba55286671b24668b5ff0a089f69a285e378e7aad8a121e555263c42174f2",
+      "bytes": 1604
+    },
+    {
+      "path": "resources/materials/fishing/选题与去重.md",
+      "sha256": "1df5563e194f57ba1c82cc303d75743e896ee964de111a267d1597610c67d110",
+      "bytes": 2204
     }
   ]
 }

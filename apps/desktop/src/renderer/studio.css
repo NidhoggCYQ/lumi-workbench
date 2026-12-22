@@ -1,0 +1,563 @@
+/* The production workspace is independent of the conversation archive. */
+.creator-studio,
+.fishing-board {
+  --tide: #056b71;
+  --tide-soft: #e1f2f1;
+  --shore: #f0f6f8;
+}
+.dark .creator-studio,
+.dark .fishing-board {
+  --tide: #7edbd2;
+  --tide-soft: #153f45;
+  --shore: #101e29;
+}
+@media (min-width: 900px) {
+  .workbench.shell-v1.creator-studio {
+    grid-template-columns: 205px minmax(0, 1fr);
+  }
+}
+.creator-studio .sidebar {
+  background: rgb(var(--dsw-surface));
+  padding: 18px 13px 14px;
+  overflow-y: auto;
+}
+.creator-studio .sidebar > .brand {
+  border-bottom: 1px solid rgb(var(--dsw-border));
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.creator-studio .brand .brand-mark {
+  width: 28px;
+  height: 28px;
+}
+.creator-studio .sidebar > .brand .version {
+  font-size: 10px;
+}
+.creator-studio .sidebar-footer {
+  padding-top: 7px;
+  flex: 1;
+  gap: 4px;
+  margin: 0;
+}
+.creator-studio .studio-label {
+  color: rgb(var(--dsw-text-3));
+  font-size: 12px;
+  padding: 14px 12px 5px;
+}
+.creator-studio .nav-item {
+  flex-shrink: 0;
+  border-radius: 9px;
+  gap: 13px;
+  font-size: 14px;
+  min-height: 39px;
+  padding: 8px 13px;
+}
+.creator-studio .nav-item.active {
+  color: var(--tide);
+  background-color: var(--tide-soft);
+  box-shadow: none;
+  font-weight: 650;
+}
+.creator-studio .nav-item:hover {
+  background-color: rgb(var(--dsw-text) / 0.055);
+}
+.creator-studio .sidebar > .brand {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 9px;
+  row-gap: 2px;
+}
+.creator-studio .brand .brand-mark {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+}
+.creator-studio .sidebar > .brand .version {
+  grid-column: 2;
+  margin: 0;
+}
+.creator-studio .sidebar > .brand .icon-button {
+  grid-row: 1/3;
+  grid-column: 3;
+}
+.creator-studio .settings-button {
+  margin-top: auto;
+}
+.creator-studio .dispatcher-card {
+  font-size: 12px;
+  box-shadow: none;
+}
+.creator-studio .dispatcher-card .svc-row:last-child {
+  display: none;
+}
+.creator-studio .studio-header {
+  background: rgb(var(--dsw-surface));
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 23px;
+  border-bottom: 1px solid rgb(var(--dsw-border));
+  min-height: 58px;
+}
+.studio-header strong {
+  font-size: 14px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.studio-divider {
+  color: rgb(var(--dsw-text-3));
+}
+.studio-project {
+  background: rgb(var(--dsw-surface-2));
+  border: 1px solid rgb(var(--dsw-border));
+  color: rgb(var(--dsw-text));
+  padding: 7px 12px;
+  font: 600 14px var(--font-ui);
+  border-radius: 8px;
+  min-width: 175px;
+  max-width: 45vw;
+}
+.creator-studio .project-library-switch,
+.creator-studio .ep-project-select {
+  display: none;
+}
+.creator-studio:has(.fishing-board) .episodes-content {
+  padding: 0;
+  background: var(--shore);
+}
+.fishing-board {
+  max-width: 1580px;
+  margin: auto;
+  padding: 22px 28px 40px;
+}
+.fish-banner {
+  background: #123b54;
+  color: #fff;
+  display: flex;
+  align-items: stretch;
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 24px 28px;
+  isolation: isolate;
+}
+.fish-banner strong {
+  font-size: 27px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.fish-banner p {
+  margin: 7px 0 17px;
+  color: #d0e6ea;
+  font-size: 14px;
+}
+.fish-banner svg {
+  height: 100%;
+  max-width: 44%;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  z-index: -1;
+}
+.fish-links {
+  display: flex;
+  gap: 10px;
+}
+.fish-links button {
+  background: #163e55;
+  color: #ecfafa;
+  border: 1px solid #668597;
+  height: 34px;
+  padding: 6px 15px;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 8px;
+}
+.fish-links button:first-child {
+  background: #a9efe1;
+  color: #0d3a42;
+  border-color: #a9efe1;
+}
+.fish-links button:hover {
+  background: #d4fbf6;
+  color: #0a3854;
+}
+.fish-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0 25px;
+}
+.fish-choice {
+  background: rgb(var(--dsw-surface));
+  border: 1px solid rgb(var(--dsw-border));
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.fish-choice:focus-within,
+.fish-choice:hover {
+  border-color: var(--tide);
+  box-shadow: 0 2px 10px rgba(4, 46, 67, 0.045);
+}
+.fish-choice button {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.fish-choice .fish-template {
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+  flex-direction: column;
+  padding: 18px 17px 10px;
+  gap: 7px;
+  flex: 1;
+  height: auto;
+}
+.fish-template strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+  line-height: 1.45;
+}
+.fish-template small {
+  color: var(--tide);
+  font-size: 12px;
+  font-weight: 550;
+}
+.fish-template span {
+  font-size: 13px;
+  line-height: 1.65;
+  font-weight: 400;
+  color: rgb(var(--dsw-text-2));
+}
+.fishing-board .ep-link-btn {
+  color: var(--tide);
+}
+.fishing-board .ep-field.highlight span {
+  color: var(--tide);
+}
+.fishing-board .ep-detail-tab.active {
+  color: var(--tide);
+  border-color: var(--tide);
+}
+.fish-action-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  flex-wrap: wrap;
+  background: var(--fish-tint, #f3eac4);
+  color: #443b1a;
+}
+.fish-action-check span {
+  margin-right: auto;
+}
+.fish-portraits {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fish-portraits span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fish-portraits img {
+  object-fit: contain;
+  width: 70px;
+  height: 54px;
+  border-radius: 6px;
+}
+.fish-checklist {
+  max-height: 240px;
+  overflow: auto;
+  padding: 8px 0;
+}
+.fish-checklist details {
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 4px 8px;
+}
+.fish-checklist summary {
+  cursor: pointer;
+  color: var(--tide);
+  font-weight: 600;
+}
+.fish-checklist p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fish-flow-list {
+  background: rgb(var(--dsw-surface));
+  border-radius: 12px;
+  border: 1px solid rgb(var(--dsw-border));
+  padding: 0 20px 15px;
+}
+.fish-step {
+  border-bottom: 1px solid rgb(var(--dsw-border));
+}
+.fish-step summary {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 36px minmax(170px, 21%) 1fr auto 22px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+}
+.fish-step summary:hover strong {
+  color: var(--tide);
+}
+.fish-step-index {
+  font-size: 13px;
+  width: 34px;
+  line-height: 32px;
+  text-align: center;
+  border-radius: 8px;
+  color: var(--tide);
+  background: var(--tide-soft);
+  font-variant-numeric: tabular-nums;
+}
+.fish-step[open] summary svg {
+  transform: rotate(180deg);
+}
+.fish-step[open] strong {
+  color: var(--tide);
+}
+.fish-step-summary {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgb(var(--dsw-text-2));
+}
+.fish-step-actor {
+  font-size: 12px;
+  color: rgb(var(--dsw-text-3));
+}
+.fish-step-body {
+  padding: 0 28px 18px 48px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.fish-step-body p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+  max-width: 68em;
+}
+.fish-step-body div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 9px;
+}
+.fish-step-body .text-button {
+  font-size: 13px;
+  color: var(--tide);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fish-flow-list .fish-hint {
+  margin-top: 16px;
+}
+@media (max-width: 1010px) {
+  .fish-step summary {
+    grid-template-columns: 36px 155px 1fr 18px;
+    gap: 7px;
+  }
+  .fish-step-actor {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  .creator-studio .library-page .material-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.fish-template svg {
+  background: var(--tide-soft);
+  color: var(--tide);
+  border-radius: 50%;
+  box-sizing: content-box;
+  padding: 4px;
+}
+.fish-choice .fish-reference {
+  font-size: 12.5px;
+  color: var(--tide);
+  padding: 5px 17px 15px;
+  align-self: flex-start;
+}
+.fish-reference:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fish-row-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 11px;
+}
+.fish-row-heading h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.fish-row-heading span,
+.fish-empty p {
+  font-size: 13px;
+  color: rgb(var(--dsw-text-2));
+}
+.fishing-board .ep-topbar {
+  padding: 13px 15px;
+  box-shadow: none;
+}
+.fishing-board .ep-topbar-meta {
+  font-size: 12px;
+}
+.fishing-board .ep-btn.coral {
+  color: white;
+  border-color: #066c72;
+  background: #066c72;
+}
+.fishing-board .ep-btn.coral:hover:not(:disabled) {
+  background: #075257;
+}
+.fishing-board .ep-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.fish-dialog {
+  width: min(565px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  background: rgb(var(--dsw-surface));
+  box-shadow: 0 24px 90px #0003;
+  border-radius: 15px;
+  padding: 23px 26px;
+  border: 1px solid rgb(var(--dsw-border));
+  color: rgb(var(--dsw-text));
+}
+.fish-dialog header,
+.fish-dialog footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.fish-dialog header {
+  margin-bottom: 19px;
+}
+.fish-dialog footer {
+  margin-top: 8px;
+  font-size: 12px;
+  color: rgb(var(--dsw-text-2));
+}
+.fish-dialog h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.fish-hint,
+.fish-source {
+  font-size: 13px;
+  color: var(--tide);
+  background: var(--tide-soft);
+  border-radius: 8px;
+  padding: 10px 13px;
+  line-height: 1.65;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fish-source summary {
+  cursor: pointer;
+}
+.fish-source pre {
+  white-space: pre-wrap;
+  max-height: 235px;
+  overflow: auto;
+  color: rgb(var(--dsw-text));
+  font-family: inherit;
+}
+.fish-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fish-check input {
+  accent-color: var(--tide);
+}
+.fish-serial,
+.fish-alloc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.fish-serial .ep-field,
+.fish-alloc .ep-field,
+.fishing-board .ep-field {
+  min-width: 0;
+}
+.fish-copy {
+  font: 13px/1.65 var(--font-ui);
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--shore);
+  color: rgb(var(--dsw-text));
+  border: 1px solid rgb(var(--dsw-border));
+  resize: vertical;
+}
+.fish-empty {
+  text-align: center;
+  padding: 31px 20px;
+  border: 1px dashed rgb(var(--dsw-border-strong));
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.fish-empty p {
+  margin: 8px auto 0;
+  line-height: 1.7;
+}
+.fish-meta {
+  font-size: 12px;
+  color: var(--tide);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.fish-handoff,
+.fish-inherit {
+  margin-bottom: 16px;
+}
+.fishing-board .ep-card {
+  height: auto;
+}
+.fishing-board button:focus-visible,
+.studio-project:focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: 3px;
+}
+@media (max-width: 1110px) {
+  .fish-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fishing-board {
+    padding: 16px;
+  }
+  .fish-banner svg {
+    right: -3%;
+  }
+}
+@media (max-width: 790px) {
+  .fish-serial {
+    grid-template-columns: 1fr;
+  }
+  .fish-banner {
+    padding: 20px;
+  }
+}

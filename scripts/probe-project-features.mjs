@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openArchive } from './open-archive.mjs';
 import { launchElectronTest } from '../tests/electron-test.ts';
 import { mkdtempSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -20,6 +21,7 @@ const workbook = (rows) => {
 };
 try {
   const page = await app.firstWindow();
+  await openArchive(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15000);
   page.on('pageerror', (error) => console.error('Renderer:', error.message));
@@ -36,7 +38,7 @@ try {
   const rpc = (method, params = {}) => page.evaluate(({ method, params }) => window.lumi.call(method, params), { method, params });
   const button = (name) => page.getByRole('button', { name, exact: true });
   const overview = await rpc('overview');
-  expect(overview.projects.map(({ name }) => name)).toEqual(['咕嘎噜咪', '凡应']);
+  expect(overview.projects.map(({ name }) => name)).toEqual(['咕嘎噜咪', '凡应', '凡应-奇异', '钓鱼：巨物猎手']);
   const projectId = overview.projects[1].id;
 
   await button('剧情与资料').click();
@@ -44,7 +46,7 @@ try {
   await expect(library.locator('.material-card.story')).toHaveCount(5);
   await expect(library.locator('.material-card.image')).toHaveCount(2);
   await library.locator('.project-library-switch').getByRole('button', { name: '凡应', exact: true }).click();
-  await expect(library.locator('.material-card.story')).toHaveCount(5);
+  await expect(library.locator('.material-card.story')).toHaveCount(6);
   await expect(library.locator('.material-card.image')).toHaveCount(7);
   await expect(library.getByRole('img', { name: '筋肉狗参考图' })).toHaveCount(0);
   const fan = library.getByRole('img', { name: '铠参考图', exact: true });
@@ -82,7 +84,7 @@ try {
       resolution: '720p',
       items: [{ title: '验证固定规格', storyId: 'tool-replace', prompt: '测试', durationSeconds: 5, aspectRatio: '9:16', roles: [] }],
     }),
-  ).rejects.toThrow('新视频固定为 Wan 3.0');
+  ).rejects.toThrow('新视频固定为阿里云百炼 480p（Wan 3.0 / HappyWan），请重新报价并确认。');
   await expect(
     rpc('videoCanvasQuote', {
       projectId,
