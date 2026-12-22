@@ -84,6 +84,11 @@ try {
       );
     expect(over).toEqual([]);
   };
+  const openLegacy = async () => {
+    await p.getByText('分集管理与旧版工具', { exact: true }).click();
+    await p.getByText('旧版手动起稿', { exact: true }).click();
+  };
+  await openLegacy();
   await dark(true);
   await width(1415, 770);
   await expect(p.locator('.rx-poster')).toHaveCount(2);
@@ -209,9 +214,11 @@ try {
   expect(second.fishing.transition).toContain('真实');
   expect(created.flatMap((x) => x.shots).every((s) => !s.jobId && !s.quoteId)).toBe(true);
   await button('剧情与资料').click();
-  await expect(p.locator('.rx-catalog .story')).toHaveCount(12);
+  await expect(p.locator('.rx-catalog .story,.fr-profile')).toHaveCount(12);
   await image('15-剧情配置');
-  await p.locator('.rx-source-card.fish-miracle').getByText('修改模板').click();
+  await p.locator('.fr-profile').filter({ hasText: '歌曲改编' }).click();
+  await p.getByText('旧版示例维护', { exact: true }).click();
+  await button('修改旧版示例').click();
   await expect(editor.locator('.rx-timeline article')).toHaveCount(7);
   await field('压轴巨物').fill('红尾巨鲶');
   await editor.locator('.rx-timeline').evaluate((el) => (el.scrollTop = el.scrollHeight));
@@ -219,7 +226,9 @@ try {
   await button('保存模板').click();
   await expect(editor).toHaveCount(0);
   await expect(p.locator('.library-reader')).toContainText('模板已保存');
-  await button('用这套写一集').click();
+  await button('分集制作').click();
+  await openLegacy();
+  await button('用《烂奇迹》写新故事').click();
   await expect(field('压轴巨物')).toHaveValue('红尾巨鲶');
   await expect(editor).toContainText('红尾巨鲶');
   await field('片名').fill('不保存本次改动');

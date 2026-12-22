@@ -68,8 +68,13 @@ try {
   await width(780, 760);
   await image('small');
   await width(1380, 870);
+  const openLegacy = async () => {
+    await p.getByText('分集管理与旧版工具', { exact: true }).click();
+    await p.getByText('旧版手动起稿', { exact: true }).click();
+  };
+  await openLegacy();
   await button('批量选题').click();
-  await expect(field('选题需求')).toHaveValue(/AI 整活剧情 10 条.*多人接力 5 条.*鱼群反转 5 条/);
+  await expect(field('选题需求')).toHaveValue(/AI 整活剧情 10 条.*多人接力 5 条.*歌曲改编 5 条/);
   await button('混合选题').click();
   await expect(field('选题需求')).toHaveValue(/4 条.*3 条.*3 条/);
   await p.getByLabel(/附上当前工作流/).check();
@@ -78,9 +83,11 @@ try {
   await expect(field('选题需求')).not.toHaveValue(/谁先叫家长/);
   await button('关闭选题').click();
   await button('剧情与资料').click();
-  await p.locator('.rx-rule.story').first().click();
+  await p.getByText('往期分支与旧版配置', { exact: true }).click();
+  await p.locator('.rx-rule.story').filter({ hasText: '连锁升级' }).click();
   await expect(p.getByLabel('资料全文')).toContainText('谁先叫家长');
   await button('分集制作').click();
+  await openLegacy();
   const create = async (index, ending) => {
     await p.locator('.fish-template').nth(index).click();
     await p.getByLabel(/用示例/).check();
@@ -169,7 +176,7 @@ try {
     [fish, 12],
   ]) {
     await project.selectOption(id);
-    await expect(p.locator('.material-card.story')).toHaveCount(n);
+    await expect(p.locator('.material-card.story,.fr-profile')).toHaveCount(n);
     if (id !== fish) await expect(p.locator('.library-page')).not.toContainText('鱼家日常');
   }
   await expect(p.locator('.material-card.rules')).toHaveCount(9);
@@ -193,6 +200,7 @@ try {
   await expect(quote).toHaveCount(0);
   await expect(p.locator('.ep-card')).toHaveCount(2);
   await image('board');
+  await openLegacy();
   await p.locator('.fish-template').nth(1).click();
   await p.getByLabel(/用示例/).check();
   await p.getByLabel(/同时带入/).check();

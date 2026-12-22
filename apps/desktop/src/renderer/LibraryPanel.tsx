@@ -1,9 +1,9 @@
+import { FishingBriefs, BriefReferences } from './FishingReader.js';
 import React, { useEffect, useState } from 'react';
 import { FISHING_PROJECT_ID, fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
-import { isRemix, storyOptions, storyGroups } from '../../../../packages/contracts/src/fishing-remix.js';
+import { isRemix, storyOptions } from '../../../../packages/contracts/src/fishing-remix.js';
 import { fishingExample } from '../../../../packages/contracts/src/fishing-examples.js';
 import { FishingRemix } from './FishingRemix.js';
-import { Still, references } from './FishingPicks.js';
 import { dateTime, Icon, type Material, type Overview } from './ui.js';
 
 type MaterialRevision = {
@@ -259,16 +259,6 @@ export function LibraryPanel({
                   </>
                 ) : (
                   <>
-                    {isConfig && (
-                      <button type="button" className="rx-btn" onClick={() => setConfig(true)}>
-                        修改模板
-                      </button>
-                    )}
-                    {selectedStory && (
-                      <button type="button" className="rx-btn rx-gold" onClick={() => onStartStory?.(selectedStory.id)}>
-                        用这套写一集
-                      </button>
-                    )}
                     {content.customized && <span className="status ok">已自定义</span>}
                     {content.customized && (
                       <button type="button" onClick={() => void resetEdit()} disabled={busy}>
@@ -385,6 +375,10 @@ export function LibraryPanel({
                 <Document text={content.text ?? ''} />
               )}
             </div>
+            {isConfig && <details className="evidence-details">
+              <summary>旧版示例维护</summary>
+              <button type="button" className="rx-btn" onClick={() => setConfig(true)}>修改旧版示例</button>
+            </details>}
             {revisions.length > 0 && (
               <details className="evidence-details">
                 <summary>修改历史与回滚（最近 {revisions.length} 版）</summary>
@@ -436,64 +430,19 @@ export function LibraryPanel({
         <header className="rx-head">
           <div>
             <h1>剧情配置</h1>
-            <p>先挑笑点，画风和连载单独选。「修改模板」影响以后新建的分集。</p>
+            <p>每套配置说明故事怎么开始、怎样推进、如何收尾，以及生成前要检查什么。</p>
           </div>
         </header>
-        {storyGroups.map((group) => (
-          <section className="rx-shelf" key={group.key}>
-            <h2>
-              {group.name} <span>{group.description}</span>
-            </h2>
-            <div className={'rx-catalog-feature rx-shelf-' + group.key}>
-              {storyItems
-                .filter((item) => group.ids.some((id) => id === item.id))
-                .map((item) => {
-                  const id = item.id;
-                  if (!isRemix(id)) return null;
-                  return (
-                    <article key={id} className={'material-card story rx-source-card ' + id}>
-                      <Still id={id} />
-                      <div>
-                        <h3>{item.title}</h3>
-                        <p>{item.summary}</p>
-                        <div className="rx-actions">
-                          <button
-                            type="button"
-                            className="rx-btn"
-                            onClick={() => {
-                              setSelected(id);
-                              setConfig(true);
-                            }}
-                          >
-                            <Icon name="edit" size={14} />
-                            修改模板
-                          </button>
-                          <button type="button" className="rx-link" onClick={() => onStartStory?.(id)}>
-                            用这套写
-                          </button>
-                          <button type="button" className="rx-link" onClick={() => setSelected(id)}>
-                            查看写法
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-            </div>
-          </section>
-        ))}
-        <h2>自由起稿</h2>
-        <div className="rx-catalog-list">
-          {storyItems
-            .filter((item) => !isRemix(item.id))
-            .map((item) => (
+        <FishingBriefs open={setSelected}/>
+        <details className="fr-archive">
+          <summary>往期分支与旧版配置</summary>
+          <div className="rx-catalog-list">
+            {storyItems.filter(item => !['fish-launch','fish-miracle','fish-weigh','fish-test','fish-school'].includes(item.id)).map(item =>
               <button key={item.id} className="material-card story rx-rule" onClick={() => setSelected(item.id)}>
-                <strong>{item.title}</strong>
-                <span>{item.summary}</span>
-                <Icon name="chevron" size={15} />
-              </button>
-            ))}
-        </div>
+                <strong>{item.title}</strong><span>{item.summary}</span><Icon name="chevron" size={15}/>
+              </button>)}
+          </div>
+        </details>
         <h2>制作资料</h2>
         <div className="rx-catalog-list">
           {ruleItems.map((item) => (
@@ -587,20 +536,11 @@ function FishingDocument({ id, source }: { id: FishingStoryId; source: string })
   const variants = isRemix(id) ? storyOptions(source) : [];
   return (
     <div className="rx-document">
-      {isRemix(id) && (
-        <div className={'rx-source-head ' + id}>
-          <Still id={id} />
-          <div>
-            <h3>{references[id].title}</h3>
-            <span>参考片 · {references[id].length}</span>
-            <p>{references[id].copy}</p>
-          </div>
-        </div>
-      )}
+      <BriefReferences id={id} />
       <Document text={(parts[0] ?? '').replace(/^# [^\n]+\n/, '')} />
       {variants.length > 0 ? (
         <>
-          <h3>可选故事</h3>
+          <h3>{id === 'fish-miracle' ? '历史画面参考 · 未配改编唱词' : '往期分镜参考'}</h3>
           {variants.map((v, i) => (
             <details key={i}>
               <summary>

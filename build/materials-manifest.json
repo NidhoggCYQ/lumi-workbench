@@ -355,48 +355,48 @@
     },
     {
       "path": "resources/materials/fishing/AI制作工作流.md",
-      "sha256": "1092318dc3ff219c4145deda229591d9bda781b5713d7841e3d20feb9939b48f",
-      "bytes": 4380
+      "sha256": "4ca43a38de73e81e620012213a789ada80ac7d6c8f608d9944ef17d3ef3a47d8",
+      "bytes": 4126
     },
     {
       "path": "resources/materials/fishing/stories/fish-launch.md",
-      "sha256": "b81a94e85ea56d222c61f8829a546f1580e92e4a15176373293fae3060f2fac1",
-      "bytes": 8995
+      "sha256": "f687a29254e44cc1f9a1e820b45a64d147d058480e56e97e4f4de60a9e402d6c",
+      "bytes": 9702
     },
     {
       "path": "resources/materials/fishing/stories/fish-miracle.md",
-      "sha256": "62195845899cbf248427754c21beff98224b5d6310a95856d878ff6af1bb6e18",
-      "bytes": 7767
+      "sha256": "2f2de4989c12c7b05727e5a6fe928966cbc90474184d685aab43b7c552efad80",
+      "bytes": 9191
     },
     {
       "path": "resources/materials/fishing/stories/fish-weigh.md",
-      "sha256": "6b2548ff5393363a01bbb579cf8e0993d6ad85987b8767c7293a645b24653890",
-      "bytes": 2695
+      "sha256": "5135d527d50316a587fc6ef24ae31fe0a24880f350baca09ae072e01406f909c",
+      "bytes": 3563
     },
     {
       "path": "resources/materials/fishing/stories/fish-plug.md",
-      "sha256": "ee525d7e315020605c3ab5abaaae525051adbce6f9db6a049c1fab3a799fc585",
-      "bytes": 2512
+      "sha256": "45aebaf15890e638840e2cbbc9ceca28f559908e13f9409f4b4b33b201723bc8",
+      "bytes": 2642
     },
     {
       "path": "resources/materials/fishing/stories/fish-hard.md",
-      "sha256": "036e6ae925d8cf3a704db4b9e4eb1e786afa3bdca564c798e8e620d8c34162e0",
-      "bytes": 2621
+      "sha256": "d3f85664884bba0280cb9ae3f81aac36619e5ca88e9fd4d16e3dfeddad7faef4",
+      "bytes": 2751
     },
     {
       "path": "resources/materials/fishing/stories/fish-test.md",
-      "sha256": "439e7c9ae3f50225abb3d52ec08ba29a60ea8ff2bddc12aa18925a8d1e6018e7",
-      "bytes": 9284
+      "sha256": "e5aa7724e1a22891d6ddda318a74cdbd34855fad2d600fe16d65d4223cceb704",
+      "bytes": 9996
     },
     {
       "path": "resources/materials/fishing/stories/fish-school.md",
-      "sha256": "5830f0b10fe9b48af310cdeeef74a0acd87beefd939b275c25370badc6a22918",
-      "bytes": 4245
+      "sha256": "12abb5073f88a41374088a843bbda6d71a507a9f6784c6083eec00cad468dcac",
+      "bytes": 5186
     },
     {
       "path": "resources/materials/fishing/stories/fish-deal.md",
-      "sha256": "0851bd1cc7718a90d451a3ea44b028f8d583941a09ac2282319333a6f66015a8",
-      "bytes": 2559
+      "sha256": "ddba8785afab1445de17c017d0b3a2f8d5d19d8196341e372642e15a222e10e9",
+      "bytes": 2690
     },
     {
       "path": "resources/materials/fishing/stories/fish-family.md",
@@ -420,8 +420,8 @@
     },
     {
       "path": "resources/materials/fishing/创作总则.md",
-      "sha256": "bfdee9da7bfa774b0a81c39b9563ed1999c065da3f39c642d09c7a019c539fd3",
-      "bytes": 3000
+      "sha256": "54213da8ad7cbe56b5c3d3369aceafbc6c5ac06cdd35843cfa62b7f17ec13f7e",
+      "bytes": 1783
     },
     {
       "path": "resources/materials/fishing/制作要求.md",
@@ -445,8 +445,8 @@
     },
     {
       "path": "resources/materials/fishing/视频提示词编写规范.md",
-      "sha256": "623cb6ddae24fa761488be03d061ba5922476ef5999afd6a2ce3c292fcae37df",
-      "bytes": 2537
+      "sha256": "0365a7fbeedbdabf0976f56fd2c87c6343dbd453abbd029cf00f8dd17aef5f6c",
+      "bytes": 2828
     },
     {
       "path": "resources/materials/fishing/角色与连载档案.md",
@@ -455,8 +455,8 @@
     },
     {
       "path": "resources/materials/fishing/选题与去重.md",
-      "sha256": "11192e4787f5eccf10a8ba3f62c659de57260d4c6345d6c02c1cc047fe355f17",
-      "bytes": 3911
+      "sha256": "b534348a2cb28ab7b34591ebae927a48443101c3ee588b9d4e96f47911734f2e",
+      "bytes": 3684
     }
   ]
 }

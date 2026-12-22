@@ -1,3 +1,4 @@
+import { FishingReader } from './FishingReader.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   EpisodeAssetView,
@@ -133,6 +134,33 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead,initialSt
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // External AI can write a new script without starting a video job.
+  useEffect(() => {
+    if (!fishing || activeEpisodeId || assetManagerOpen || template || busy) return;
+    let current = true;
+    let fetching = false;
+    const refresh = async () => {
+      if (fetching || document.hidden) return;
+      fetching = true;
+      try {
+        const rows: EpisodeView[] = await window.lumi.call('episodesList', { projectId });
+        if (current) setEpisodes(previous => previous.length === rows.length &&
+          previous.every((e,i) => e.id === rows[i]?.id && e.updatedAt === rows[i]?.updatedAt) ? previous : rows);
+      } catch (err) {
+        if (current) setBanner({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      } finally {
+        fetching = false;
+      }
+    };
+    const timer = setInterval(refresh, 9000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [fishing, projectId, activeEpisodeId, assetManagerOpen, template, busy]);
 
   // Poll gently while any episode is actively generating
   useEffect(() => {
@@ -437,7 +465,7 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead,initialSt
   return (
     <div className={'ep-board-shell'+(fishing?' fishing-board':'')}>
       {fishing&&<>
-        <FishingStart onRead={onRead} onSelect={selectTemplate} onIdeas={()=>setIdeas(true)}/>
+        <FishingReader episodes={episodes} refresh={() => void loadAll()} read={onRead}/>
         {template&&isRemix(template)&&<FishingRemix mode="draft" id={template} episodes={episodes} busy={busy} error={banner?.kind==='error'?banner.text:''} reference={reference} onClose={()=>setTemplate(null)} onCreate={d=>void createEpisode(d)}/>}
         {template&&!isRemix(template)&&<FishingDraft template={template} episodes={episodes} busy={busy} onClose={()=>setTemplate(null)} onCreate={d=>void createEpisode(d)}/>}
         {ideas&&<FishingIdeas episodes={episodes} onClose={()=>setIdeas(false)}/>}
@@ -583,9 +611,13 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead,initialSt
       )}
 
       {/* 4-Column Episode Card Grid */}
-      {fishing ? <FishingRows episodes={episodes} selected={selectedIds} onToggle={toggleSelect} onOpen={setActiveEpisodeId} onAll={toggleSelectAllPending}
+      {fishing ? <details className="fr-archive">
+        <summary>分集管理与旧版工具</summary>
+        <FishingRows episodes={episodes} selected={selectedIds} onToggle={toggleSelect} onOpen={setActiveEpisodeId} onAll={toggleSelectAllPending}
         all={allPendingSelected} pending={pendingEpisodes.length} busy={busy} onAssets={()=>setAssetManagerOpen(true)} onAdd={()=>void createEpisode()}
         onCompile={()=>void handleCompileSelected()} onQuote={()=>void requestQuote(batchTargetIds)}/>
+        <details><summary>旧版手动起稿</summary><FishingStart onRead={onRead} onSelect={selectTemplate} onIdeas={()=>setIdeas(true)}/></details>
+      </details>
         : episodes.length === 0 ? (
         <div className="ep-empty-board">
           <h3>还没有创建分集</h3>

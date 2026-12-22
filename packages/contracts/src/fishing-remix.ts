@@ -275,3 +275,12 @@ export function updateStoryOption(source: string, index: number, story: StoryOpt
   if (!check || check.invalid || check.scenes.length !== story.scenes.length) throw Error('改动会破坏分镜格式。请检查替换项是否重复。');
   return next;
 }
+
+/** The eight source clips remain addressable by earlier drafts. New stories use these five briefs. */
+export const fishingProfiles = [
+  { id: 'fish-launch', references: ['fish-launch'], style: '写实群像', examples: '《启动》' },
+  { id: 'fish-miracle', references: ['fish-miracle'], style: '以歌带画', examples: '《烂奇迹》' },
+  { id: 'fish-weigh', references: ['fish-weigh', 'fish-plug', 'fish-hard'], style: '写实奇观', examples: '反钓人、湖底塞子、潜水艇' },
+  { id: 'fish-test', references: ['fish-test'], style: '水下写实', examples: '两条鱼测偏爱' },
+  { id: 'fish-school', references: ['fish-school', 'fish-deal'], style: '二维彩漫', examples: '全校请假、反收摊位费' },
+] as const;

@@ -23,6 +23,7 @@ import { fishingExample } from '../../packages/contracts/src/fishing-examples.js
 import {
   isRemix,
   storyGroups,
+  fishingProfiles,
   storyOptions,
   applyChanges,
   storyboard,
@@ -351,4 +352,19 @@ test('three categories keep the premise separate from art direction across all e
   expect(draft.subtitles.at(-1)?.text).toBe('咱俩还不如一桶面。');
   expect(draft.scriptText).not.toContain('壁纸');
   expect(custom.title).toBe('他先给谁撑伞？');
+});
+
+test('five chat-first directions group all eight references and carry full writing briefs', () => {
+  const lib = materialLibrary(root);
+  expect(fishingProfiles.map(item => item.references.length)).toEqual([1, 1, 3, 1, 2]);
+  expect(fishingProfiles.flatMap(item => [...item.references]).sort()).toEqual(storyGroups.flatMap(g => [...g.ids]).sort());
+  for (const item of fishingProfiles) {
+    const brief = lib.get(item.id, projectId).text.split('## 可带入分集的示例')[0]!;
+    for (const heading of ['剧情主线', '结构拆解', '核心要求与可换分支', '专属提示词框架', '验收重点']) {
+      expect(brief).toContain('## ' + heading);
+    }
+  }
+  const mv = lib.get('fish-miracle', projectId).text;
+  for (const word of ['原曲', '改词', '副歌', '逐句', '尾音', '主轨']) expect(mv).toContain(word);
+  expect(lib.get('rule-workflow', projectId).text).toContain('回读核对');
 });
