@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FISHING_PROJECT_ID, fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
-import type { EpisodeView, FishingBrief } from '../../../../packages/contracts/src/episodes.js';
+import { isRemix, type RemixId } from '../../../../packages/contracts/src/fishing-remix.js';
+import type { EpisodeView, EpisodeSubtitleLine, FishingBrief } from '../../../../packages/contracts/src/episodes.js';
 import { fishingExample, type ExampleShot } from '../../../../packages/contracts/src/fishing-examples.js';
 import { summarizeWorkflowForAi } from '../../../../packages/contracts/src/workflow-graph.js';
 import { Icon, type Material } from './ui.js';
@@ -12,13 +13,15 @@ export type NewFishingEpisode = {
   openingLine: string;
   shots: ExampleShot[];
   transition: string;
+  subtitles?: EpisodeSubtitleLine[];
+  tags?: string;
   next: string;
   storyId: FishingStoryId;
   ending: FishingBrief['ending'];
   seriesMode: 'serial' | 'standalone';
 };
 
-const models: Record<FishingStoryId, { sample: string; hook: string; turn: string; beats: string[] }> = {
+const models: Record<Exclude<FishingStoryId, RemixId>, { sample: string; hook: string; turn: string; beats: string[] }> = {
   'fish-relay': {
     sample: '钓鱼怎么还带叫家长的？',
     hook: '板凳被拖向水边，鞋底犁出两条泥沟。',
@@ -45,86 +48,6 @@ const models: Record<FishingStoryId, { sample: string; hook: string; turn: strin
   },
 };
 
-export function FishingStart({
-  episodes,
-  active,
-  onSelect,
-  onRead,
-  onIdeas,
-}: {
-  episodes: EpisodeView[];
-  active: FishingStoryId;
-  onSelect: (id: FishingStoryId) => void;
-  onRead: (id: string) => void;
-  onIdeas: () => void;
-}) {
-  return (
-    <section className="fish-start" aria-label="钓鱼创作台">
-      <div className="fish-banner">
-        <div>
-          <strong>今天，谁上钩？</strong>
-          <p>选一种讲法，先写故事，再决定最后一竿交给谁。</p>
-          <div className="fish-links">
-            <button type="button" onClick={onIdeas}>
-              批量选题
-            </button>
-            <button type="button" onClick={() => onRead('rule-workflow')}>
-              制作指南
-            </button>
-            <button type="button" onClick={() => onRead('fish-footage')}>
-              实机索引
-            </button>
-          </div>
-        </div>
-        <svg viewBox="0 0 320 142" aria-hidden="true" fill="none">
-          <g stroke="#86cfcd" opacity=".6">
-            <path d="M0 88 Q30 72 60 86 T121 87 T182 85 T243 85 T320 88" />
-            <path d="M20 94 Q50 78 80 92 T141 93 T202 91 T263 91 T340 94" />
-          </g>
-          <path d="M112 0V50 Q112 76 128 96 T117 112 L121 115" stroke="#ffd195" strokeWidth="2" />
-          <g transform="translate(112 50) rotate(-12)">
-            <rect x="-2" y="-20" width="4" height="42" rx="2" fill="#fff2d5" />
-            <ellipse rx="7" ry="14" fill="#ffb571" />
-            <path d="M-7 0H7Q7 14 0 14Q-7 14-7 0" fill="#fff" />
-          </g>
-          <ellipse cx="113" cy="62" rx="33" ry="5" stroke="#d4fafa" />
-          <ellipse cx="113" cy="62" rx="63" ry="10" stroke="#91d4d6" strokeDasharray="90 12 23 15" />
-          <path d="M116 142 Q155 117 199 119 Q272 84 341 125V160H106Z" fill="#206481" stroke="#79cacf" />
-          <path d="M206 128 Q231 106 265 117 Q250 138 206 128" fill="#ffd092" />
-          <circle cx="234" cy="122" r="8.5" fill="#123246" />
-          <circle cx="237" cy="119" r="2" fill="white" />
-          <g stroke="#74c5c8">
-            <circle cx="67" cy="113" r="7" />
-            <circle cx="87" cy="99" r="3" />
-            <path d="M279 111q18 13 2 26m10-24q18 13 2 26" />
-          </g>
-        </svg>
-      </div>
-      <div className="fish-choices">
-        {fishingStories.map((s, i) => (
-          <div key={s.id} className={'fish-choice' + (s.id === active ? ' chosen' : '')}>
-            <button type="button" className="fish-template" onClick={() => onSelect(s.id)}>
-              <small>{['剧情整活', '剧情整活', '拟人连载', '实验选题'][i]}</small>
-              <strong>
-                {s.title}
-                <Icon name="plus" size={16} />
-              </strong>
-              <span>{s.summary}</span>
-            </button>
-            <button className="fish-reference" type="button" onClick={() => onRead(s.id)}>
-              查看剧本示例
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="fish-row-heading">
-        <h3>我的分集</h3>
-        <span>{episodes.length} 个故事</span>
-      </div>
-    </section>
-  );
-}
-
 export function FishingDraft({
   template,
   episodes,
@@ -138,7 +61,7 @@ export function FishingDraft({
   onClose: () => void;
   onCreate: (value: NewFishingEpisode) => void;
 }) {
-  const [storyId, setStory] = useState(template);
+  const [storyId, setStory] = useState<keyof typeof models>(isRemix(template) ? 'fish-relay' : template);
   const [title, setTitle] = useState('');
   const [sample, setSample] = useState(false);
   const [withShots, setWithShots] = useState(false);
@@ -210,17 +133,19 @@ export function FishingDraft({
             <select
               value={storyId}
               onChange={(e) => {
-                setStory(e.target.value as FishingStoryId);
+                setStory(e.target.value as keyof typeof models);
                 setSample(false);
                 setWithShots(false);
                 setMode(e.target.value === 'fish-family' ? 'serial' : 'standalone');
               }}
             >
-              {fishingStories.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.title}
-                </option>
-              ))}
+              {fishingStories
+                .filter((s) => !isRemix(s.id))
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
             </select>
           </label>
           <details className="fish-source">
@@ -285,7 +210,7 @@ export function FishingDraft({
 
 export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; onClose: () => void }) {
   const [topic, setTopic] = useState('鱼线突然绷紧');
-  const [counts, setCounts] = useState([6, 3, 1]);
+  const [counts, setCounts] = useState([10, 0, 0]);
   const [includeHistory, setHistory] = useState(false);
   const [withRules, setRules] = useState(false);
   const [content, setContent] = useState('');
@@ -318,7 +243,28 @@ export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; o
   const total = counts.reduce((a, b) => a + b, 0);
   const brief = [
     '在噜咪工作台「钓鱼：巨物猎手」（fishing-hunter）项目，围绕“' + topic.trim() + '”构思 ' + total + ' 条选题。',
-    '剧情整活 ' + counts[0] + ' 条（连锁升级、情绪反转），鱼家连载 ' + counts[1] + ' 条，自由实验 ' + counts[2] + ' 条。',
+    'AI 整活剧情 ' +
+      counts[0] +
+      ' 条（《启动》多人接力 ' +
+      Math.ceil(counts[0]! / 2) +
+      ' 条，《烂奇迹》鱼群反转 ' +
+      Math.floor(counts[0]! / 2) +
+      ' 条），荒诞脑洞反转 ' +
+      counts[1] +
+      ' 条，鱼拟人搞笑 ' +
+      counts[2] +
+      ' 条。',
+    ...(counts[0]
+      ? [
+          '《启动》用 fish-launch，写清从谁手里飞出什么、下一个人如何接招、最后的巨物怎么揭晓。《烂奇迹》用 fish-miracle，写清鱼为什么生气、哪件证据让它停手、怎么帮忙、回报怎么加倍。',
+          '优先改变冲突、传递动作和最终回报。参考片只借节奏和因果，不重复原片人物和台词。',
+        ]
+      : []),
+    ...(counts[1] ? ['荒诞反转可选鱼反钓人、湖底塞子、钓出潜艇。把一句口头禅按字面拍出来，不能只是换大鱼。'] : []),
+    ...(counts[2]
+      ? ['鱼拟人可选双鱼测偏爱、集体跟风、交易反转。每条先给一句生活梗，再写两个预期答案和意外结果。至少一条用双鱼测试。']
+      : []),
+    '画风和是否连载另列。换画风或鱼种不算新梗。每个梗给一版能独立看懂的故事。',
     '如已接入工作台，先用 lumi_guide、lumi_material_read 读取本项目当前工作流、模板、选题与去重规则，如可用再核对 lumi_episodes_list。没有连接请说明依据。',
     '每条用一行写标题、第一眼、观众误判、决定性证据、揭晓、钓鱼动作、可选收尾、与历史差别和制作难点。只换人名或地点的相同因果合并。',
     '先推荐两条值得试拍的并说明依据。只给候选，不要写入、报价或生成。',
@@ -348,8 +294,18 @@ export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; o
             本轮钓鱼动作或冲突
             <input maxLength={120} value={topic} onChange={(e) => setTopic(e.target.value)} />
           </label>
+          <div>
+            <div className="rx-actions">
+              <button type="button" className="rx-btn" onClick={() => setCounts([10, 0, 0])}>
+                只做整活
+              </button>
+              <button type="button" className="rx-btn" onClick={() => setCounts([4, 3, 3])}>
+                混合选题
+              </button>
+            </div>
+          </div>
           <div className="fish-alloc">
-            {['剧情整活', '鱼家连载', '自由实验'].map((label, i) => (
+            {['AI 整活剧情', '荒诞脑洞反转', '鱼拟人搞笑'].map((label, i) => (
               <label className="ep-field" key={i}>
                 {label}
                 <input
@@ -370,7 +326,7 @@ export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; o
           </label>
           <label className="fish-check">
             <input type="checkbox" checked={withRules} onChange={(e) => setRules(e.target.checked)} />
-            附上当前工作流和四种模板写法，供未连接工作台的 AI 阅读
+            附上当前工作流和三类剧情写法，供未连接工作台的 AI 阅读
           </label>
           {withRules && (
             <p className="fish-hint">{readError || (!content ? '正在本地读取…' : '含当前自定义文本，复制前请检查下方内容。')}</p>

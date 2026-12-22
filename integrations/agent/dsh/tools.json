@@ -273,7 +273,7 @@
       "properties": {
         "storyId": {
           "type": "string",
-          "enum": ["tool-replace", "door-reveal", "milk-tea-prank", "mischief", "giant-chase", "fish-relay", "fish-turn", "fish-family", "fish-lab"]
+          "enum": ["tool-replace", "door-reveal", "milk-tea-prank", "mischief", "giant-chase", "fish-launch", "fish-miracle", "fish-weigh", "fish-plug", "fish-hard", "fish-test", "fish-school", "fish-deal", "fish-relay", "fish-turn", "fish-family", "fish-lab"]
         },
         "title": {
           "type": "string",
@@ -394,7 +394,7 @@
               },
               "storyId": {
                 "type": "string",
-                "enum": ["tool-replace", "door-reveal", "milk-tea-prank", "mischief", "giant-chase", "fish-relay", "fish-turn", "fish-family", "fish-lab"],
+                "enum": ["tool-replace", "door-reveal", "milk-tea-prank", "mischief", "giant-chase", "fish-launch", "fish-miracle", "fish-weigh", "fish-plug", "fish-hard", "fish-test", "fish-school", "fish-deal", "fish-relay", "fish-turn", "fish-family", "fish-lab"],
                 "description": "所属剧情类别，决定存放目录"
               },
               "prompt": {

@@ -40,7 +40,8 @@ import { EpisodesPanel } from './EpisodesPanel.js';
 import type { WorkflowTargetPage } from '../../../../packages/contracts/src/workflow-graph.js';
 import './features.css';
 import './studio.css';
-import { FISHING_PROJECT_ID } from '../../../../packages/contracts/src/project-library.js';
+import './angler.css';
+import { FISHING_PROJECT_ID, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
 
 declare global {
   interface Window {
@@ -155,6 +156,7 @@ function App() {
   type Page = 'workspace' | 'episodes' | 'workflow' | 'library' | 'billing' | 'settings' | 'daily' | 'analytics';
   const [page, setPage] = useState<Page>('episodes');
   const [studio, setStudio] = useState(true);
+  const [fishingStart,setFishingStart]=useState<FishingStoryId|null>(null);
   const [libraryTarget, setLibraryTarget] = useState<string | null>(null);
   const [materialsTick, setMaterialsTick] = useState(0);
   // Any non-workspace page hides the chat composer, tabs and status panel.
@@ -718,6 +720,7 @@ function App() {
       className={
         'workbench shell-v1 ' +
         (studio ? 'creator-studio ' : '') +
+        (studio && projectId===FISHING_PROJECT_ID?'angler-studio ':'') +
         (panelShown && !compact && !settings ? 'with-status ' : '') +
         (sideDrawer ? 'sidebar-open ' : '')
       }
@@ -1147,6 +1150,8 @@ function App() {
           <section className="workspace-content page-content episodes-content">
             <EpisodesPanel
               key={'episodes-' + projectId}
+              initialStory={projectId===FISHING_PROJECT_ID?fishingStart:null}
+              clearInitialStory={()=>setFishingStart(null)}
               onRead={(id) => {
                 setLibraryTarget(id);
                 openPage('library');
@@ -1200,6 +1205,7 @@ function App() {
               projectId={projectId}
               projects={overview.projects}
               initialMaterialId={libraryTarget}
+              onStartStory={(id)=>{setFishingStart(id);openPage('episodes')}}
               onClearInitial={() => setLibraryTarget(null)}
               onChanged={() => setMaterialsTick((v) => v + 1)}
               onProject={(id) => {
@@ -1269,7 +1275,7 @@ function App() {
                       </button>
                       <button onClick={() => setPage('library')}>
                         <Icon name="library" />
-                        {projectId === FISHING_PROJECT_ID ? '查看四种钓鱼剧情' : '查看五套剧情'}
+                        {projectId === FISHING_PROJECT_ID ? '查看三类钓鱼剧情' : '查看五套剧情'}
                         <Icon name="chevron" size={14} />
                       </button>
                       <button onClick={() => setWorkspaceTab('tasks')}>

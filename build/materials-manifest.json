@@ -355,8 +355,48 @@
     },
     {
       "path": "resources/materials/fishing/AI制作工作流.md",
-      "sha256": "0d77106bfdac7ca4ac17249729b4ee1250d94a271394dd6d04a50eee3bccdf86",
-      "bytes": 2634
+      "sha256": "1092318dc3ff219c4145deda229591d9bda781b5713d7841e3d20feb9939b48f",
+      "bytes": 4380
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-launch.md",
+      "sha256": "b81a94e85ea56d222c61f8829a546f1580e92e4a15176373293fae3060f2fac1",
+      "bytes": 8995
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-miracle.md",
+      "sha256": "62195845899cbf248427754c21beff98224b5d6310a95856d878ff6af1bb6e18",
+      "bytes": 7767
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-weigh.md",
+      "sha256": "6b2548ff5393363a01bbb579cf8e0993d6ad85987b8767c7293a645b24653890",
+      "bytes": 2695
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-plug.md",
+      "sha256": "ee525d7e315020605c3ab5abaaae525051adbce6f9db6a049c1fab3a799fc585",
+      "bytes": 2512
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-hard.md",
+      "sha256": "036e6ae925d8cf3a704db4b9e4eb1e786afa3bdca564c798e8e620d8c34162e0",
+      "bytes": 2621
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-test.md",
+      "sha256": "439e7c9ae3f50225abb3d52ec08ba29a60ea8ff2bddc12aa18925a8d1e6018e7",
+      "bytes": 9284
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-school.md",
+      "sha256": "5830f0b10fe9b48af310cdeeef74a0acd87beefd939b275c25370badc6a22918",
+      "bytes": 4245
+    },
+    {
+      "path": "resources/materials/fishing/stories/fish-deal.md",
+      "sha256": "0851bd1cc7718a90d451a3ea44b028f8d583941a09ac2282319333a6f66015a8",
+      "bytes": 2559
     },
     {
       "path": "resources/materials/fishing/stories/fish-family.md",
@@ -380,8 +420,8 @@
     },
     {
       "path": "resources/materials/fishing/创作总则.md",
-      "sha256": "63dc9c79db847077b31a9730a0e91ecf7b81b0a7ae6df8d2f80dd8fbfb264795",
-      "bytes": 1935
+      "sha256": "bfdee9da7bfa774b0a81c39b9563ed1999c065da3f39c642d09c7a019c539fd3",
+      "bytes": 3000
     },
     {
       "path": "resources/materials/fishing/制作要求.md",
@@ -415,8 +455,8 @@
     },
     {
       "path": "resources/materials/fishing/选题与去重.md",
-      "sha256": "1df5563e194f57ba1c82cc303d75743e896ee964de111a267d1597610c67d110",
-      "bytes": 2204
+      "sha256": "11192e4787f5eccf10a8ba3f62c659de57260d4c6345d6c02c1cc047fe355f17",
+      "bytes": 3911
     }
   ]
 }

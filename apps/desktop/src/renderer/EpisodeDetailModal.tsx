@@ -6,6 +6,7 @@ import type {
   EpisodeView,
   EpisodeVoiceView,
 } from '../../../../packages/contracts/src/episodes.js';
+import { fishingStories } from '../../../../packages/contracts/src/project-library.js';
 import { FishingFields, FishingHandoff, FishingInherit, fishingStatus, fishingCosts } from './FishingFields.js';
 import { Icon } from './ui.js';
 
@@ -390,7 +391,7 @@ export function EpisodeDetailModal({
             ] as const
           ).map(([id, label, state]) => (
             <button key={id} className={'ep-detail-tab ' + (tab === id ? 'active' : '')} onClick={() => setTab(id)}>
-              <i className={'ep-stage-dot ' + state} />
+              {!fishing&&<i className={'ep-stage-dot ' + state} />}
               {label}
             </button>
           ))}
@@ -402,6 +403,30 @@ export function EpisodeDetailModal({
         <div className="ep-detail-body">
           {tab === 'script' && (
             <div className="ep-form-grid">
+              {fishing ? <>
+                <div className="rx-detail-lead">
+                  <label className="ep-field"><span>第几集</span><input type="number" min={1} max={999} value={episodeNo} onChange={e=>setEpisodeNo(Number(e.target.value)||1)}/></label>
+                  <label className="ep-field"><span>片名</span><input value={title} maxLength={80} onChange={e=>setTitle(e.target.value)}/></label>
+                  <label className="ep-field"><span>形式</span><select value={seriesMode} onChange={e=>setSeriesMode(e.target.value as typeof seriesMode)}>
+                    <option value="standalone">独立短片</option><option value="serial">系列连载</option>
+                  </select></label>
+                  <label className="ep-field"><span>模型</span><select value={modelId} onChange={e=>setModelId(e.target.value as typeof modelId)}>
+                    <option value="happywan">HappyWan</option><option value="wan-3.0">Wan 3.0</option>
+                  </select></label>
+                </div>
+                {modelId==='wan-3.0'&&(voiceAudioIds.length>0||shots.some(s=>s.useEpisodeVoice&&s.voiceAudioIds?.length))&&<div className="ep-alert error">Wan 3.0 不传入参考配音。请在「资产与配音」和分镜中核对绑定，或切换至 HappyWan。</div>}
+                <label className="ep-field rx-episode-script"><span>完整剧本 <small>{shots.length} 镜　{shots.reduce((a,s)=>a+s.durationSeconds,0)} 秒　修改剧本后请到「分镜与视频」同步核对画面。</small></span>
+                  <textarea rows={10} value={scriptText} maxLength={24000} onChange={e=>setScriptText(e.target.value)} placeholder="先写发生了什么，再写最后一个动作。"/>
+                </label>
+                <details className="rx-detail-settings" open={seriesMode==='serial'}>
+                  <summary>剧情设置与开场　<span>{fishingStories.find(item=>item.id===fishing.storyId)?.title}　·　{fishing.ending==='gameplay'?'接游戏实机':'剧情收尾'}</span></summary>
+                  <div className="ep-form-grid">
+                    <label className="ep-field"><span>开场画面</span><input value={openingLine} maxLength={240} onChange={e=>setOpeningLine(e.target.value)}/></label>
+                    <label className="ep-field"><span>故事摘要</span><input value={summary} maxLength={400} onChange={e=>setSummary(e.target.value)}/></label>
+                    <FishingFields serial={seriesMode==='serial'} value={fishing} onChange={setFishing}/>
+                  </div>
+                </details>
+              </> : <>
               <div className="ep-row-2">
                 <label className="ep-field">
                   <span>集数编号</span>
@@ -409,14 +434,14 @@ export function EpisodeDetailModal({
                 </label>
                 <label className="ep-field">
                   <span>单集标题</span>
-                  <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={fishing?'如，钓鱼怎么还带叫家长的？':'例如：后山撞见长颈鹿？'} />
+                  <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={'例如：后山撞见长颈鹿？'} />
                 </label>
               </div>
               <div className="ep-row-2">
                 <label className="ep-field">
                   <span>视频模式</span>
                   <select value={seriesMode} onChange={(e) => setSeriesMode(e.target.value as 'standalone' | 'serial')}>
-                    <option value="standalone">{fishing?'独立短片':'单集独立奇遇（靠开头一句展开）'}</option>
+                    <option value="standalone">{'单集独立奇遇（靠开头一句展开）'}</option>
                     <option value="serial">系列连载（衔接上一集伏笔/老熟人）</option>
                   </select>
                 </label>
@@ -424,19 +449,17 @@ export function EpisodeDetailModal({
                   <span>默认生成模型</span>
                   <select value={modelId} onChange={(e) => setModelId(e.target.value as 'happywan' | 'wan-3.0')}>
                     <option value="happywan">HappyWan（480p · 支持多图 + 多参考音频 Audio 1~5）</option>
-                    <option value="wan-3.0">{fishing?'Wan 3.0（480p · 不传参考配音）':'Wan 3.0（30秒）'}</option>
+                    <option value="wan-3.0">{'Wan 3.0（30秒）'}</option>
                   </select>
                 </label>
               </div>
-              {fishing&&<FishingFields serial={seriesMode==='serial'} value={fishing} onChange={setFishing}/>}
-              {fishing&&modelId==='wan-3.0'&&(voiceAudioIds.length>0||shots.some(s=>s.useEpisodeVoice&&s.voiceAudioIds?.length))&&<div className="ep-alert error">Wan 3.0 不传入参考配音。请在「资产与配音」和分镜中核对绑定，或切换至 HappyWan。</div>}
               <label className="ep-field highlight">
-                <span>{fishing?'前 3 秒 · 第一眼看见什么':'开头 0–3 秒“我”的铺垫句（整集剧情总开关）'}</span>
+                <span>{'开头 0–3 秒“我”的铺垫句（整集剧情总开关）'}</span>
                 <input
                   value={openingLine}
                   maxLength={240}
                   onChange={(e) => setOpeningLine(e.target.value)}
-                  placeholder={fishing?'一只空鱼桶正往河中央游去':'例如：不是吧一点吃的都没有了 / 蕾娜，这野生动物多'}
+                  placeholder={'例如：不是吧一点吃的都没有了 / 蕾娜，这野生动物多'}
                 />
               </label>
               <label className="ep-field">
@@ -449,19 +472,21 @@ export function EpisodeDetailModal({
                 />
               </label>
               <label className="ep-field">
-                <span>{fishing?'读本草稿（改完后请同步核对分镜提示词）':'完整剧本（与 AI 讨论定稿后的分拍剧情与台词）'}</span>
+                <span>{'完整剧本（与 AI 讨论定稿后的分拍剧情与台词）'}</span>
                 <textarea
                   rows={7}
                   value={scriptText}
                   onChange={(e) => setScriptText(e.target.value)}
-                  placeholder={fishing?'第一眼 → 观众误判 → 新证据 → 动作回报':'Beat 1 开场铺垫 → Beat 2 异常征兆 → Beat 3 贴脸交互 → Beat 4 尾杀/反转收尾'}
+                  placeholder={'Beat 1 开场铺垫 → Beat 2 异常征兆 → Beat 3 贴脸交互 → Beat 4 尾杀/反转收尾'}
                 />
               </label>
 
+
+              </>}
               <div className="ep-sub-block">
                 <div className="ep-sub-head">
                   <div>
-                    <strong>极简白字 & 括号心声字幕时间轴（供 ffmpeg 合成压制）</strong>
+                    <strong>{fishing?'字幕时间轴 · '+subtitles.length+' 句':'极简白字 & 括号心声字幕时间轴（供 ffmpeg 合成压制）'}</strong>
                     <span className="ep-muted">{fishing?'对白对准说话时间，避开鱼眼、竿尖和游戏操作区。角色潜台词可选「括号心声」。':'居中白字微黑边，不破坏实拍感；玩偶潜台词选「括号心声」'}</span>
                   </div>
                   <div className="ep-inline-btns">
@@ -474,7 +499,7 @@ export function EpisodeDetailModal({
                   </div>
                 </div>
                 {subtitles.length === 0 ? (
-                  <p className="ep-empty-inline">暂未添加字幕。可在对话定稿后自动写入，或点右上角手动添加。</p>
+                  <p className="ep-empty-inline">{fishing?'无对白的故事可以直接保留空白。':'暂未添加字幕。可在对话定稿后自动写入，或点右上角手动添加。'}</p>
                 ) : (
                   <div className="ep-sub-list">
                     {subtitles.map((line, i) => (

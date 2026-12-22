@@ -2,6 +2,8 @@ import type { WorkflowGraph, WorkflowNode } from './workflow-graph.js';
 
 export const fishingGuide = [
   '钓鱼：巨物猎手。每次显式指定项目 fishing-hunter，先读当前项目的 rule-workflow、所选剧情和自定义要求。',
+  '优先做 AI 剧情整活。点名《启动》用 fish-launch，四人被同一件事牵连，最后给巨物。点名《烂奇迹》用 fish-miracle，鱼群先报复，看清证据后主动帮忙。明确要连载才用 fish-family。只参考节奏，不复制人物台词。',
+  '按笑点分三类，另选画风、画幅和是否连载。荒诞脑洞反转用 fish-weigh（身份反钓）、fish-plug（常识放大）、fish-hard（字面兑现）。鱼拟人搞笑用 fish-test（双鱼测试）、fish-school（群体跟风）、fish-deal（交易反转）。先给一句梗，再用动作证明它。双鱼测试必须给出可见的输赢规则和第三种答案。',
   '选题、分集草稿、报价和付费生成是不同阶段。只要点子就停在候选表，不提前建集。只保存用户选中的分集。',
   '可用 lumi_episodes_list 核对往集、声音与资产。写入时用 lumi_episode_upsert，fishing.storyId 记录模板，ending 区分剧情收尾和实机衔接。',
   '实机只填在 fishing 的录屏与剪辑说明字段里，shots 只收需要 AI 生成的镜头。报价只针对明确选中且同模型的内容。',
@@ -15,12 +17,12 @@ export function fishingWorkflow(): WorkflowGraph {
   const stages: Step[] = [
     {
       id: 'fish-brief',
-      title: '确定故事方向',
+      title: '选剧情和梗',
       actor: 'user',
       stage: '选题',
-      summary: '这次想让观众猜什么？选整活、连载或实验。',
-      instruction: '确认本次要点子、剧本、分集还是报价。读工作流和游戏证据。已有要求直接沿用，没有实机也能选题。不要预设所有片都做连载。',
-      materialIds: ['baseline-rules', 'rule-workflow', 'fish-footage'],
+      summary: '先选 AI 整活、荒诞反转或鱼拟人，再挑具体笑点。画风和是否连载单独选。',
+      instruction: '想看下一位怎么接招，选《启动》。想看一竿造成荒唐后果，选湖底塞子。想看鱼用人的恋爱逻辑互相较劲，选双鱼测试。确认开头的规则和结尾的笑点，再看分镜。',
+      materialIds: ['fish-launch', 'fish-miracle', 'fish-plug', 'fish-test', 'rule-workflow'],
       tools: ['lumi_guide', 'lumi_material_read'],
       targetPage: 'library',
     },
@@ -31,8 +33,8 @@ export function fishingWorkflow(): WorkflowGraph {
       stage: '选题',
       summary: '比对上次故事，列出第一眼、误判、证据、揭晓和结尾。',
       instruction:
-        '核对历史分集与本批差异。默认十条时六条整活、三条鱼家故事、一条实验，接受自定义。每条只讲一个钓鱼矛盾。仅换人名或场景的方案合并，选题阶段到此停止。',
-      materialIds: ['fish-ideas', 'fish-relay', 'fish-turn', 'fish-family', 'fish-lab'],
+        '核对历史分集与本批差异。只要整活时，十条默认两部参考片各五条。混合选题按用户数量分配。双鱼测试以情感或生活梗为题，先说如何判输赢，再让钓手给出第三个答案。每条只讲一个钓鱼矛盾。仅换人名或场景的方案合并，选题阶段到此停止。',
+      materialIds: ['fish-ideas', 'fish-launch', 'fish-miracle', 'fish-weigh', 'fish-plug', 'fish-hard', 'fish-test', 'fish-school', 'fish-deal', 'fish-relay', 'fish-turn', 'fish-family', 'fish-lab'],
       tools: ['lumi_episodes_list', 'lumi_material_read'],
       targetPage: 'library',
     },
@@ -41,7 +43,7 @@ export function fishingWorkflow(): WorkflowGraph {
       title: '选故事与结尾',
       actor: 'user',
       stage: '剧本',
-      summary: '选中才写入分集。剧情自己收尾，或把最后一次操作留给实机。',
+      summary: '先看整集分镜，改场景、道具和结局。选中后再存草稿。',
       instruction:
         '只为入选故事建草稿，填模板、独立或连载、结尾、首帧、观众预判和揭晓。实机版列出所需录屏和入出点，未验证时留空并标待补，不虚构玩法。',
       materialIds: ['rule-production', 'fish-footage'],

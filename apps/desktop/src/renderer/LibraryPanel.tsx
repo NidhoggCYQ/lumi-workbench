@@ -1,4 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { FISHING_PROJECT_ID, fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
+import { isRemix, storyOptions, storyGroups } from '../../../../packages/contracts/src/fishing-remix.js';
+import { fishingExample } from '../../../../packages/contracts/src/fishing-examples.js';
+import { FishingRemix } from './FishingRemix.js';
+import { Still, references } from './FishingPicks.js';
 import { dateTime, Icon, type Material, type Overview } from './ui.js';
 
 type MaterialRevision = {
@@ -33,6 +38,7 @@ export function LibraryPanel({
   initialMaterialId,
   onClearInitial,
   onChanged,
+  onStartStory,
 }: {
   materials: Material[];
   projectId: string;
@@ -41,7 +47,10 @@ export function LibraryPanel({
   initialMaterialId?: string | null;
   onClearInitial?: () => void;
   onChanged?: () => void;
+  onStartStory?: (id: FishingStoryId) => void;
 }) {
+  const fishing = projectId === FISHING_PROJECT_ID;
+  const [config, setConfig] = useState(false);
   const [kind, setKind] = useState('all');
   const [selected, setSelected] = useState<string | null>(initialMaterialId ?? null);
   const [content, setContent] = useState<Material | null>(null);
@@ -109,7 +118,7 @@ export function LibraryPanel({
       setRevisions(result.revisions);
       setEditing(false);
       setNote('');
-      setNotice('已保存修改。内置 AI、外部 MCP 与工作台界面均已实时生效。');
+      setNotice(fishing ? '资料已更新，后续使用这份配置时生效。' : '已保存修改。内置 AI、外部 MCP 与工作台界面均已实时生效。');
       onChanged?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -176,10 +185,35 @@ export function LibraryPanel({
     </button>
   );
 
+  const selectedStory = fishing ? fishingStories.find((s) => s.id === selected) : undefined;
+  const isConfig = !!selectedStory && isRemix(selected);
+  const saveConfig = async (text: string, change: string) => {
+    if (!selected || !isRemix(selected)) return;
+    const next = (await window.lumi.call('saveMaterial', { projectId, id: selected, text, note: change })) as {
+      material: Material;
+      revisions: MaterialRevision[];
+    };
+    setContent(next.material);
+    setDraft(next.material.text ?? '');
+    setRevisions(next.revisions);
+    setNotice('模板已保存。下次用这套写故事时会带入新的内容，原分集保留。');
+    setConfig(false);
+    onChanged?.();
+  };
+
   if (selected)
     return (
       <div className="library-reader">
-        <button className="text-button back-link" onClick={() => setSelected(null)}>
+        {config && isRemix(selected) && content && (
+          <FishingRemix mode="config" id={selected} source={content.text ?? ''} onClose={() => setConfig(false)} onSave={saveConfig} />
+        )}
+        <button
+          className="text-button back-link"
+          onClick={() => {
+            setConfig(false);
+            setSelected(null);
+          }}
+        >
           ← 返回剧情与资料
         </button>
         {error ? (
@@ -200,7 +234,8 @@ export function LibraryPanel({
                 </span>
                 <h2>{content.title}</h2>
                 <p>
-                  {projects.find((project) => project.id === projectId)?.name} · 内容指纹 {content.version}
+                  {projects.find((project) => project.id === projectId)?.name}
+                  {!fishing && ' · 内容指纹 ' + content.version}
                   {content.customized && content.updatedAt ? ' · 自定义于 ' + dateTime(content.updatedAt) : ''}
                 </p>
               </div>
@@ -224,6 +259,16 @@ export function LibraryPanel({
                   </>
                 ) : (
                   <>
+                    {isConfig && (
+                      <button type="button" className="rx-btn" onClick={() => setConfig(true)}>
+                        修改模板
+                      </button>
+                    )}
+                    {selectedStory && (
+                      <button type="button" className="rx-btn rx-gold" onClick={() => onStartStory?.(selectedStory.id)}>
+                        用这套写一集
+                      </button>
+                    )}
                     {content.customized && <span className="status ok">已自定义</span>}
                     {content.customized && (
                       <button type="button" onClick={() => void resetEdit()} disabled={busy}>
@@ -232,7 +277,7 @@ export function LibraryPanel({
                     )}
                     <button
                       type="button"
-                      className="primary"
+                      className={isConfig ? 'rx-link' : 'primary'}
                       onClick={() => {
                         setDraft(content.text ?? '');
                         setEditorMode('edit');
@@ -241,14 +286,14 @@ export function LibraryPanel({
                       }}
                     >
                       <Icon name="edit" size={14} />
-                      {content.kind === 'image' ? '编辑角色要求' : '编辑内容'}
+                      {content.kind === 'image' ? '编辑角色要求' : isConfig ? '编辑源文' : '编辑内容'}
                     </button>
                   </>
                 )}
               </div>
             </header>
             {notice && <p className="feature-notice">{notice}</p>}
-            {content.usageNote && <p className="inline-notice">{content.usageNote}</p>}
+            {!selectedStory && content.usageNote && <p className="inline-notice">{content.usageNote}</p>}
             <div className="card document-card">
               {content.kind === 'image' ? (
                 <div className="reference-detail-layout">
@@ -334,6 +379,8 @@ export function LibraryPanel({
                     <Document text={draft} />
                   )}
                 </div>
+              ) : selectedStory ? (
+                <FishingDocument id={selectedStory.id} source={content.text ?? ''} />
               ) : (
                 <Document text={content.text ?? ''} />
               )}
@@ -383,6 +430,82 @@ export function LibraryPanel({
   const imageItems = materials.filter((item) => item.kind === 'image');
   const ruleItems = materials.filter((item) => item.kind === 'rules');
 
+  if (fishing)
+    return (
+      <div className="library-page rx-catalog">
+        <header className="rx-head">
+          <div>
+            <h1>剧情配置</h1>
+            <p>先挑笑点，画风和连载单独选。「修改模板」影响以后新建的分集。</p>
+          </div>
+        </header>
+        {storyGroups.map((group) => (
+          <section className="rx-shelf" key={group.key}>
+            <h2>
+              {group.name} <span>{group.description}</span>
+            </h2>
+            <div className={'rx-catalog-feature rx-shelf-' + group.key}>
+              {storyItems
+                .filter((item) => group.ids.some((id) => id === item.id))
+                .map((item) => {
+                  const id = item.id;
+                  if (!isRemix(id)) return null;
+                  return (
+                    <article key={id} className={'material-card story rx-source-card ' + id}>
+                      <Still id={id} />
+                      <div>
+                        <h3>{item.title}</h3>
+                        <p>{item.summary}</p>
+                        <div className="rx-actions">
+                          <button
+                            type="button"
+                            className="rx-btn"
+                            onClick={() => {
+                              setSelected(id);
+                              setConfig(true);
+                            }}
+                          >
+                            <Icon name="edit" size={14} />
+                            修改模板
+                          </button>
+                          <button type="button" className="rx-link" onClick={() => onStartStory?.(id)}>
+                            用这套写
+                          </button>
+                          <button type="button" className="rx-link" onClick={() => setSelected(id)}>
+                            查看写法
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
+          </section>
+        ))}
+        <h2>自由起稿</h2>
+        <div className="rx-catalog-list">
+          {storyItems
+            .filter((item) => !isRemix(item.id))
+            .map((item) => (
+              <button key={item.id} className="material-card story rx-rule" onClick={() => setSelected(item.id)}>
+                <strong>{item.title}</strong>
+                <span>{item.summary}</span>
+                <Icon name="chevron" size={15} />
+              </button>
+            ))}
+        </div>
+        <h2>制作资料</h2>
+        <div className="rx-catalog-list">
+          {ruleItems.map((item) => (
+            <button key={item.id} className="material-card rules rx-rule" onClick={() => setSelected(item.id)}>
+              <strong>{item.title}</strong>
+              <span>{item.summary}</span>
+              <Icon name="chevron" size={15} />
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div className="library-page">
       <header className="page-heading">
@@ -452,9 +575,72 @@ export function LibraryPanel({
           )}
         </div>
       ) : (
-        <div className="material-grid">
-          {materials.filter((item) => item.kind === kind).map((item, index) => renderCard(item, index))}
+        <div className="material-grid">{materials.filter((item) => item.kind === kind).map((item, index) => renderCard(item, index))}</div>
+      )}
+    </div>
+  );
+}
+
+function FishingDocument({ id, source }: { id: FishingStoryId; source: string }) {
+  const parts = source.split('## 可带入分集的示例');
+  const sample = fishingExample(source, 'story');
+  const variants = isRemix(id) ? storyOptions(source) : [];
+  return (
+    <div className="rx-document">
+      {isRemix(id) && (
+        <div className={'rx-source-head ' + id}>
+          <Still id={id} />
+          <div>
+            <h3>{references[id].title}</h3>
+            <span>参考片 · {references[id].length}</span>
+            <p>{references[id].copy}</p>
+          </div>
         </div>
+      )}
+      <Document text={(parts[0] ?? '').replace(/^# [^\n]+\n/, '')} />
+      {variants.length > 0 ? (
+        <>
+          <h3>可选故事</h3>
+          {variants.map((v, i) => (
+            <details key={i}>
+              <summary>
+                {v.title}　·　{v.scenes.length} 镜
+              </summary>
+              <p>
+                {v.intro} {v.ending}
+              </p>
+              {v.scenes.map((s, j) => (
+                <p key={j}>
+                  <strong>
+                    {s.title}　{s.seconds} 秒
+                  </strong>
+                  　{s.action}
+                  {s.line && '　' + s.speaker + '「' + s.line + '」'}
+                </p>
+              ))}
+            </details>
+          ))}
+        </>
+      ) : (
+        !!sample.shots.length && (
+          <>
+            <h3>示例 · {sample.sample}</h3>
+            {sample.shots.map((s) => (
+              <p key={s.id}>
+                <strong>
+                  {s.title}　{s.durationSeconds} 秒
+                </strong>
+                　{s.prompt}
+              </p>
+            ))}
+          </>
+        )
+      )}
+      {parts.length > 1 && (
+        <details>
+          <summary>查看完整配置原文</summary>
+          <pre>{source}</pre>
+        </details>
       )}
     </div>
   );

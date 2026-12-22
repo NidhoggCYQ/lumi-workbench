@@ -69,13 +69,16 @@ try {
   await image('small');
   await width(1380, 870);
   await button('批量选题').click();
-  await expect(field('选题需求')).toHaveValue(/6 条.*3 条.*1 条/);
+  await expect(field('选题需求')).toHaveValue(/AI 整活剧情 10 条.*多人接力 5 条.*鱼群反转 5 条/);
+  await button('混合选题').click();
+  await expect(field('选题需求')).toHaveValue(/4 条.*3 条.*3 条/);
   await p.getByLabel(/附上当前工作流/).check();
   await expect(field('选题需求')).toHaveValue(/批量选题与去重[\s\S]*谁先叫家长/);
   await p.getByLabel(/附上当前工作流/).uncheck();
   await expect(field('选题需求')).not.toHaveValue(/谁先叫家长/);
   await button('关闭选题').click();
-  await p.locator('.fish-reference').first().click();
+  await button('剧情与资料').click();
+  await p.locator('.rx-rule.story').first().click();
   await expect(p.getByLabel('资料全文')).toContainText('谁先叫家长');
   await button('分集制作').click();
   const create = async (index, ending) => {
@@ -146,7 +149,7 @@ try {
   expect(eps[0].fishing.next).toBe('窗台上的亮片');
   expect(eps[0].fishing.recording).toBe('示例一.mp4');
   const quote = p.getByRole('button', { name: /查看报价 · 已选/ });
-  await expect(quote).toBeDisabled();
+  await expect(quote).toHaveCount(0);
   await p.locator('.ep-card-check input').first().check();
   await quote.click();
   await expect(p.locator('.ep-quote-confirm-card')).toContainText('1 段镜头');
@@ -163,7 +166,7 @@ try {
     ['fanying', 6],
     ['m0-synthetic-project', 5],
     ['fanying-qiyi', 1],
-    [fish, 4],
+    [fish, 12],
   ]) {
     await project.selectOption(id);
     await expect(p.locator('.material-card.story')).toHaveCount(n);
@@ -187,7 +190,7 @@ try {
   await expect(p.locator('.workflow-page')).not.toContainText('核对选中镜头');
   await project.selectOption(fish);
   await button('分集制作').click();
-  await expect(quote).toBeDisabled();
+  await expect(quote).toHaveCount(0);
   await expect(p.locator('.ep-card')).toHaveCount(2);
   await image('board');
   await p.locator('.fish-template').nth(1).click();
@@ -212,7 +215,7 @@ try {
   expect(made.shots.map((s) => s.jobState)).toEqual(['QUOTED', null, 'QUOTED', null]);
   await button('暂不生成').click();
   await p.locator('.ep-card-title').nth(2).click();
-  await field('单集标题').fill('临时修改');
+  await field('片名').fill('临时修改');
   await button('关闭详情').click();
   await expect(modal).toContainText('未保存的改动');
   await button('继续编辑').click();
@@ -221,7 +224,7 @@ try {
   await button('删除分集').click();
   await button('确认删除本集').click();
   await expect(p.locator('.ep-card')).toHaveCount(2);
-  await expect(quote).toBeDisabled();
+  await expect(quote).toHaveCount(0);
   await button('会话与旧版').click();
   await expect(p.locator('.project-group')).toHaveCount(4);
   await button('分集制作').click();

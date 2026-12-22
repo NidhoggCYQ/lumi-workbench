@@ -4,7 +4,7 @@ export type ExampleShot = Pick<EpisodeShot, 'id' | 'shotNo' | 'title' | 'prompt'
 
 // Read the current, project-scoped Markdown override. Only these two explicit row kinds may create AI shots.
 export function fishingExample(source: string, ending: FishingBrief['ending']) {
-  const lines = source.split(/\r?\n/).map((line) =>
+  const lines = (source.split(/^## 备选故事｜/m)[0] ?? '').split(/\r?\n/).map((line) =>
     line
       .trim()
       .replace(/^[-*]\s*/, '')

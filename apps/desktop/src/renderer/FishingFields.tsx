@@ -12,7 +12,7 @@ export function fishingStatus(episode: EpisodeView) {
   if (states.includes('QUOTED')) return '已报价 · 待确认';
   if (!states.length) return '脚本草稿';
   if (episode.shots.some((s) => !s.prompt.trim())) return '待补分镜';
-  return '待报价';
+  return episode.shots.some(s=>s.jobState==='SAVED')?'部分已收片':'分镜草稿';
 }
 
 export function fishingCosts(episode: EpisodeView) {

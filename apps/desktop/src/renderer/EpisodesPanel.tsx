@@ -7,7 +7,10 @@ import type {
 import type { Project } from './ui.js';
 import { Icon } from './ui.js';
 import { FISHING_PROJECT_ID, fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
-import { FishingStart, FishingDraft, FishingIdeas, type NewFishingEpisode } from './FishingStudio.js';
+import { FishingStart, FishingRows } from './FishingPicks.js';
+import { FishingRemix } from './FishingRemix.js';
+import { isRemix } from '../../../../packages/contracts/src/fishing-remix.js';
+import { FishingDraft, FishingIdeas, type NewFishingEpisode } from './FishingStudio.js';
 import { fishingStatus, fishingCosts } from './FishingFields.js';
 import { EpisodeDetailModal } from './EpisodeDetailModal.js';
 
@@ -16,6 +19,8 @@ type Props = {
   projects: Project[];
   onProject: (projectId: string) => void;
   onRead: (id: string) => void;
+  initialStory?:FishingStoryId|null;
+  clearInitialStory?:()=>void;
 };
 
 type PendingQuoteState = {
@@ -75,9 +80,12 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props) {
+export function EpisodesPanel({ projectId, projects, onProject, onRead,initialStory,clearInitialStory }: Props) {
   const fishing=projectId===FISHING_PROJECT_ID;
-  const [template,setTemplate]=useState<FishingStoryId|null>(null);
+  const [template,setTemplate]=useState<FishingStoryId|null>(initialStory??null);
+  const [reference,setReference]=useState(false);
+  function selectTemplate(id:FishingStoryId,ref=false){setBanner(null);setReference(ref);setTemplate(id)}
+  useEffect(()=>{if(initialStory)clearInitialStory?.()},[initialStory,clearInitialStory]);
   const [ideas,setIdeas]=useState(false);
   const [episodes, setEpisodes] = useState<EpisodeView[]>([]);
   const [assets, setAssets] = useState<EpisodeAssetView[]>([]);
@@ -216,7 +224,7 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props)
   }
 
   async function createEpisode(draft?:NewFishingEpisode) {
-    if(fishing && !draft) {setTemplate('fish-relay');return;}
+    if(fishing && !draft) {selectTemplate('fish-relay');return;}
     setBusy(true);
     setBanner(null);
     try {
@@ -233,11 +241,11 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props)
         ...(draft?{voiceAudioIds:[], fishing:{
           storyId:draft.storyId,ending:draft.ending,transition:draft.transition,next:draft.next,
           code:'DY-'+String(nextNo).padStart(3,'0')+'-A',
-          tags:draft.storyId==='fish-lab'?'实验':'',
+          tags:draft.tags??(draft.storyId==='fish-lab'?'实验':''),
         }}:{}),
         assetIds: [],
         shots: draft?.shots??[],
-        subtitles: [],
+        subtitles: draft?.subtitles??[],
       })) as EpisodeView;
       await loadAll();
       setTemplate(null);
@@ -429,10 +437,12 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props)
   return (
     <div className={'ep-board-shell'+(fishing?' fishing-board':'')}>
       {fishing&&<>
-        <FishingStart episodes={episodes} active={template??'fish-relay'} onRead={onRead} onSelect={setTemplate} onIdeas={()=>setIdeas(true)}/>
-        {template&&<FishingDraft template={template} episodes={episodes} busy={busy} onClose={()=>setTemplate(null)} onCreate={d=>void createEpisode(d)}/>}
+        <FishingStart onRead={onRead} onSelect={selectTemplate} onIdeas={()=>setIdeas(true)}/>
+        {template&&isRemix(template)&&<FishingRemix mode="draft" id={template} episodes={episodes} busy={busy} error={banner?.kind==='error'?banner.text:''} reference={reference} onClose={()=>setTemplate(null)} onCreate={d=>void createEpisode(d)}/>}
+        {template&&!isRemix(template)&&<FishingDraft template={template} episodes={episodes} busy={busy} onClose={()=>setTemplate(null)} onCreate={d=>void createEpisode(d)}/>}
         {ideas&&<FishingIdeas episodes={episodes} onClose={()=>setIdeas(false)}/>}
       </>}
+      {!fishing&&<>
       {/* Top Bar */}
       <header className="ep-topbar">
         <div className="ep-topbar-left">
@@ -507,6 +517,7 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props)
         </button>
       </div>
 
+      </>}
       {banner && <div className={'ep-alert ' + banner.kind}>{banner.text}</div>}
 
       {/* Explicit Quote Confirmation Strip (preserves AGENTS.md ledger approval invariant) */}
@@ -572,8 +583,10 @@ export function EpisodesPanel({ projectId, projects, onProject, onRead }: Props)
       )}
 
       {/* 4-Column Episode Card Grid */}
-      {episodes.length === 0 ? (
-        fishing ? <div className="fish-empty"><strong>还没有分集</strong><p>点击上方模板起稿，或先整理一批选题。只有写入分镜并选中后才会报价。</p></div> :
+      {fishing ? <FishingRows episodes={episodes} selected={selectedIds} onToggle={toggleSelect} onOpen={setActiveEpisodeId} onAll={toggleSelectAllPending}
+        all={allPendingSelected} pending={pendingEpisodes.length} busy={busy} onAssets={()=>setAssetManagerOpen(true)} onAdd={()=>void createEpisode()}
+        onCompile={()=>void handleCompileSelected()} onQuote={()=>void requestQuote(batchTargetIds)}/>
+        : episodes.length === 0 ? (
         <div className="ep-empty-board">
           <h3>还没有创建分集</h3>
           <p>

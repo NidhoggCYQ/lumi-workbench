@@ -3,13 +3,21 @@ export const FANYING_PROJECT_ID = 'fanying';
 export const FANYING_QIYI_PROJECT_ID = 'fanying-qiyi';
 
 export const FISHING_PROJECT_ID = 'fishing-hunter';
-export const fishingStoryIds = ['fish-relay', 'fish-turn', 'fish-family', 'fish-lab'] as const;
+export const fishingStoryIds = ['fish-launch', 'fish-miracle', 'fish-weigh', 'fish-plug', 'fish-hard', 'fish-test', 'fish-school', 'fish-deal', 'fish-relay', 'fish-turn', 'fish-family', 'fish-lab'] as const;
 export type FishingStoryId = (typeof fishingStoryIds)[number];
 export const fishingStories = [
-  { id: 'fish-relay', title: '连锁升级', project: FISHING_PROJECT_ID, summary: '从一记异常拉力开始，动作接力，水下揭晓。' },
-  { id: 'fish-turn', title: '情绪反转', project: FISHING_PROJECT_ID, summary: '用一个能看清的细节，改变鱼或人的决定。' },
-  { id: 'fish-family', title: '鱼家日常', project: FISHING_PROJECT_ID, summary: '固定关系，新麻烦。第一次刷到也能看懂这一集。' },
-  { id: 'fish-lab', title: '自由实验', project: FISHING_PROJECT_ID, summary: '仿监控、巨物或反向视角，一次对照一个变化。' },
+  { id: 'fish-launch', title: '《启动》多人接力', project: FISHING_PROJECT_ID, summary: '一个人吹牛，下一位遭殃。四个人轮流接招，最后让巨物露面。' },
+  { id: 'fish-miracle', title: '《烂奇迹》鱼群反转', project: FISHING_PROJECT_ID, summary: '鱼群先报复，看清一个细节后，抢着帮钓鱼佬圆梦。' },
+  { id: 'fish-weigh', title: '鱼反过来钓人', project: FISHING_PROJECT_ID, summary: '报个数字，让观众以为是鱼，最后才看懂这笔账。' },
+  { id: 'fish-plug', title: '钓起湖底塞子', project: FISHING_PROJECT_ID, summary: '把日常小事放大到整片湖，再用小东西收尾。' },
+  { id: 'fish-hard', title: '钓出潜水艇', project: FISHING_PROJECT_ID, summary: '把一句大话按字面兑现，吹牛的人先跑。' },
+  { id: 'fish-test', title: '两条鱼测试偏爱', project: FISHING_PROJECT_ID, summary: '两条鱼拿一个生活梗打赌，钓鱼佬给出第三种答案。' },
+  { id: 'fish-school', title: '全校上钩请假', project: FISHING_PROJECT_ID, summary: '一个人钻空子，大家都来学，最后老师也加入。' },
+  { id: 'fish-deal', title: '鱼点餐反收钱', project: FISHING_PROJECT_ID, summary: '钓鱼佬照鱼说的做，越忙越赚，最后白干一场。' },
+  { id: 'fish-relay', title: '连锁升级', project: FISHING_PROJECT_ID, summary: '一人拉不动，全村来帮忙。最后看看水下是谁。' },
+  { id: 'fish-turn', title: '情绪反转', project: FISHING_PROJECT_ID, summary: '一张旧照，让准备咬钩的大鱼改了主意。' },
+  { id: 'fish-family', title: '鱼家日常', project: FISHING_PROJECT_ID, summary: '鱼爸、鱼妈和小鱼，每集闯一个新祸。' },
+  { id: 'fish-lab', title: '自由实验', project: FISHING_PROJECT_ID, summary: '同一故事换两个开头，测试哪版更抓人。' },
 ] as const satisfies ReadonlyArray<{ id: FishingStoryId; title: string; project: string; summary: string }>;
 export const fishingRules = [
   ['baseline-rules', '创作总则', '两条路线、两种结尾与游戏承诺边界'],

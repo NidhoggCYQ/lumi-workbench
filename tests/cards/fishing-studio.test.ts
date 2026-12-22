@@ -20,6 +20,14 @@ import {
 import { WorkflowGraph, defaultWorkflowGraph } from '../../packages/contracts/src/workflow-graph.js';
 import { fishingWorkflow } from '../../packages/contracts/src/fishing-workflow.js';
 import { fishingExample } from '../../packages/contracts/src/fishing-examples.js';
+import {
+  isRemix,
+  storyGroups,
+  storyOptions,
+  applyChanges,
+  storyboard,
+  updateStoryOption,
+} from '../../packages/contracts/src/fishing-remix.js';
 import { EpisodeUpsertInput } from '../../packages/contracts/src/episodes.js';
 
 const root = process.cwd();
@@ -58,7 +66,7 @@ const shot = { id: 'shot-a', title: '水面滑行', shotNo: 1, durationSeconds: 
 test('fish templates are verified and old catalogues and reference libraries stay isolated', () => {
   const lib = materialLibrary(root);
   const items = lib.list(projectId);
-  expect(items).toHaveLength(13);
+  expect(items).toHaveLength(21);
   expect(items.filter((i) => i.kind === 'story').map((i) => i.id)).toEqual(fishingStories.map((s) => s.id));
   expect(projectRoles(projectId)).toEqual([]);
   expect(projectVoices(projectId)).toEqual([]);
@@ -74,9 +82,10 @@ test('fish templates are verified and old catalogues and reference libraries sta
   lib.setOverride(projectId, 'rule-production', '钓鱼独有覆写');
   expect(original.map((pid) => lib.get('rule-production', pid).sha256)).toEqual(before);
 });
-test('every editable sample can prefill the same three shared shots and an optional story ending', () => {
+test('each of the four original examples can prefill the same three shared shots and an optional story ending', () => {
   const lib = materialLibrary(root);
-  for (const template of fishingStories) {
+  expect(fishingStories.filter((s) => !isRemix(s.id))).toHaveLength(4);
+  for (const template of fishingStories.filter((s) => !isRemix(s.id))) {
     const source = lib.get(template.id, projectId).text;
     const story = fishingExample(source, 'story');
     const game = fishingExample(source, 'gameplay');
@@ -223,4 +232,123 @@ test('empty, mixed-model, mismatched voices and stale quotes do not dispatch job
   } finally {
     await ledger.close();
   }
+});
+
+test('six complete independent fishing scripts have consistent timings, roles and editable fields', () => {
+  const lib = materialLibrary(root);
+  const titles = new Set<string>();
+  for (const id of ['fish-launch', 'fish-miracle'] as const) {
+    const source = lib.get(id, projectId).text;
+    const variants = storyOptions(source);
+    expect(variants).toHaveLength(3);
+    expect(fishingExample(source, 'story').shots.length).toBe(id === 'fish-launch' ? 8 : 7);
+    for (const v of variants) {
+      titles.add(v.title);
+      expect(v.fields).toHaveLength(3);
+      expect(v.scenes.every((s) => s.action && s.sound)).toBe(true);
+      const plan = storyboard(v, 'story');
+      const game = storyboard(v, 'gameplay');
+      expect(plan.invalid || game.invalid).toBe(false);
+      expect(plan.duration).toBeGreaterThanOrEqual(25);
+      expect(plan.duration).toBeLessThanOrEqual(32);
+      expect(plan.shots).toHaveLength(id === 'fish-launch' ? 8 : 7);
+      expect(game.shots).toEqual(plan.shots.slice(0, -2));
+      expect(game.scriptText).not.toContain(v.transition);
+      expect(game.scriptText).not.toContain(plan.timeline.at(-1)!.action);
+      expect(plan.subtitles.length === 0).toBe(id === 'fish-miracle');
+      for (const sub of plan.subtitles)
+        expect(plan.timeline.some((t) => t.start === sub.startSec && t.end === sub.endSec && t.line === sub.text)).toBe(true);
+      for (const [index, field] of v.fields.entries()) {
+        const fields = v.fields.map((f, i) => (i === index ? '替换（测试）$&' : f.value));
+        const alt = storyboard(applyChanges(v, { fields }), 'story');
+        expect(alt.scriptText).toContain('替换（测试）$&');
+        expect(alt.scriptText).not.toContain(field.value);
+      }
+      EpisodeUpsertInput.parse({
+        projectId,
+        title: v.title,
+        shots: plan.shots,
+        scriptText: plan.scriptText,
+        subtitles: plan.subtitles,
+        fishing: { storyId: id },
+      });
+    }
+  }
+  expect(titles.size).toBe(6);
+});
+test('template edits round-trip one variant, preserve notes and reject malformed shots', () => {
+  const source = materialLibrary(root).get('fish-launch', projectId).text + '\n我自己的笔记\n';
+  const choices = storyOptions(source);
+  const alt = applyChanges(choices[1]!, { title: '换成我的题目', fields: ['老城水库'], scenes: { 0: { seconds: 5, line: '先试试！' } } });
+  const result = updateStoryOption(source, 1, alt);
+  const changed = storyOptions(result);
+  expect(changed[1]).toEqual(alt);
+  expect(changed[0]).toEqual(choices[0]);
+  expect(changed[2]).toEqual(choices[2]);
+  expect(result).toContain('我自己的笔记');
+  expect(storyOptions(source.replace('共用｜4', '共用｜90'))[0]?.invalid).toBe(true);
+  expect(storyboard(applyChanges(alt, { scenes: { 0: { action: '  ' } } }), 'story').invalid).toBe(true);
+  expect(storyboard(applyChanges(alt, { scenes: { 0: { seconds: 2.5 } } }), 'story').invalid).toBe(true);
+});
+test('both remix modes persist as editable local drafts with no quote or video jobs', async () => {
+  const { call, ledger, ep } = await sandbox();
+  try {
+    for (const id of ['fish-launch', 'fish-miracle'] as const) {
+      const v = storyOptions(materialLibrary(root).get(id, projectId).text)[0]!;
+      const { scriptText, shots, subtitles } = storyboard(v, 'story');
+      const saved = await call('lumi_episode_upsert', {
+        title: v.title,
+        fishing: { storyId: id, ending: 'story' },
+        shots,
+        scriptText,
+        subtitles,
+      });
+      const row = await ep.getEpisode(projectId, saved.id);
+      expect(row.fishing?.storyId).toBe(id);
+      expect(row.shots).toHaveLength(shots.length);
+      expect(row.subtitles).toEqual(subtitles);
+      expect(row.shots.every((s) => !s.jobId && !s.quoteId)).toBe(true);
+    }
+    expect(await ledger.call('video.listJobs', { projectId })).toHaveLength(0);
+  } finally {
+    await ledger.close();
+  }
+});
+
+test('three categories keep the premise separate from art direction across all eight templates', () => {
+  const lib = materialLibrary(root);
+  expect(storyGroups.map((g) => g.ids.length)).toEqual([2, 3, 3]);
+  const ids = storyGroups.flatMap((g) => [...g.ids]);
+  const titles = new Set<string>();
+  expect(new Set(ids).size).toBe(8);
+  for (const id of ids) {
+    const source = lib.get(id, projectId).text;
+    const options = storyOptions(source);
+    for (const [index, option] of options.entries()) {
+      expect(option.joke.length).toBeGreaterThan(5);
+      const real = storyboard(option, 'story', 'real');
+      const comic = storyboard(option, 'story', 'comic', '16:9');
+      const game = storyboard(option, 'gameplay', 'animation');
+      expect(real.invalid || comic.invalid || game.invalid).toBe(false);
+      expect(comic.scriptText).toBe(real.scriptText);
+      expect(comic.shots.every((s) => s.aspectRatio === '16:9' && s.prompt.includes('二维彩漫'))).toBe(true);
+      expect(real.shots.every((s) => s.aspectRatio === '9:16' && s.prompt.includes('真实摄影'))).toBe(true);
+      expect(game.shots.length).toBeLessThan(real.shots.length);
+      expect(real.shots.length).toBeGreaterThanOrEqual(5);
+      const next = applyChanges(option, { look: 'comic', frame: '16:9' });
+      expect(storyOptions(updateStoryOption(source, index, next))[index]).toEqual(next);
+      titles.add(option.title);
+    }
+  }
+  expect(titles.size).toBe(16);
+  const game = storyOptions(lib.get('fish-test', projectId).text);
+  expect(game.map((o) => o.name)).toEqual(['谁先被救', '谁被秒回', '愿为谁花钱', '自填新梗']);
+  const custom = applyChanges(game[3]!, {
+    fields: ['他先给谁撑伞？', '往哪边挪伞，就选谁。', '两条鱼跳上露台，左右各一条。', '他把伞罩在半桶鱼饵上。', '咱俩还不如一桶面。'],
+  });
+  const draft = storyboard(custom, 'story', 'comic');
+  expect(draft.shots[4]?.prompt).toContain('半桶鱼饵');
+  expect(draft.subtitles.at(-1)?.text).toBe('咱俩还不如一桶面。');
+  expect(draft.scriptText).not.toContain('壁纸');
+  expect(custom.title).toBe('他先给谁撑伞？');
 });

@@ -1,8 +1,31 @@
 import { build } from 'esbuild';
-import { existsSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { root, buildRoot } from './paths.mjs';
 import { roleAssets } from '../packages/contracts/src/project-library.ts';
+// Optional local reference stills. The repository and ordinary builds contain no private images or campaign metrics.
+function localFishingReference() {
+  const file = process.env.LUMI_FISH_LOCAL;
+  if (!file) return null;
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  const frames = {};
+  const stats = {};
+  for (const [id, url] of Object.entries(data.frames ?? {})) {
+    if (
+      /^F0[1-8]-[0-9.]+$/.test(id) &&
+      typeof url === 'string' &&
+      url.length < 250000 &&
+      /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url)
+    )
+      frames[id] = url;
+  }
+  for (const id of ['fish-launch', 'fish-miracle', 'fish-weigh', 'fish-plug', 'fish-hard', 'fish-test', 'fish-school', 'fish-deal']) {
+    const item = data.stats?.[id];
+    if (Number.isSafeInteger(item?.plays) && item.plays > 0 && Number.isSafeInteger(item.likes) && item.likes >= 0)
+      stats[id] = { plays: item.plays, likes: item.likes };
+  }
+  return { frames, stats };
+}
 const base = {
   bundle: true,
   platform: 'node',
@@ -34,7 +57,7 @@ if (existsSync(path.join(root, 'apps/desktop/src/renderer/main.tsx'))) {
     sourcemap: true,
     entryPoints: [path.join(root, 'apps/desktop/src/renderer/main.tsx')],
     outfile: path.join(renderer, 'main.js'),
-    define: { 'process.env.NODE_ENV': '"development"' },
+    define: { 'process.env.NODE_ENV': '"development"', __LUMI_FISH_LOCAL__: JSON.stringify(localFishingReference()) },
   });
   copyFileSync(path.join(root, 'apps/desktop/src/renderer/index.html'), path.join(renderer, 'index.html'));
   const branding = path.join(renderer, 'branding');
