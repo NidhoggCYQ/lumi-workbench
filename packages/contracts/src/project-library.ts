@@ -3,7 +3,7 @@ export const FANYING_PROJECT_ID = 'fanying';
 export const FANYING_QIYI_PROJECT_ID = 'fanying-qiyi';
 
 export const FISHING_PROJECT_ID = 'fishing-hunter';
-export const fishingStoryIds = ['fish-launch', 'fish-miracle', 'fish-weigh', 'fish-plug', 'fish-hard', 'fish-test', 'fish-school', 'fish-deal', 'fish-relay', 'fish-turn', 'fish-family', 'fish-lab'] as const;
+export const fishingStoryIds = ['fish-launch', 'fish-miracle', 'fish-weigh', 'fish-plug', 'fish-hard', 'fish-test', 'fish-school', 'fish-deal', 'fish-relay', 'fish-turn', 'fish-family', 'fish-lab', 'fish-king'] as const;
 export type FishingStoryId = (typeof fishingStoryIds)[number];
 export const fishingStories = [
   { id: 'fish-launch', title: 'AI 整活 · 多人接力', project: FISHING_PROJECT_ID, summary: '海上奇观全景 → 第一竿立规则 → 第二竿让人猜 → 第三竿超出预期 → 拉回全景看后果' },
@@ -18,9 +18,15 @@ export const fishingStories = [
   { id: 'fish-turn', title: '情绪反转', project: FISHING_PROJECT_ID, summary: '一张旧照，让准备咬钩的大鱼改了主意。' },
   { id: 'fish-family', title: '鱼家日常', project: FISHING_PROJECT_ID, summary: '鱼爸、鱼妈和小鱼，每集闯一个新祸。' },
   { id: 'fish-lab', title: '自由实验', project: FISHING_PROJECT_ID, summary: '同一故事换两个开头，测试哪版更抓人。' },
+  {
+    id: 'fish-king',
+    title: 'AI 整活 · 追钓断竿王',
+    project: FISHING_PROJECT_ID,
+    summary: '同一条传说巨物，每集一个出海的理由。看眼镜钓手怎样用一根牙签，换回阿熊的金竿。',
+  },
 ] as const satisfies ReadonlyArray<{ id: FishingStoryId; title: string; project: string; summary: string }>;
 export const fishingRules = [
-  ['baseline-rules', '创作总则', '五套剧情、对话改稿与游戏承诺边界'],
+  ['baseline-rules', '创作总则', '六套剧情、对话改稿与游戏承诺边界'],
   ['rule-workflow', 'AI制作工作流', '从候选创意到复盘，每一步写清输入、产物与停止点'],
   ['rule-production', '制作要求', '试拍结构、分镜核对与返工条件'],
   ['rule-video-prompt', '视频提示词编写规范', '动作、声音、运镜与参考素材的写法'],

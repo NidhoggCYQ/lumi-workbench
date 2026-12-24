@@ -1,7 +1,9 @@
-import { FishingBriefs, BriefReferences } from './FishingReader.js';
+import { FishingCard, FishingContents } from './FishingShelf.js';
+import { BriefReferences } from './FishingReader.js';
+import { FishingCast, useFishingCast } from './FishingCast.js';
 import React, { useEffect, useState } from 'react';
 import { FISHING_PROJECT_ID, fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
-import { isRemix, storyOptions } from '../../../../packages/contracts/src/fishing-remix.js';
+import { fishingProfiles, isRemix, storyOptions } from '../../../../packages/contracts/src/fishing-remix.js';
 import { fishingExample } from '../../../../packages/contracts/src/fishing-examples.js';
 import { FishingRemix } from './FishingRemix.js';
 import { dateTime, Icon, type Material, type Overview } from './ui.js';
@@ -51,6 +53,7 @@ export function LibraryPanel({
 }) {
   const fishing = projectId === FISHING_PROJECT_ID;
   const [config, setConfig] = useState(false);
+  const cast = useFishingCast(fishing);
   const [kind, setKind] = useState('all');
   const [selected, setSelected] = useState<string | null>(initialMaterialId ?? null);
   const [content, setContent] = useState<Material | null>(null);
@@ -152,7 +155,13 @@ export function LibraryPanel({
   };
 
   const renderCard = (item: Material, index: number) => (
-    <button key={item.id} className={'material-card card ' + item.kind} onClick={() => setSelected(item.id)}>
+    <button
+      type="button"
+      key={item.id}
+      className={'material-card card ' + item.kind}
+      data-story-id={fishing && item.kind === 'story' ? item.id : undefined}
+      onClick={() => setSelected(item.id)}
+    >
       {item.kind === 'image' ? (
         <div className="material-cover">
           <img src={'materials/' + item.preview} alt={item.title + '参考图'} />
@@ -170,7 +179,9 @@ export function LibraryPanel({
         </div>
         <p>{item.summary}</p>
         <footer>
-          <code>{item.version}</code>
+          {fishing ? (
+            <span className="fk-style">{item.kind === 'rules' ? '制作规则' : '往期配置'}</span>
+          ) : <code>{item.version}</code>}
           <span>
             {item.customized
               ? item.kind === 'image'
@@ -376,8 +387,8 @@ export function LibraryPanel({
               )}
             </div>
             {isConfig && <details className="evidence-details">
-              <summary>旧版示例维护</summary>
-              <button type="button" className="rx-btn" onClick={() => setConfig(true)}>修改旧版示例</button>
+              <summary>{selected === 'fish-king' ? '示例分镜维护' : '旧版示例维护'}</summary>
+              <button type="button" className="rx-btn" onClick={() => setConfig(true)}>{selected === 'fish-king' ? '修改示例分镜' : '修改旧版示例'}</button>
             </details>}
             {revisions.length > 0 && (
               <details className="evidence-details">
@@ -420,50 +431,26 @@ export function LibraryPanel({
       </div>
     );
 
-  const storyItems = materials.filter((item) => item.kind === 'story');
+  const allStories = materials.filter((item) => item.kind === 'story');
+  const storyItems = fishing
+    ? fishingProfiles.flatMap(({ id }) => allStories.filter((item) => item.id === id))
+    : allStories;
+  const archived = fishing ? allStories.filter((item) => !storyItems.includes(item)) : [];
   const imageItems = materials.filter((item) => item.kind === 'image');
   const ruleItems = materials.filter((item) => item.kind === 'rules');
+  const imageCount = fishing ? cast.roles?.length ?? '…' : imageItems.length;
 
-  if (fishing)
-    return (
-      <div className="library-page rx-catalog">
-        <header className="rx-head">
-          <div>
-            <h1>剧情配置</h1>
-            <p>每套配置说明故事怎么开始、怎样推进、如何收尾，以及生成前要检查什么。</p>
-          </div>
-        </header>
-        <FishingBriefs open={setSelected}/>
-        <details className="fr-archive">
-          <summary>往期分支与旧版配置</summary>
-          <div className="rx-catalog-list">
-            {storyItems.filter(item => !['fish-launch','fish-miracle','fish-weigh','fish-test','fish-school'].includes(item.id)).map(item =>
-              <button key={item.id} className="material-card story rx-rule" onClick={() => setSelected(item.id)}>
-                <strong>{item.title}</strong><span>{item.summary}</span><Icon name="chevron" size={15}/>
-              </button>)}
-          </div>
-        </details>
-        <h2>制作资料</h2>
-        <div className="rx-catalog-list">
-          {ruleItems.map((item) => (
-            <button key={item.id} className="material-card rules rx-rule" onClick={() => setSelected(item.id)}>
-              <strong>{item.title}</strong>
-              <span>{item.summary}</span>
-              <Icon name="chevron" size={15} />
-            </button>
-          ))}
-        </div>
-      </div>
-    );
   return (
-    <div className="library-page">
+    <div className={fishing ? 'library-page fk-library' : 'library-page'}>
       <header className="page-heading">
         <div>
           <h2>剧情与资料</h2>
-          <p>保留全文、版本与修改历史；点击任意剧情配置、角色参考图或基础规则即可查看并手动编辑。</p>
+          <p>{fishing
+            ? '查看故事结构、示例分镜与拍摄要求。角色资料与分集制作同步。'
+            : '保留全文、版本与修改历史；点击任意剧情配置、角色参考图或基础规则即可查看并手动编辑。'}</p>
         </div>
         <span className="tag">
-          {storyItems.length} 套剧情 · {imageItems.length} 份角色参考 · {ruleItems.length} 份规则
+          {storyItems.length} 套剧情 · {imageCount} 份角色参考 · {ruleItems.length} 份规则
         </span>
       </header>
       <div className="library-toolbar">
@@ -493,27 +480,42 @@ export function LibraryPanel({
           ))}
         </div>
       </div>
-      {kind === 'all' ? (
+      {fishing || kind === 'all' ? (
         <div className="library-sections">
-          {storyItems.length > 0 && (
+          {(kind === 'all' || kind === 'story') && storyItems.length > 0 && (
             <section className="library-section">
               <header className="library-section-head">
                 <h3>剧情配置</h3>
                 <span className="muted">{storyItems.length} 套</span>
               </header>
-              <div className="material-grid">{storyItems.map((item, index) => renderCard(item, index))}</div>
+              <div className="material-grid">
+                {storyItems.map((item, index) => {
+                  const profile = fishing && fishingProfiles.find((p) => p.id === item.id);
+                  return profile
+                    ? <FishingCard key={item.id} item={item} profile={profile} index={index} open={() => setSelected(item.id)} />
+                    : renderCard(item, index);
+                })}
+              </div>
+              {archived.length > 0 && (
+                <details className="fr-archive">
+                  <summary>往期分支与旧版配置</summary>
+                  <div className="material-grid">{archived.map(renderCard)}</div>
+                </details>
+              )}
             </section>
           )}
-          {imageItems.length > 0 && (
+          {(kind === 'all' || kind === 'image') && (fishing || imageItems.length > 0) && (
             <section className="library-section">
               <header className="library-section-head">
                 <h3>角色参考与要求</h3>
-                <span className="muted">{imageItems.length} 份 · 点开可编辑角色声线、台词与外观要求</span>
+                <span className="muted">{imageCount} 份 · 点开可编辑角色声线、台词与外观要求</span>
               </header>
-              <div className="material-grid">{imageItems.map((item, index) => renderCard(item, index))}</div>
+              {fishing ? <FishingCast {...cast} /> : (
+                <div className="material-grid">{imageItems.map((item, index) => renderCard(item, index))}</div>
+              )}
             </section>
           )}
-          {ruleItems.length > 0 && (
+          {(kind === 'all' || kind === 'rules') && ruleItems.length > 0 && (
             <section className="library-section">
               <header className="library-section-head">
                 <h3>基础规则</h3>
@@ -534,30 +536,33 @@ function FishingDocument({ id, source }: { id: FishingStoryId; source: string })
   const parts = source.split('## 可带入分集的示例');
   const sample = fishingExample(source, 'story');
   const variants = isRemix(id) ? storyOptions(source) : [];
-  return (
-    <div className="rx-document">
-      <BriefReferences id={id} />
+  const profile = fishingProfiles.find((p) => p.id === id);
+  const body = (
+    <>
       <Document text={(parts[0] ?? '').replace(/^# [^\n]+\n/, '')} />
+      <BriefReferences id={id} />
       {variants.length > 0 ? (
         <>
-          <h3>{id === 'fish-miracle' ? '历史画面参考 · 未配改编唱词' : '往期分镜参考'}</h3>
+          <h3>{id === 'fish-miracle' ? '历史画面参考 · 未配改编唱词' : '示例分镜'}</h3>
           {variants.map((v, i) => (
             <details key={i}>
               <summary>
-                {v.title}　·　{v.scenes.length} 镜
+                {v.title}　·　{v.scenes.length} 镜　{v.scenes.reduce((sum, shot) => sum + shot.seconds, 0)} 秒
               </summary>
               <p>
                 {v.intro} {v.ending}
               </p>
               {v.scenes.map((s, j) => (
-                <p key={j}>
-                  <strong>
-                    {s.title}　{s.seconds} 秒
-                  </strong>
-                  　{s.action}
-                  {s.line && '　' + s.speaker + '「' + s.line + '」'}
+                <p key={j} className="fk-cut">
+                  <span><b>{String(j + 1).padStart(2, '0')}</b><small>{s.seconds} 秒</small></span>
+                  <span>
+                    <strong>{s.title}</strong>{s.action}
+                    {s.line && <span className="fk-speech">{s.speaker}「{s.line}」</span>}
+                    {s.sound && <span className="fk-sound">声音　{s.sound}</span>}
+                  </span>
                 </p>
               ))}
+              {v.transition && <p>实机衔接　{v.transition}</p>}
             </details>
           ))}
         </>
@@ -582,6 +587,9 @@ function FishingDocument({ id, source }: { id: FishingStoryId; source: string })
           <pre>{source}</pre>
         </details>
       )}
-    </div>
+    </>
   );
+  return profile
+    ? <FishingContents profile={profile}>{body}</FishingContents>
+    : <div className="rx-document">{body}</div>;
 }

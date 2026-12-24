@@ -75,6 +75,8 @@ try {
   await openLegacy();
   await button('批量选题').click();
   await expect(field('选题需求')).toHaveValue(/AI 整活剧情 10 条.*多人接力 5 条.*歌曲改编 5 条/);
+  await p.getByRole('dialog', { name: '批量选题' }).getByRole('button', { name: '追钓断竿王' }).click();
+  await expect(field('选题需求')).toHaveValue(/全部为追钓断竿王[\s\S]*fish-king/);
   await button('混合选题').click();
   await expect(field('选题需求')).toHaveValue(/4 条.*3 条.*3 条/);
   await p.getByLabel(/附上当前工作流/).check();
@@ -84,7 +86,7 @@ try {
   await button('关闭选题').click();
   await button('剧情与资料').click();
   await p.getByText('往期分支与旧版配置', { exact: true }).click();
-  await p.locator('.rx-rule.story').filter({ hasText: '连锁升级' }).click();
+  await p.locator('.fr-archive .material-card.story').filter({ hasText: '连锁升级' }).click();
   await expect(p.getByLabel('资料全文')).toContainText('谁先叫家长');
   await button('分集制作').click();
   await openLegacy();
@@ -173,13 +175,26 @@ try {
     ['fanying', 6],
     ['m0-synthetic-project', 5],
     ['fanying-qiyi', 1],
-    [fish, 12],
+    [fish, 13],
   ]) {
     await project.selectOption(id);
-    await expect(p.locator('.material-card.story,.fr-profile')).toHaveCount(n);
+    await expect(p.locator('.material-card.story')).toHaveCount(n);
     if (id !== fish) await expect(p.locator('.library-page')).not.toContainText('鱼家日常');
   }
   await expect(p.locator('.material-card.rules')).toHaveCount(9);
+  await expect(p.locator('.fk-library .image')).toHaveCount(1);
+  await button('角色参考').click();
+  await expect(p.locator('.fk-library .story')).toHaveCount(0);
+  await p.locator('.fk-library .image').click();
+  await expect(p.locator('.fk-detail')).toContainText('亮片小鱼');
+  await button('编辑角色要求').click();
+  await field('角色备注').fill('临时库的试验角色');
+  await button('保存角色要求').click();
+  await expect(p.locator('.fk-detail')).toHaveCount(0);
+  await p.locator('.fk-library .image').click();
+  await expect(p.locator('.fk-detail')).toContainText('临时库的试验角色');
+  await button('关闭角色参考').click();
+  await button('全部资料').click();
   await image('materials');
   await button('工作流').click();
   await expect(p.locator('.workflow-page')).toContainText('核对选中镜头');

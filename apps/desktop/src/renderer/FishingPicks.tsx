@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { fishingStories, type FishingStoryId } from '../../../../packages/contracts/src/project-library.js';
-import { isRemix, storyGroups, type RemixId } from '../../../../packages/contracts/src/fishing-remix.js';
+import { isRemix, storyGroups, type ReferenceId } from '../../../../packages/contracts/src/fishing-remix.js';
 import type { EpisodeView } from '../../../../packages/contracts/src/episodes.js';
 import { fishingStatus } from './FishingFields.js';
 import { Icon } from './ui.js';
 
-type PrivateRefs = { frames: Record<string, string>; stats: Partial<Record<RemixId, { plays: number; likes: number }>> };
+type PrivateRefs = { frames: Record<string, string>; stats: Partial<Record<ReferenceId, { plays: number; likes: number }>> };
 declare const __LUMI_FISH_LOCAL__: PrivateRefs | null;
 const local: PrivateRefs | null = typeof __LUMI_FISH_LOCAL__ === 'undefined' ? null : __LUMI_FISH_LOCAL__;
 
@@ -18,7 +18,7 @@ type Reference = {
   cover: string;
   beats: [string, string, string, string, string][];
 };
-export const references: Record<RemixId, Reference> = {
+export const references: Record<ReferenceId, Reference> = {
   'fish-weigh': {
     title: '一竿 300 斤，谁钓谁？',
     short: '鱼反钓人',
@@ -228,7 +228,7 @@ export function LaunchReferences() {
   );
 }
 
-export function Still({ id, frame, alt = '' }: { id: RemixId; frame?: string; alt?: string }) {
+export function Still({ id, frame, alt = '' }: { id: ReferenceId; frame?: string; alt?: string }) {
   const src = local?.frames[frame ?? references[id].cover];
   if (src) return <img className="rx-still" draggable={false} alt={alt} src={src} />;
   return (
@@ -248,7 +248,7 @@ export function Still({ id, frame, alt = '' }: { id: RemixId; frame?: string; al
   );
 }
 
-function Metrics({ id }: { id: RemixId }) {
+function Metrics({ id }: { id: ReferenceId }) {
   const stat = local?.stats[id];
   if (!stat) return null;
   return (
@@ -272,7 +272,7 @@ function Metrics({ id }: { id: RemixId }) {
   );
 }
 
-export function ReferenceBreakdown({ id }: { id: RemixId }) {
+export function ReferenceBreakdown({ id }: { id: ReferenceId }) {
   const data = references[id];
   const [active, setActive] = useState(0);
   const beat = data.beats[active]!;
@@ -327,6 +327,11 @@ export function FishingStart({ onSelect, onRead, onIdeas }: { onSelect: Select; 
           ))}
         </nav>
         <div className="rx-actions">
+          {group.key === 'show' && (
+            <button type="button" className="rx-btn" onClick={() => onSelect('fish-king')}>
+              追钓断竿王
+            </button>
+          )}
           <button className="rx-btn" onClick={onIdeas}>
             <Icon name="copy" size={15} />
             批量选题
@@ -477,7 +482,7 @@ export function FishingRows({
             const seconds = ep.shots.reduce((sum, s) => sum + s.durationSeconds, 0);
             const checked = selected.has(ep.id);
             const how = fishingStories.find((s) => s.id === ep.fishing?.storyId);
-            const label = how && isRemix(how.id) ? references[how.id].type : (how?.title ?? '自由创作');
+            const label = how && how.id !== 'fish-king' && isRemix(how.id) ? references[how.id].type : (how?.title ?? '自由创作');
             const saved = ep.shots.filter((s) => s.jobState === 'SAVED').length;
             return (
               <article

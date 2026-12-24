@@ -111,26 +111,9 @@ export function FishingReader({ episodes, refresh, read }: {
   </div>;
 }
 
-export function FishingBriefs({ open }: { open: (id: string) => void }) {
-  return <div className="fr-profiles">
-    {fishingProfiles.map((profile, i) => {
-      const item = fishingStories.find(s => s.id === profile.id)!;
-      return <button type="button" key={item.id} className="fr-profile" onClick={() => open(item.id)}>
-        <Still id={profile.id}/>
-        <span>
-          <strong><small>0{i+1}</small>{item.title}</strong>
-          <span>{item.summary}</span>
-          <small>参考　{profile.examples}</small>
-        </span>
-        <Icon name="chevron" size={17}/>
-      </button>;
-    })}
-  </div>;
-}
-
 export function BriefReferences({ id }: { id: string }) {
   const profile = fishingProfiles.find(f => f.id === id);
-  if (!profile) return null;
+  if (!profile || profile.id === 'fish-king') return null;
   if (id === 'fish-launch') return <LaunchReferences />;
   return <div className="fr-references">{profile.references.map(ref =>
     <figure key={ref}><Still id={ref}/><figcaption>{references[ref].title}</figcaption></figure>

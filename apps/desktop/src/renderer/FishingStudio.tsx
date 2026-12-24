@@ -211,6 +211,7 @@ export function FishingDraft({
 export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; onClose: () => void }) {
   const [topic, setTopic] = useState('鱼线突然绷紧');
   const [counts, setCounts] = useState([10, 0, 0]);
+  const [kingOnly, setKingOnly] = useState(false);
   const [includeHistory, setHistory] = useState(false);
   const [withRules, setRules] = useState(false);
   const [content, setContent] = useState('');
@@ -245,19 +246,21 @@ export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; o
     '在噜咪工作台「钓鱼：巨物猎手」（fishing-hunter）项目，围绕“' + topic.trim() + '”构思 ' + total + ' 条选题。',
     'AI 整活剧情 ' +
       counts[0] +
-      ' 条（《启动》多人接力 ' +
+      (kingOnly ? ' 条（全部为追钓断竿王），荒诞脑洞反转 ' : ' 条（《启动》多人接力 ' +
       Math.ceil(counts[0]! / 2) +
       ' 条，《烂奇迹》歌曲改编 ' +
       Math.floor(counts[0]! / 2) +
-      ' 条），荒诞脑洞反转 ' +
+      ' 条），荒诞脑洞反转 ') +
       counts[1] +
       ' 条，鱼拟人搞笑 ' +
       counts[2] +
       ' 条。',
-    ...(counts[0]
+    ...(counts[0] && kingOnly ? [
+      '使用 fish-king。沿用同一条断竿王，每条换一个非出海不可的理由。交代利益冲突、誓言、画风切点和回应开场的结果。区分剧情设定和实机演示。',
+    ] : counts[0]
       ? [
-          '《启动》用 fish-launch，写清从谁手里飞出什么、下一个人如何接招、最后的巨物怎么揭晓。《烂奇迹》用 fish-miracle，用整首歌的钓鱼改词推进剧情。列出原曲选段、唱词、逐句画面、重拍和尾音，未定曲标待定。',
-          '优先改变冲突、传递动作和最终回报。参考片只借节奏和因果，不重复原片人物和台词。',
+          '《启动》用 fish-launch，让海上全景先交代同一条规矩，前两竿建立预期，第三竿打破预期，最后看全景里发生了什么。《烂奇迹》用 fish-miracle，用整首歌的钓鱼改词推进剧情。列出原曲选段、唱词、逐句画面、重拍和尾音，未定曲标待定。',
+          '优先改变冲突、比较方式和最终回报。参考片只借节奏和因果，不重复原片人物和台词。',
         ]
       : []),
     ...(counts[1] ? ['荒诞反转可选鱼反钓人、湖底塞子、钓出潜艇。把一句口头禅按字面拍出来，不能只是换大鱼。'] : []),
@@ -296,10 +299,13 @@ export function FishingIdeas({ episodes, onClose }: { episodes: EpisodeView[]; o
           </label>
           <div>
             <div className="rx-actions">
-              <button type="button" className="rx-btn" onClick={() => setCounts([10, 0, 0])}>
+              <button type="button" className="rx-btn" aria-pressed={kingOnly} onClick={() => { setKingOnly(true); setCounts([10, 0, 0]); }}>
+                追钓断竿王
+              </button>
+              <button type="button" className="rx-btn" onClick={() => { setKingOnly(false); setCounts([10, 0, 0]); }}>
                 只做整活
               </button>
-              <button type="button" className="rx-btn" onClick={() => setCounts([4, 3, 3])}>
+              <button type="button" className="rx-btn" onClick={() => { setKingOnly(false); setCounts([4, 3, 3]); }}>
                 混合选题
               </button>
             </div>

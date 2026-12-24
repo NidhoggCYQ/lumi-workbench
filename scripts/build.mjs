@@ -51,6 +51,7 @@ if (existsSync(path.join(root, 'apps/desktop/src/renderer/main.tsx'))) {
   await build({
     bundle: true,
     platform: 'browser',
+    external: ['branding/fishing-library.png'],
     target: 'chrome140',
     format: 'esm',
     jsx: 'automatic',
@@ -62,7 +63,7 @@ if (existsSync(path.join(root, 'apps/desktop/src/renderer/main.tsx'))) {
   copyFileSync(path.join(root, 'apps/desktop/src/renderer/index.html'), path.join(renderer, 'index.html'));
   const branding = path.join(renderer, 'branding');
   mkdirSync(branding, { recursive: true });
-  for (const file of ['lumi-app.png', 'lumi-app.ico']) {
+  for (const file of ['lumi-app.png', 'lumi-app.ico', 'fishing-library.png']) {
     copyFileSync(path.join(root, 'resources/branding', file), path.join(branding, file));
   }
   const materials = path.join(renderer, 'materials');

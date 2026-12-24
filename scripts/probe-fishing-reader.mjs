@@ -83,16 +83,51 @@ try {
   await image('05-浅色');
   await dark(true);
   await button('剧情与资料').click();
-  await expect(p.locator('.fr-profile')).toHaveCount(5);
-  await expect(p.locator('.fr-profile').nth(1)).toContainText('歌曲改编');
+  const cards = p.locator('.fk-library .library-section > .material-grid > .story');
+  await expect(cards).toHaveCount(6);
+  await expect(cards.first()).toContainText('追钓断竿王');
+  await expect(cards.nth(2)).toContainText('歌曲改编');
+  await expect(p.locator('.fr-archive .story')).toHaveCount(7);
+  await button('剧情配置').click();
+  await expect(cards).toHaveCount(6);
+  await expect(p.locator('.fk-library .rules')).toHaveCount(0);
+  await width(990, 840);
+  await image('配置窄屏');
+  await dark(false);
+  await image('配置浅色');
+  await width(1550, 970);
+  await dark(true);
+  await button('全部资料').click();
+  await expect(p.locator('.fk-library .rules')).toHaveCount(9);
+  await expect(p.locator('.fk-library')).toContainText('还没有角色参考');
+  await expect(p.locator('.fk-edition .fk-print')).toHaveCount(6);
+  await expect.poll(() => p.evaluate(async () => {
+    const img = new Image();
+    img.src = 'branding/fishing-library.png';
+    await img.decode();
+    return img.naturalWidth;
+  })).toBeGreaterThan(1000);
   await image('06-配置');
-  const counts = [1,1,3,1,2];
-  for (let i=0;i<5;i++) {
-    await p.locator('.fr-profile').nth(i).click();
+  const counts = [0,1,1,3,1,2];
+  for (let i=0;i<counts.length;i++) {
+    await cards.nth(i).click();
     await expect(p.locator('.fr-references figure')).toHaveCount(counts[i]);
     await expect(p.locator('.rx-document')).toContainText('专属提示词框架');
     await expect(p.locator('.rx-document')).toContainText('验收重点');
     if (i === 0) {
+      const doc = p.locator('.rx-document');
+      await expect(doc).toContainText('鱼竿可以断，巨物必须上');
+      await expect(doc).toContainText('就给我一根牙签');
+      await expect(doc).toContainText('身份反转');
+      await expect(doc.locator('details').first()).toContainText('9 镜');
+      await image('断竿王');
+      const contents = p.getByRole('navigation', { name: '配置目录' });
+      await contents.getByText('结构拆解', { exact: false }).click();
+      await contents.getByText('示例分镜', { exact: false }).click();
+      await expect(doc.locator('.fk-speech').last()).toBeVisible();
+      await image('示例分镜');
+    }
+    if (i === 1) {
       const doc = p.locator('.rx-document');
       await expect(doc).toContainText('画风参考 · 《疯狂水世界》');
       await expect(doc).toContainText('谁把我家钓走了？');
@@ -104,7 +139,7 @@ try {
         await expect.poll(() => images.evaluateAll(nodes => nodes.every(img => img.naturalHeight > img.naturalWidth && img.naturalWidth > 0))).toBe(true);
       }
     }
-    if(i===1) await expect(p.locator('.rx-document')).toContainText('主轨');
+    if(i===2) await expect(p.locator('.rx-document')).toContainText('主轨');
     await expect(p.locator('dialog:visible')).toHaveCount(0);
     await image('结构-'+(i+1));
     await p.locator('.back-link').click();
@@ -125,7 +160,7 @@ try {
   await expect(p.locator('.fr-page h1')).toHaveText(title);
   await checkHidden();
   expect(errors).toEqual([]);
-  console.log('PASS reader',version,{packaged,hidden:true,isolated:true,profiles:5,references:8,unchanged:true,quotes:0,jobs:0});
+  console.log('PASS reader',version,{packaged,hidden:true,isolated:true,profiles:6,references:8,unchanged:true,quotes:0,jobs:0});
 } finally {
   if(errors.length)console.error(errors);
   await app.close();

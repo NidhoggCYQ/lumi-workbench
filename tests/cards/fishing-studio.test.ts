@@ -67,7 +67,7 @@ const shot = { id: 'shot-a', title: '水面滑行', shotNo: 1, durationSeconds: 
 test('fish templates are verified and old catalogues and reference libraries stay isolated', () => {
   const lib = materialLibrary(root);
   const items = lib.list(projectId);
-  expect(items).toHaveLength(21);
+  expect(items).toHaveLength(22);
   expect(items.filter((i) => i.kind === 'story').map((i) => i.id)).toEqual(fishingStories.map((s) => s.id));
   expect(projectRoles(projectId)).toEqual([]);
   expect(projectVoices(projectId)).toEqual([]);
@@ -354,9 +354,9 @@ test('three categories keep the premise separate from art direction across all e
   expect(custom.title).toBe('他先给谁撑伞？');
 });
 
-test('five chat-first directions group all eight references and carry full writing briefs', () => {
+test('six chat-first directions include one original series and all eight references and carry full writing briefs', () => {
   const lib = materialLibrary(root);
-  expect(fishingProfiles.map(item => item.references.length)).toEqual([1, 1, 3, 1, 2]);
+  expect(fishingProfiles.map(item => item.references.length)).toEqual([0, 1, 1, 3, 1, 2]);
   expect(fishingProfiles.flatMap(item => [...item.references]).sort()).toEqual(storyGroups.flatMap(g => [...g.ids]).sort());
   for (const item of fishingProfiles) {
     const brief = lib.get(item.id, projectId).text.split('## 可带入分集的示例')[0]!;
@@ -367,4 +367,39 @@ test('five chat-first directions group all eight references and carry full writi
   const mv = lib.get('fish-miracle', projectId).text;
   for (const word of ['原曲', '改词', '副歌', '逐句', '尾音', '主轨']) expect(mv).toContain(word);
   expect(lib.get('rule-workflow', projectId).text).toContain('回读核对');
+});
+
+test('the original fishing series is readable, scoped, and has distinct story and gameplay endings', () => {
+  const lib = materialLibrary(root);
+  const source = lib.get('fish-king', projectId).text;
+  expect(fishingProfiles[0].id).toBe('fish-king');
+  expect(isRemix('fish-king')).toBe(true);
+  for (const term of ['断竿王', '牙签', '悬赏加码', '身份反转', '暂用口号', '广告虚构设定']) {
+    expect(source).toContain(term);
+  }
+  for (const pid of original) expect(() => lib.get('fish-king', pid)).toThrow('MATERIAL_NOT_FOUND');
+  const options = storyOptions(source);
+  expect(options).toHaveLength(1);
+  const draft = storyboard(options[0]!, 'story');
+  const game = storyboard(options[0]!, 'gameplay');
+  expect(draft.invalid || game.invalid).toBe(false);
+  expect(draft.duration).toBe(33);
+  expect(draft.shots).toHaveLength(9);
+  expect(game.shots).toHaveLength(6);
+  expect(game.shots.map((s) => s.title)).toEqual(draft.shots.slice(0, 6).map((s) => s.title));
+  expect(options[0]!.transition).toContain('录屏');
+  expect(draft.subtitles.at(-1)?.text).toContain('换回去');
+  expect(storyOptions(updateStoryOption(source, 0, options[0]!))).toEqual(options);
+  const graph = fishingWorkflow();
+  for (const stage of ['fish-brief', 'fish-ideas']) {
+    expect(graph.nodes.find((n) => n.id === stage)?.materialIds).toContain('fish-king');
+  }
+  const input = EpisodeUpsertInput.parse({
+    projectId,
+    title: options[0]!.title,
+    fishing: { storyId: 'fish-king' },
+    shots: game.shots,
+    scriptText: game.scriptText,
+  });
+  expect(input.fishing?.storyId).toBe('fish-king');
 });

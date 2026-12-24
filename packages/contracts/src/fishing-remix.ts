@@ -16,11 +16,13 @@ export const storyGroups = [
     ids: ['fish-test', 'fish-school', 'fish-deal'],
   },
 ] as const;
-export type RemixId = (typeof storyGroups)[number]['ids'][number];
+export type ReferenceId = (typeof storyGroups)[number]['ids'][number];
+export type RemixId = ReferenceId | 'fish-king';
 export function isRemix(id?: string | null): id is RemixId {
-  return storyGroups.some((group) => group.ids.some((x) => x === id));
+  return id === 'fish-king' || storyGroups.some((group) => group.ids.some((x) => x === id));
 }
 export function storyGroup(id: RemixId) {
+  if (id === 'fish-king') return storyGroups[0];
   return storyGroups.find((g) => g.ids.some((x) => x === id))!;
 }
 export const looks = {
@@ -276,8 +278,9 @@ export function updateStoryOption(source: string, index: number, story: StoryOpt
   return next;
 }
 
-/** The eight source clips remain addressable by earlier drafts. New stories use these five briefs. */
+/** Only reference-based profiles have source clips. Preserve old clip ids on saved episodes. */
 export const fishingProfiles = [
+  { id: 'fish-king', references: [], style: '写实奇幻系列', examples: '鱼获换竿、悬赏加码、身份反转' },
   { id: 'fish-launch', references: ['fish-launch'], style: '写实奇幻游戏广告', examples: '《疯狂水世界》海上奇观 · 钓鱼改编《启动》' },
   { id: 'fish-miracle', references: ['fish-miracle'], style: '以歌带画', examples: '《烂奇迹》' },
   { id: 'fish-weigh', references: ['fish-weigh', 'fish-plug', 'fish-hard'], style: '写实奇观', examples: '反钓人、湖底塞子、潜水艇' },

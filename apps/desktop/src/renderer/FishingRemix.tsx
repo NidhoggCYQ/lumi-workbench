@@ -94,8 +94,8 @@ export function FishingRemix(props: Props) {
   const [saving, setSaving] = useState(false);
   const [index, setIndex] = useState(0);
   const [edit, setEdit] = useState<number | null>(null);
-  const [tab, setTab] = useState<'reference' | 'draft' | 'script'>(props.reference ? 'reference' : 'draft');
-  const [series, setSeries] = useState<'standalone' | 'serial'>('standalone');
+  const [tab, setTab] = useState<'reference' | 'draft' | 'script'>(props.reference && id !== 'fish-king' ? 'reference' : 'draft');
+  const [series, setSeries] = useState<'standalone' | 'serial'>(id === 'fish-king' ? 'serial' : 'standalone');
   const [ending, setEnding] = useState<FishingBrief['ending']>('story');
   const [versions, setVersions] = useState<Record<number, DraftChanges>>({});
   const variants = useMemo(() => storyOptions(source), [source]);
@@ -103,7 +103,7 @@ export function FishingRemix(props: Props) {
   const changes = versions[index] ?? {};
   const config = props.mode === 'config';
   const busy = saving || (props.mode === 'draft' && props.busy);
-  const data = references[id];
+  const data = id === 'fish-king' ? { short: '追钓断竿王', type: '系列单元剧' } : references[id];
   const modified = Object.keys(versions).length > 0;
   const close = () => {
     if (busy) return;
@@ -155,7 +155,7 @@ export function FishingRemix(props: Props) {
   };
   const story = active ? applyChanges(active, changes) : undefined;
   const look = story?.look ?? defaultLook(id);
-  const frame = story?.frame ?? (['fish-launch', 'fish-miracle', 'fish-test'].includes(id) ? '9:16' : '16:9');
+  const frame = story?.frame ?? (['fish-king', 'fish-launch', 'fish-miracle', 'fish-test'].includes(id) ? '9:16' : '16:9');
   const plan = story ? storyboard(story, ending, look, frame) : undefined;
   const isDuplicate = props.mode === 'draft' && props.episodes.some((e) => e.title.trim() === story?.title.trim());
   const blocked = !story || !plan || plan.invalid || !!busy || !!(config && !modified);
@@ -232,15 +232,17 @@ export function FishingRemix(props: Props) {
           <button type="button" aria-pressed={tab === 'script'} onClick={() => setTab('script')}>
             连起来读
           </button>
-          <button type="button" aria-pressed={tab === 'reference'} onClick={() => setTab('reference')}>
-            原片拆解
-          </button>
+          {id !== 'fish-king' && (
+            <button type="button" aria-pressed={tab === 'reference'} onClick={() => setTab('reference')}>
+              原片拆解
+            </button>
+          )}
         </nav>
         <button className="icon-button" aria-label="关闭故事编辑器" onClick={close} disabled={busy}>
           <Icon name="close" />
         </button>
       </header>
-      {tab === 'reference' ? (
+      {tab === 'reference' && id !== 'fish-king' ? (
         <ReferenceBreakdown id={id} />
       ) : !story || !active || !plan ? (
         <p className="rx-wait">{failure || '正在读取本机剧情…'}</p>
