@@ -64,7 +64,7 @@ export function FishingContents({ profile, children }: { profile: Profile; child
     const body = article.current!;
     const nodes = Array.from(body.querySelectorAll<HTMLElement>('.document-body h3, :scope > h3'));
     setChapters(nodes);
-    const scroller = body.closest('.workspace');
+    const scroller = body.closest('.fk-scroll, .workspace');
     const track = () => {
       const top = (scroller?.getBoundingClientRect().top ?? 0) + 86;
       const current = nodes.findLastIndex((node) => node.getBoundingClientRect().top <= top);

@@ -2451,3 +2451,41 @@
 @container (max-width: 604px) {
   .fk-library .library-section .material-grid {grid-template-columns: minmax(0,1fr);}
 }
+
+/* The six story readers float above the collection without unmounting it. */
+.angler-studio dialog.fk-overlay {
+  width: min(1210px, 90vw);
+  height: min(1000px, 88vh);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 26px 90px #0006;
+}
+.fk-overlay[open] {display: flex; flex-direction: column;}
+.fk-overlay::backdrop {background: rgb(5 9 16 / 68%); backdrop-filter: blur(4px);}
+.fk-overlay .fk-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px 10px 26px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.fk-bar span {margin-right: auto; display: flex; gap: 9px; align-items: center; font-weight: 600;}
+.fk-bar span svg {color: var(--accent);}
+.angler-studio .fk-bar .back-link {margin: 0; padding: 6px; color: var(--sub); border-radius: 50%;}
+.angler-studio .fk-bar .back-link:hover {background: var(--hover);color: var(--ink);}
+.fk-scroll {min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 22px clamp(16px,2vw,32px) 30px; scrollbar-width: thin;}
+.fk-overlay .page-heading .eyebrow {display: none;}
+.fk-overlay .page-heading {margin: 0 0 18px;}
+.fk-overlay .fk-reading aside {max-height: min(950px,calc(88vh - 96px));}
+.fk-overlay .fk-reading .rx-document {padding: 22px clamp(20px,2.6vw,38px) 34px;}
+@media(max-width: 1110px) {
+  .fk-overlay .fk-reading aside {position: sticky; top: -22px; z-index: 1; padding-top: 8px; background: var(--paper);}
+  .fk-overlay .fk-reading h3 {scroll-margin-top: 60px;}
+}

@@ -226,6 +226,7 @@ try {
   await button('保存模板').click();
   await expect(editor).toHaveCount(0);
   await expect(p.locator('.library-reader')).toContainText('模板已保存');
+  await button('关闭剧情卡片').click();
   await button('分集制作').click();
   await openLegacy();
   await button('用《烂奇迹》写新故事').click();

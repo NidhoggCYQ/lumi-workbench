@@ -212,13 +212,13 @@ export function LibraryPanel({
     onChanged?.();
   };
 
-  if (selected)
-    return (
+  const floating = fishing && fishingProfiles.some((profile) => profile.id === selected);
+  const reader = selected && (
       <div className="library-reader">
         {config && isRemix(selected) && content && (
           <FishingRemix mode="config" id={selected} source={content.text ?? ''} onClose={() => setConfig(false)} onSave={saveConfig} />
         )}
-        <button
+        {!floating && <button
           className="text-button back-link"
           onClick={() => {
             setConfig(false);
@@ -226,7 +226,7 @@ export function LibraryPanel({
           }}
         >
           ← 返回剧情与资料
-        </button>
+        </button>}
         {error ? (
           <div role="alert" className="error-banner">
             操作未完成：{error}
@@ -431,6 +431,8 @@ export function LibraryPanel({
       </div>
     );
 
+  if (selected && !floating) return reader;
+
   const allStories = materials.filter((item) => item.kind === 'story');
   const storyItems = fishing
     ? fishingProfiles.flatMap(({ id }) => allStories.filter((item) => item.id === id))
@@ -528,7 +530,43 @@ export function LibraryPanel({
       ) : (
         <div className="material-grid">{materials.filter((item) => item.kind === kind).map((item, index) => renderCard(item, index))}</div>
       )}
+      {floating && (
+        <StoryOverlay locked={busy || config} editing={editing} close={() => setSelected(null)}>
+          {reader}
+        </StoryOverlay>
+      )}
     </div>
+  );
+}
+
+function StoryOverlay({ children, locked, editing, close }: {
+  children: React.ReactNode; locked: boolean; editing: boolean; close: () => void;
+}) {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  const dismiss = () => {
+    if (!locked && !editing) close();
+  };
+  return (
+    <dialog ref={ref} className="fk-overlay" aria-label="剧情配置详情"
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}
+      onClick={(event) => {
+        if (event.target !== ref.current) return;
+        const r = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dismiss();
+      }}>
+      <div className="fk-bar">
+        <span><Icon name="file" size={17} />剧情配置</span>
+        {editing && <small>请先保存或取消编辑</small>}
+        <button type="button" className="icon-button back-link" aria-label="关闭剧情卡片"
+          disabled={locked || editing} onClick={dismiss}><Icon name="close" size={19} /></button>
+      </div>
+      <div className="fk-scroll">{children}</div>
+    </dialog>
   );
 }
 

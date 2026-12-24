@@ -110,7 +110,12 @@ try {
   await image('06-配置');
   const counts = [0,1,1,3,1,2];
   for (let i=0;i<counts.length;i++) {
+    const offset = () => p.locator('.workspace').evaluate((e) => e.scrollTop);
+    await cards.nth(i).scrollIntoViewIfNeeded();
+    const originalOffset = await offset();
     await cards.nth(i).click();
+    await expect(p.getByRole('dialog', { name: '剧情配置详情' })).toBeVisible();
+    await expect(cards).toHaveCount(6);
     await expect(p.locator('.fr-references figure')).toHaveCount(counts[i]);
     await expect(p.locator('.rx-document')).toContainText('专属提示词框架');
     await expect(p.locator('.rx-document')).toContainText('验收重点');
@@ -140,9 +145,12 @@ try {
       }
     }
     if(i===2) await expect(p.locator('.rx-document')).toContainText('主轨');
-    await expect(p.locator('dialog:visible')).toHaveCount(0);
+    await expect(p.locator('dialog:visible')).toHaveCount(1);
     await image('结构-'+(i+1));
-    await p.locator('.back-link').click();
+    if (i === 1) await p.keyboard.press('Escape');
+    else await button('关闭剧情卡片').click();
+    await expect(p.locator('dialog:visible')).toHaveCount(0);
+    expect(await offset()).toBe(originalOffset);
   }
   await button('工作流').click();
   await expect(p.locator('.fish-step')).toHaveCount(10);
